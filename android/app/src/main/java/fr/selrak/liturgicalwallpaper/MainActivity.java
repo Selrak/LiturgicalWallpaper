@@ -152,12 +152,11 @@ public class MainActivity extends Activity {
     }
     private JSONObject captured(WallpaperManager wm,int which) throws Exception {
         if(!canReadWallpaper())throw new IOException("Autorisation de lecture non accordée");
-        try(ParcelFileDescriptor fd=wm.getWallpaperFile(which)){
-            if(fd==null)throw new IOException("Fond non lisible (dynamique, animé ou intégré)");
-            try(InputStream in=new FileInputStream(fd.getFileDescriptor())){
-                String id=copyImage(in);
-                return new JSONObject().put("id",id).put("x",0).put("y",0).put("z",1).put("raw",true);
-            }
+        ParcelFileDescriptor fd=wm.getWallpaperFile(which);
+        if(fd==null)throw new IOException("Fond non lisible (dynamique, animé ou intégré)");
+        try(InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(fd)){
+            String id=copyImage(in);
+            return new JSONObject().put("id",id).put("x",0).put("y",0).put("z",1).put("raw",true);
         }
     }
     private boolean recordExists(JSONObject r){try{return r!=null&&imageFile(r.getString("id")).isFile();}catch(Exception e){return false;}}

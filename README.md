@@ -34,3 +34,5 @@ APK debug dans out/. La CI [Android prototype](https://github.com/Selrak/Liturgi
 
 ## V0.2
 Build identique : `bash build-android.sh`. Artefact LiturgicalWallpaper-v0.2.0. Configurer **Settings → Secrets and variables → Actions → New repository secret** : nom `LW_SIGNING_CONFIG`, valeur JSON de signature fourni hors dépôt (PKCS12 en base64, mot de passe ; alias liturgicalwallpaper). En local : `LW_SIGNING_CONFIG="$(cat /chemin/prive/signing-secret.json)" bash build-android.sh`. Ne jamais committer ce fichier ni partager sa valeur. Sans secret, l'APK reste temporairement signé debug. Conserver une copie privée du secret : perdre la clé empêcherait les mises à jour signées. Désinstallation V0.1 éventuellement nécessaire avant V0.2 ; perte des données de l'application. Voir SPEC.MD §13 pour les exigences et réserves.
+
+La CI signe l'APK dans un job isolé après compilation, sans exposer la clé aux dépendances du moteur. Télécharger l'artefact suffixé `stable` après configuration du secret. Avant la première lecture des fonds personnels, rétablir manuellement les fonds habituels si V0.1 a modifié les écrans.
