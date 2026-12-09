@@ -1,0 +1,9 @@
+# Instructions aux agents
+
+- Lire [SPEC.MD](SPEC.MD) avant toute intervention. C'est la référence fonctionnelle et technique.
+- Respecter les décisions de l'utilisateur et les exigences de la spec. À chaque nouvelle décision fonctionnelle ou technique, mettre à jour SPEC.MD dans le même changement que l'implémentation correspondante, même si l'implémentation est différée. Conserver les questions ouvertes et séparer propositions, exigences et décisions.
+- Ne pas modifier le périmètre, la liturgie, les priorités ou le comportement sans justification ; signaler les hypothèses et divergences. Ne pas inventer de sources, de rangs ou de résultats de test.
+- Utiliser Romcal et ses corrections sourcées ; préserver le commit amont figé et la reproductibilité, documenter toute montée de version. Ajouter des tests de non-régression pour chaque correction. Respecter les licences.
+- Maintenir un seul workflow de build commun local/distant. Tester les changements, distinguer les tests réussis, échoués et non exécutés. Ne pas annoncer de réussite non vérifiée.
+- Préserver les modes de simulation indépendants de l'horloge réelle, les images originales et les cadrages individuels. Vérifier la compatibilité Android/Samsung sur la cible.
+- Ne jamais committer de secrets, données personnelles ou images privées. Garder les commits ciblés et les instructions de build à jour.
