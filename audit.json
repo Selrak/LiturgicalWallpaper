@@ -1,5 +1,5 @@
 {
-  "status": "première CI : compilation/typecheck réussis, 22/23 tests liturgiques, candidat de correction en attente de validation",
+  "status": "build nº 2 réussi; validation des suites sélectionnées, audit liturgique non exhaustif",
   "as_of": "2026-12-09",
   "upstream": {
     "repo": "https://github.com/romcal/romcal",
@@ -151,5 +151,16 @@
     "source": "https://www.cultodivino.va/content/dam/cultodivino/pdf/nota-ptrcetto/2025-01-23-Nota-Precetto-FRA.pdf",
     "comparison": "https://mail.gcatholic.org/calendar/2027/FR-pari0-fr",
     "caveat": "Le 2 et le 4 janvier sont équidistants et admissibles ; la préférence pour le lendemain est une convention de calcul, confirmation par ordo parisien à rechercher."
+  },
+  "second_ci": {
+    "url": "https://github.com/Selrak/LiturgicalWallpaper/actions/runs/48250221373",
+    "commit": "424c5894459408f08e260ebbb922970cc31e2392",
+    "conclusion": "success",
+    "transform": "8/8",
+    "jest": "59/59",
+    "suites": "4/4",
+    "paris": "28/28",
+    "typecheck": "success",
+    "warning": "tslib missing during declaration generation; non-blocking"
   }
 }

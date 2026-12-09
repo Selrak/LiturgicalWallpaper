@@ -20,3 +20,7 @@ Les 8 tests du transformateur sur fixtures de la V1 initiale ont réussi. La ver
 
 ### Correctif candidat pour les transferts
 Le premier build a compilé et réussi 8/8 tests du transformateur et 22/23 tests liturgiques. Le défaut de transfert de Geneviève est traité par la PR amont [#1274](https://github.com/romcal/romcal/pull/1274), encore ouverte. La révision active est dans `romcal-revision.txt` ; elle pointe provisoirement sur le commit candidat fdc7c0543f1f3c6e38bf1f8788595e6402a9af39. Ce n'est pas une release validée. Le script utilise par défaut un répertoire par révision pour éviter d'écraser les sources corrigées de l'ancien build. La CI lance le même script en mode checkout puis build, et exécute aussi les tests amont sur les transferts. Le nouveau résultat est encore à vérifier.
+
+### Résultat du build nº 2
+Build nº 2 (commit 424c5894459408f08e260ebbb922970cc31e2392) : succès confirmé le 9 décembre 2026. 8/8 tests du transformateur, 59/59 tests Jest (4 suites, dont 28 tests parisiens), compilation et contrôle TypeScript réussis. Avertissement non bloquant concernant tslib pendant la génération ; vérifier lors de l'intégration Android. La PR amont #1274 reste un candidat non fusionné selon le dernier contrôle ; ce succès ne constitue pas un audit liturgique exhaustif. Prochaine étape : prototype Android du moteur hors ligne et du cadrage, selon SPEC.MD.
+[GitHub Actions](https://github.com/Selrak/LiturgicalWallpaper/actions/runs/48250221373)
