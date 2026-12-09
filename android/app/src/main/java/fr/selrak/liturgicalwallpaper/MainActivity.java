@@ -3,6 +3,11 @@ package fr.selrak.liturgicalwallpaper;
 import android.app.Activity;
 import android.app.WallpaperManager;
 import android.content.Intent;
+import android.os.Environment;
+import android.os.ParcelFileDescriptor;
+import android.provider.Settings;
+import android.provider.MediaStore;
+import android.view.WindowInsetsController;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -33,6 +38,9 @@ public class MainActivity extends Activity {
     private File images;
     private int screenW, screenH;
     private boolean picking = false;
+    private boolean fullEditor = false;
+    private FrameLayout root;
+    private final Object personalLock = new Object();
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -47,12 +55,12 @@ public class MainActivity extends Activity {
         }
         images = new File(getFilesDir(), "images");
         images.mkdirs();
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(22,25,30));
         if (android.os.Build.VERSION.SDK_INT >= 30) {
             root.setOnApplyWindowInsetsListener((v, insets) -> {
                 android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-                v.setPadding(bars.left,bars.top,bars.right,bars.bottom);
+                if(fullEditor) v.setPadding(0,0,0,0); else v.setPadding(bars.left,bars.top,bars.right,bars.bottom);
                 return insets;
             });
         }
@@ -64,6 +72,7 @@ public class MainActivity extends Activity {
         web.getSettings().setBlockNetworkLoads(true);
         web.getSettings().setDomStorageEnabled(false);
         web.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        web.setWebChromeClient(new android.webkit.WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "Native");
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) { return true; }
@@ -73,11 +82,14 @@ public class MainActivity extends Activity {
                 String p=u.getPath();
                 try {
                     if ("/index.html".equals(p)) return new WebResourceResponse("text/html","UTF-8",getAssets().open("index.html"));
-                    if ("/app.js".equals(p) || "/engine.js".equals(p)) return new WebResourceResponse("application/javascript","UTF-8",getAssets().open(p.substring(1)));
+                    if ("/app.js".equals(p) || "/engine.js".equals(p) || "/model.js".equals(p)) return new WebResourceResponse("application/javascript","UTF-8",getAssets().open(p.substring(1)));
                     if ("/style.css".equals(p)) return new WebResourceResponse("text/css","UTF-8",getAssets().open("style.css"));
                     if (p!=null && p.startsWith("/image/")) {
                         File f=imageFile(p.substring(7));
-                        return new WebResourceResponse("application/octet-stream",null,new FileInputStream(f));
+                        Bitmap preview=decode(f,2048);
+                        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+                        try {preview.compress(Bitmap.CompressFormat.JPEG,94,bytes);} finally {preview.recycle();}
+                        return new WebResourceResponse("image/jpeg",null,new ByteArrayInputStream(bytes.toByteArray()));
                     }
                 } catch(Exception ignored) {}
                 return denied();
@@ -85,6 +97,7 @@ public class MainActivity extends Activity {
         });
         root.addView(web, new FrameLayout.LayoutParams(-1,-1));
         setContentView(root);
+        if(android.os.Build.VERSION.SDK_INT>=33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::handleBack);
         web.loadUrl(ORIGIN+"/index.html");
     }
     private WebResourceResponse denied() {
@@ -105,52 +118,184 @@ public class MainActivity extends Activity {
             decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
         });
     }
+
+    private void fullscreen(boolean full) {
+        fullEditor=full;
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            WindowInsetsController c=getWindow().getInsetsController();
+            if(c!=null){if(full){c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);c.hide(WindowInsets.Type.systemBars());}else c.show(WindowInsets.Type.systemBars());}
+        }else getWindow().getDecorView().setSystemUiVisibility(full?5894:0);
+        if(root!=null){if(full)root.setPadding(0,0,0,0);root.requestApplyInsets();}
+    }
+    private void handleBack(){
+        if(web==null){finish();return;}
+        web.evaluateJavascript("window.onSystemBack && window.onSystemBack()",value->{if(!"true".equals(value))finish();});
+    }
+    @SuppressWarnings("deprecation") @Override public void onBackPressed(){handleBack();}
+    private boolean canReadWallpaper(){return android.os.Build.VERSION.SDK_INT<30||Environment.isExternalStorageManager();}
+    private JSONObject personalState(){
+        try{return new JSONObject(getSharedPreferences("wallpaper",MODE_PRIVATE).getString("state","{}"));}catch(Exception e){return new JSONObject();}
+    }
+    private void storePersonal(JSONObject s) throws IOException {
+        if(!getSharedPreferences("wallpaper",MODE_PRIVATE).edit().putString("state",s.toString()).commit())throw new IOException("Impossible de sauvegarder les références personnelles");
+    }
+    private static String token(int home,int lock,String screen){return screen.equals("home")?("home:"+home):(lock>0?"lock:"+lock:"shared:"+home);}
+    private JSONObject entry(JSONObject s,String screen) throws Exception {JSONObject e=s.optJSONObject(screen);if(e==null){e=new JSONObject();s.put(screen,e);}return e;}
+    private String copyImage(InputStream in) throws IOException {
+        String id=UUID.randomUUID().toString();File f=imageFile(id);
+        try(OutputStream out=new FileOutputStream(f)){
+            byte[] buf=new byte[32768];int n;long size=0;
+            while((n=in.read(buf))!=-1){size+=n;if(size>MAX_BYTES)throw new IOException("Image supérieure à 60 Mo");out.write(buf,0,n);}
+        }catch(Exception e){f.delete();throw e;}
+        try{Bitmap check=decode(f,512);check.recycle();}catch(Exception|OutOfMemoryError e){f.delete();throw e;}
+        return id;
+    }
+    private JSONObject captured(WallpaperManager wm,int which) throws Exception {
+        if(!canReadWallpaper())throw new IOException("Autorisation de lecture non accordée");
+        try(ParcelFileDescriptor fd=wm.getWallpaperFile(which)){
+            if(fd==null)throw new IOException("Fond non lisible (dynamique, animé ou intégré)");
+            try(InputStream in=new FileInputStream(fd.getFileDescriptor())){
+                String id=copyImage(in);
+                return new JSONObject().put("id",id).put("x",0).put("y",0).put("z",1).put("raw",true);
+            }
+        }
+    }
+    private boolean recordExists(JSONObject r){try{return r!=null&&imageFile(r.getString("id")).isFile();}catch(Exception e){return false;}}
+    // Called only under personalLock. IDs detect change but do not identify its author.
+    private JSONObject reconcile() throws Exception {
+        WallpaperManager wm=WallpaperManager.getInstance(this);
+        JSONObject s=personalState();s.put("permission",canReadWallpaper());
+        int h=wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM),l=wm.getWallpaperId(WallpaperManager.FLAG_LOCK);
+        for(String screen:new String[]{"home","lock"}){
+            JSONObject e=entry(s,screen);String t=token(h,l,screen);
+            if(s.optBoolean("pending")){
+                e.put("safe",false).put("status","Modification interrompue ; confirmation requise");continue;
+            }
+            boolean changed=!t.equals(e.optString("token"));
+            if(changed){e.put("token",t).put("managed",false).put("safe",false);}
+            if(e.optBoolean("safe")&&recordExists(e.optJSONObject("record")))continue;
+            e.put("safe",false);
+            if(e.optBoolean("managed")){e.put("status","Référence personnelle manquante ; importer manuellement");continue;}
+            if((screen.equals("home")&&h<=0)||(screen.equals("lock")&&l<=0&&h<=0)){
+                e.put("status","Fond système non identifiable ; importer la référence");continue;
+            }
+            try{
+                JSONObject record;
+                if(screen.equals("lock")&&l<=0){
+                    JSONObject home=entry(s,"home");
+                    if(home.optBoolean("managed")||!home.optBoolean("safe")||!recordExists(home.optJSONObject("record")))throw new IOException("Fond partagé non identifiable comme personnel");
+                    record=new JSONObject(home.getJSONObject("record").toString());
+                }else record=captured(wm,screen.equals("home")?WallpaperManager.FLAG_SYSTEM:WallpaperManager.FLAG_LOCK);
+                e.put("record",record).put("safe",true).put("status",screen.equals("lock")&&l<=0?"Fond personnel partagé sauvegardé":"Fond personnel sauvegardé");
+            }catch(Exception ex){e.put("status",ex.getMessage()==null?"Lecture impossible":ex.getMessage());}
+        }
+        // Do not attribute a capture if the wallpaper changed during I/O.
+        if(h!=wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM)||l!=wm.getWallpaperId(WallpaperManager.FLAG_LOCK)){
+            for(String screen:new String[]{"home","lock"})entry(s,screen).put("safe",false).put("status","Fond modifié pendant la sauvegarde ; actualiser");
+        }
+        storePersonal(s);return s;
+    }
+    private JSONObject checkedRecord(JSONObject q) throws Exception {
+        String id=q.getString("id");if(!imageFile(id).isFile())throw new IOException("Image absente");
+        double z=q.getDouble("z"),x=q.getDouble("x"),y=q.getDouble("y");
+        if(!Double.isFinite(z)||!Double.isFinite(x)||!Double.isFinite(y)||z<0.1||z>4||Math.abs(x)>10||Math.abs(y)>10)throw new IOException("Cadrage invalide");
+        return new JSONObject().put("id",id).put("x",x).put("y",y).put("z",z).put("raw",q.optBoolean("raw"));
+    }
+    private void setRendered(WallpaperManager wm,JSONObject q,int which) throws Exception {
+        if(q.optBoolean("raw")){
+            try(InputStream in=new FileInputStream(imageFile(q.getString("id")))){wm.setStream(in,null,false,which);}
+            return;
+        }
+        Bitmap input=null,out=null;
+        try{
+            input=decode(imageFile(q.getString("id")),8192);out=Bitmap.createBitmap(screenW,screenH,Bitmap.Config.ARGB_8888);
+            Canvas c=new Canvas(out);c.drawColor(Color.BLACK);
+            double scale=Math.max((double)screenW/input.getWidth(),(double)screenH/input.getHeight())*q.getDouble("z");
+            double w=input.getWidth()*scale,h=input.getHeight()*scale,cx=screenW*(0.5+q.getDouble("x")),cy=screenH*(0.5+q.getDouble("y"));
+            c.drawBitmap(input,null,new RectF((float)(cx-w/2),(float)(cy-h/2),(float)(cx+w/2),(float)(cy+h/2)),new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG));
+            wm.setBitmap(out,new android.graphics.Rect(0,0,screenW,screenH),false,which);
+        }finally{if(input!=null)input.recycle();if(out!=null)out.recycle();}
+    }
     public final class Bridge {
-        @JavascriptInterface public String screen() { return screenW+"x"+screenH; }
-        @JavascriptInterface public String load() { return getSharedPreferences("library",MODE_PRIVATE).getString("v1","{}"); }
-        @JavascriptInterface public void save(String json) {
-            if(json!=null && json.length()<2000000) getSharedPreferences("library",MODE_PRIVATE).edit().putString("v1",json).apply();
+        @JavascriptInterface public String screen(){return screenW+"x"+screenH;}
+        @JavascriptInterface public String load(){
+            android.content.SharedPreferences p=getSharedPreferences("library",MODE_PRIVATE);
+            return p.getString("v2",p.getString("v1","{}"));
         }
-        @JavascriptInterface public void pick() {
+        @JavascriptInterface public boolean save(String json){
+            if(json==null||json.length()>2000000)return false;
+            try{JSONObject q=new JSONObject(json);if(q.optInt("version")!=2||q.optJSONObject("associations")==null)return false;}catch(Exception e){return false;}
+            return getSharedPreferences("library",MODE_PRIVATE).edit().putString("v2",json).commit();
+        }
+        @JavascriptInterface public void fullscreen(boolean full){runOnUiThread(()->MainActivity.this.fullscreen(full));}
+        @JavascriptInterface public String personal(){synchronized(personalLock){return personalState().toString();}}
+        @JavascriptInterface public void permission(){
             runOnUiThread(()->{
-                if(picking) return;
-                picking=true;
-                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                i.setType("image/*"); i.addCategory(Intent.CATEGORY_OPENABLE);
-                try {startActivityForResult(i,PICK);} catch(Exception e){picking=false;emit("onNativeError",e.toString());}
+                if(android.os.Build.VERSION.SDK_INT<30||canReadWallpaper()){syncPersonal();return;}
+                try{startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,Uri.parse("package:"+getPackageName())));}
+                catch(Exception e){try{startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));}catch(Exception ex){emit("onNativeError",ex.toString());}}
             });
         }
-        @JavascriptInterface public void apply(String json) {
-            worker.execute(()->{
-                Bitmap input=null,out=null;
-                try {
-                    JSONObject q=new JSONObject(json);
-                    String id=q.getString("id");
-                    double z=q.getDouble("z"),x=q.getDouble("x"),y=q.getDouble("y");
-                    if(!Double.isFinite(z)||!Double.isFinite(x)||!Double.isFinite(y)||z<0.1||z>12||Math.abs(x)>20||Math.abs(y)>20) throw new IOException("Cadrage invalide");
-                    String target=q.getString("target");
-                    int which;
-                    switch(target){
-                        case "home": which=WallpaperManager.FLAG_SYSTEM;break;
-                        case "lock": which=WallpaperManager.FLAG_LOCK;break;
-                        case "both": which=WallpaperManager.FLAG_SYSTEM|WallpaperManager.FLAG_LOCK;break;
-                        default: throw new IOException("Écran inconnu");
-                    }
-                    input=decode(imageFile(id),8192);
-                    out=Bitmap.createBitmap(screenW,screenH,Bitmap.Config.ARGB_8888);
-                    Canvas c=new Canvas(out);c.drawColor(Color.BLACK);
-                    double scale=Math.max((double)screenW/input.getWidth(),(double)screenH/input.getHeight())*z;
-                    double w=input.getWidth()*scale,h=input.getHeight()*scale;
-                    double cx=screenW*(0.5+x),cy=screenH*(0.5+y);
-                    Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-                    c.drawBitmap(input,null,new RectF((float)(cx-w/2),(float)(cy-h/2),(float)(cx+w/2),(float)(cy+h/2)),p);
-                    WallpaperManager wm=WallpaperManager.getInstance(MainActivity.this);
-                    if(!wm.isWallpaperSupported()||!wm.isSetWallpaperAllowed())throw new IOException("Android interdit le changement du fond d’écran.");
-                    wm.setBitmap(out,new android.graphics.Rect(0,0,screenW,screenH),false,which);
-                    emit("onNativeApplied","Fond d’écran appliqué. Vérifier le cadrage sur l’écran réel.");
-                } catch(Exception|OutOfMemoryError e){emit("onNativeError",e.toString());}
-                finally {if(input!=null)input.recycle();if(out!=null)out.recycle();}
+        @JavascriptInterface public void syncPersonal(){
+            worker.execute(()->{try{synchronized(personalLock){emit("onPersonal",reconcile().toString());}}catch(Exception|OutOfMemoryError e){emit("onPersonal",personalState().toString());}});
+        }
+        @JavascriptInterface public void adopt(){
+            worker.execute(()->{try{synchronized(personalLock){JSONObject s=personalState();s.put("pending",false);s.remove("home");s.remove("lock");storePersonal(s);emit("onPersonal",reconcile().toString());}}catch(Exception e){emit("onNativeError",e.toString());}});
+        }
+        @JavascriptInterface public boolean setPersonal(String screen,String json){
+            synchronized(personalLock){try{
+                if(!screen.equals("home")&&!screen.equals("lock"))return false;
+                JSONObject r=checkedRecord(new JSONObject(json));r.put("raw",false);
+                WallpaperManager wm=WallpaperManager.getInstance(MainActivity.this);
+                JSONObject s=personalState();if(s.optBoolean("pending"))return false;
+                int h=wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM),l=wm.getWallpaperId(WallpaperManager.FLAG_LOCK);
+                JSONObject e=entry(s,screen);
+                if(e.optBoolean("managed")&&token(h,l,screen).equals(e.optString("token")))return false;
+                e.put("record",r).put("token",token(h,l,screen)).put("managed",false).put("safe",true).put("status","Référence personnelle importée manuellement");
+                storePersonal(s);return true;
+            }catch(Exception e){return false;}}
+        }
+        @JavascriptInterface public void pick(String method){
+            runOnUiThread(()->{
+                if(picking)return;picking=true;
+                Intent i;
+                if("gallery".equals(method))i=new Intent(Intent.ACTION_PICK).setType("image/*").setPackage("com.sec.android.gallery3d");
+                else if("photo".equals(method)&&android.os.Build.VERSION.SDK_INT>=33)i=new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*");
+                else i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+                try{startActivityForResult(i,PICK);}
+                catch(Exception e){
+                    try{Intent fallback=android.os.Build.VERSION.SDK_INT>=33&&"gallery".equals(method)?new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*"):new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(fallback,PICK);}
+                    catch(Exception ex){picking=false;emit("onNativeError",ex.toString());}
+                }
             });
+        }
+        @JavascriptInterface public void apply(String json){
+            worker.execute(()->{try{synchronized(personalLock){
+                JSONObject q=new JSONObject(json);String screen=q.getString("target");
+                if(!screen.equals("home")&&!screen.equals("lock"))throw new IOException("Écran inconnu");
+                WallpaperManager wm=WallpaperManager.getInstance(MainActivity.this);
+                if(!wm.isWallpaperSupported()||!wm.isSetWallpaperAllowed())throw new IOException("Android interdit le changement du fond d’écran.");
+                JSONObject s=reconcile();emit("onPersonal",s.toString());
+                if(s.optBoolean("pending"))throw new IOException("Modification précédente interrompue : vérifier les fonds personnels.");
+                JSONObject e=entry(s,screen);JSONObject requested=q.optJSONObject("record");boolean restoring=requested==null;
+                if(restoring&&!e.optBoolean("managed")){emit("onNativeApplied","Le fond externe est déjà en place ; aucune modification.");return;}
+                // Changing home can also alter the separate/shared lock wallpaper on Android.
+                for(String t:new String[]{"home","lock"}){JSONObject v=entry(s,t);if(!v.optBoolean("safe")||!recordExists(v.optJSONObject("record")))throw new IOException("Sauvegarder d’abord les deux fonds personnels (accueil et verrouillage).");}
+                JSONObject r=checkedRecord(restoring?e.getJSONObject("record"):requested);if(!restoring)r.put("raw",false);
+                int h=wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM),l=wm.getWallpaperId(WallpaperManager.FLAG_LOCK);
+                for(String t:new String[]{"home","lock"})if(!token(h,l,t).equals(entry(s,t).optString("token")))throw new IOException("Fond modifié entre la vérification et l’application ; réessayer.");
+                s.put("pending",true);storePersonal(s);
+                setRendered(wm,r,screen.equals("home")?WallpaperManager.FLAG_SYSTEM:WallpaperManager.FLAG_LOCK);
+                int nh=wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM),nl=wm.getWallpaperId(WallpaperManager.FLAG_LOCK);
+                for(String t:new String[]{"home","lock"}){
+                    JSONObject v=entry(s,t);String before=token(h,l,t),after=token(nh,nl,t);
+                    v.put("token",after);
+                    if(t.equals(screen)||!before.equals(after))v.put("managed",!restoring||!t.equals(screen));
+                    v.put("status",v.optBoolean("managed")?"Fond de l’application ; référence personnelle conservée":"Fond personnel sauvegardé");
+                }
+                s.put("pending",false);storePersonal(s);emit("onPersonal",s.toString());
+                emit("onNativeApplied",restoring?"Fond personnel rétabli. Vérifier le cadrage.":"Fond d’écran appliqué. Vérifier le cadrage réel.");
+            }}catch(Exception|OutOfMemoryError e){emit("onNativeError",e.toString());}});
         }
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {

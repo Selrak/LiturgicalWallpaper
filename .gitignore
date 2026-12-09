@@ -8,3 +8,5 @@ android/app/build/
 android/build/
 *.jks
 *.keystore
+*.p12
+*signing-secret.json

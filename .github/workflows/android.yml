@@ -34,6 +34,8 @@ jobs:
         with:
           packages: "platform-tools platforms;android-36 build-tools;36.0.0"
       - name: Build and verify APK
+        env:
+          LW_SIGNING_CONFIG: ${{ secrets.LW_SIGNING_CONFIG }}
         run: |
           set -o pipefail
           bash build-android.sh work/romcal 2>&1 | tee android-build.log
@@ -45,5 +47,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: LiturgicalWallpaper-v0.1.0-debug
+          name: LiturgicalWallpaper-v0.2.0
           path: out/*.apk

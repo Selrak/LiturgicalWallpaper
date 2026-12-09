@@ -31,3 +31,6 @@ Prérequis en plus du moteur : JDK 17, Gradle 8.13, Android SDK (platform 36 et 
     bash build-android.sh
 
 APK debug dans out/. La CI [Android prototype](https://github.com/Selrak/LiturgicalWallpaper/actions/workflows/android.yml) produit l'APK dans un artefact ZIP si compilation et lint réussissent. Dézipper et installer l'APK sur le S25. Les APK debug signés par des runners distincts peuvent exiger une désinstallation, qui efface les données ; ne pas constituer une bibliothèque définitive avant signature stable et export/import. Voir SPEC.MD §9 pour les limites.
+
+## V0.2
+Build identique : `bash build-android.sh`. Artefact LiturgicalWallpaper-v0.2.0. Configurer **Settings → Secrets and variables → Actions → New repository secret** : nom `LW_SIGNING_CONFIG`, valeur JSON de signature fourni hors dépôt (PKCS12 en base64, mot de passe ; alias liturgicalwallpaper). En local : `LW_SIGNING_CONFIG="$(cat /chemin/prive/signing-secret.json)" bash build-android.sh`. Ne jamais committer ce fichier ni partager sa valeur. Sans secret, l'APK reste temporairement signé debug. Conserver une copie privée du secret : perdre la clé empêcherait les mises à jour signées. Désinstallation V0.1 éventuellement nécessaire avant V0.2 ; perte des données de l'application. Voir SPEC.MD §13 pour les exigences et réserves.

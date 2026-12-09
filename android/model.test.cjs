@@ -1,0 +1,14 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const M=require('./app/src/main/assets/model.js');
+const a={id:'11111111-1111-1111-1111-111111111111',x:.1,y:-.2,z:1.5};
+const b={id:'22222222-2222-2222-2222-222222222222',x:0,y:0,z:1};
+const advent='season:ADVENT', wed='day:advent_2_wednesday', holy='period:HOLY_WEEK';
+test('migrates V0.1 and splits both, explicit screen wins',()=>{let s=M.migrate({'home|season:ADVENT':a,'both|season:ADVENT':b});assert.deepEqual(s.associations['home|season:ADVENT'],a);assert.deepEqual(s.associations['lock|season:ADVENT'],b);s=M.migrate({'both|season:ADVENT':b,'home|season:ADVENT':a});assert.deepEqual(s.associations['home|season:ADVENT'],a);});
+test('persistence round trip with distinct choices',()=>{let s=M.migrate({});s=M.put(s,'home',advent,a);s=M.put(s,'home',wed,b);s=M.put(s,'lock',wed,a);s.ui={mode:'direct',direct:'day:advent_2_wednesday',slot:wed};assert.deepEqual(M.migrate(JSON.parse(JSON.stringify(s))),s);});
+test('draft does not mutate saved record',()=>{let s=M.put(M.migrate({}),'home',advent,a);const draft={...s.associations['home|season:ADVENT']};draft.x=5;assert.equal(s.associations['home|season:ADVENT'].x,.1);});
+test('day > period > season; targets independent',()=>{let s=M.put(M.migrate({}),'home',advent,a);s=M.put(s,'home',holy,b);assert.equal(M.find(s,'home',[wed,holy,advent]).slot,holy);assert.equal(M.find(s,'lock',[wed,holy,advent]),null);s=M.put(s,'home',wed,a);assert.equal(M.find(s,'home',[wed,holy,advent]).slot,wed);});
+test('remove falls back without deleting parent or other screen',()=>{let s=M.put(M.migrate({}),'home',advent,a);s=M.put(s,'home',wed,b);s=M.put(s,'lock',wed,b);s=M.remove(s,'home',wed);assert.equal(M.find(s,'home',[wed,advent]).slot,advent);assert.equal(M.find(s,'lock',[wed,advent]).slot,wed);});
+test('empty means personal; editing a season excludes more specific day',()=>{assert.equal(M.find(M.migrate({}),'home',[advent]),null);assert.deepEqual(M.orderedSlots([wed,advent],advent),[advent]);});
+test('rejects invalid key and corrupt stored record',()=>{assert.throws(()=>M.put(M.migrate({}),'home','bad',a));assert.deepEqual(M.migrate({'home|season:ADVENT':{id:'bad'}}).associations,{});});
+test('search finds all fragments, perfect matches first, empty explicit',()=>{const items=[{name:'Nativité du Seigneur',id:'a'},{name:'Nativité de saint Jean Baptiste',id:'b'},{name:'Saint Jean',id:'c'}];assert.deepEqual(M.search(items,'Nativ jean').map(a=>a.id),['b']);assert.deepEqual(M.search(items,'saint jean').map(a=>a.id),['b','c']);assert.equal(M.search(items,'inexistant').length,0);});
