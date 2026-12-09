@@ -7,3 +7,5 @@
 - Maintenir un seul workflow de build commun local/distant. Tester les changements, distinguer les tests réussis, échoués et non exécutés. Ne pas annoncer de réussite non vérifiée.
 - Préserver les modes de simulation indépendants de l'horloge réelle, les images originales et les cadrages individuels. Vérifier la compatibilité Android/Samsung sur la cible.
 - Ne jamais committer de secrets, données personnelles ou images privées. Garder les commits ciblés et les instructions de build à jour.
+
+- TL signifie téléchargement. Pour chaque livraison Android, viser un build terminé et vérifié avant de clore la réponse, fournir le lien TL de l'APK brut (extraire le ZIP Actions si possible), préciser la signature et les éventuels blocages. Voir SPEC.MD §14.
