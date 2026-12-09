@@ -131,6 +131,8 @@ public class MainActivity extends Activity {
         if(web==null){finish();return;}
         web.evaluateJavascript("window.onSystemBack && window.onSystemBack()",value->{if(!"true".equals(value))finish();});
     }
+    // Legacy callback only; API 33+ uses the registered OnBackInvokedCallback above.
+    @android.annotation.SuppressLint("GestureBackNavigation")
     @SuppressWarnings("deprecation") @Override public void onBackPressed(){handleBack();}
     private boolean canReadWallpaper(){return android.os.Build.VERSION.SDK_INT<30||Environment.isExternalStorageManager();}
     private JSONObject personalState(){
