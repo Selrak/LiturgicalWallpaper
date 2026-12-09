@@ -6,6 +6,7 @@ on:
       - 'apply.mjs'
       - 'apply.test.mjs'
       - 'build.sh'
+      - 'romcal-revision.txt'
       - 'paris-local-corrections.test.ts'
       - '.github/workflows/romcal-paris.yml'
 permissions:
@@ -16,16 +17,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Checkout pinned Romcal
-        run: |
-          git clone --no-checkout https://github.com/romcal/romcal.git work/romcal
-          git -C work/romcal checkout --detach e41d89b4946e6f73ef927cc4a1c9ec084e9400a5
+        run: bash build.sh --checkout-only work/romcal
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version-file: work/romcal/.nvmrc
       - name: Build and test
         run: |
           set -o pipefail
-          bash build.sh 2>&1 | tee build.log
+          bash build.sh work/romcal 2>&1 | tee build.log
         shell: bash
       - uses: actions/upload-artifact@v4
         if: always()

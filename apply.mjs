@@ -3,7 +3,7 @@ import {resolve,dirname} from 'node:path';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
-export const COMMIT='e41d89b4946e6f73ef927cc4a1c9ec084e9400a5';
+export const COMMIT=readFileSync(resolve(dirname(fileURLToPath(import.meta.url)),'romcal-revision.txt'),'utf8').trim();
 const base='rites/roman1969/';
 export const files={
  paris:[base+'src/calendars/countries/france/archdiocese-of-paris.ts','d891d931c016a1d08893f05b91461c22cb7d8132'],

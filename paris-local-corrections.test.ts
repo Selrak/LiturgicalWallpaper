@@ -42,6 +42,20 @@ describe('Paris corrections 2026-12', () => {
   ])('%s has %s as its principal celebration', async (date, id) => {
     expect((await days(date))[0].id).toBe(id);
   });
+  test.each([2021, 2027, 2038, 2044])('Genevieve is transferred once to January 4 in %s', async (year) => {
+    const calendar = Object.values(await paris.generateCalendar(year)).flat();
+    const matches = calendar.filter((d) => d.id === gen);
+    expect(matches).toHaveLength(1);
+    expect(matches[0]).toMatchObject({
+      date: year + '-01-04',
+      precedence: Precedences.ProperSolemnity_PrincipalPatron_4a,
+    });
+    expect((await days(year + '-01-03'))[0].id).toBe('epiphany_of_the_lord');
+    expect((await days(year + '-01-04'))[0].id).toBe(gen);
+  });
+  test('French Corpus Christi is celebrated on Sunday in 2027', async () => {
+    expect((await days('2027-05-30'))[0].id).toBe('most_holy_body_and_blood_of_christ');
+  });
   test('cathedral dedication is a diocesan feast on June 1 only', async () => {
     expect((await days('2027-06-01'))[0]).toMatchObject({id:ded,precedence:Precedences.ProperFeast_DedicationOfTheCathedralChurch_8b});
     expect((await days('2027-06-16')).some((d) => d.id === ded)).toBe(false);

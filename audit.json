@@ -1,10 +1,12 @@
 {
-  "status": "correctif V1 candidat; validation du moteur non exécutée",
+  "status": "première CI : compilation/typecheck réussis, 22/23 tests liturgiques, candidat de correction en attente de validation",
   "as_of": "2026-12-09",
   "upstream": {
     "repo": "https://github.com/romcal/romcal",
-    "commit": "e41d89b4946e6f73ef927cc4a1c9ec084e9400a5",
-    "path": "rites/roman1969/src/calendars/countries/france/archdiocese-of-paris.ts"
+    "commit": "fdc7c0543f1f3c6e38bf1f8788595e6402a9af39",
+    "path": "rites/roman1969/src/calendars/countries/france/archdiocese-of-paris.ts",
+    "previous_commit": "e41d89b4946e6f73ef927cc4a1c9ec084e9400a5",
+    "candidate_pr": "https://github.com/romcal/romcal/pull/1274"
   },
   "scope": "rite romain actuel, France, Paris; pas de propre d'une église ou communauté",
   "corrections": [
@@ -137,5 +139,17 @@
       "expected": "Dimanche ordinaire",
       "status": "not_run"
     }
-  ]
+  ],
+  "first_ci": {
+    "url": "https://github.com/Selrak/LiturgicalWallpaper/actions/runs/48248530122",
+    "transform": "8/8",
+    "liturgical": "22/23",
+    "failure": "2027-01-04 expected genevieve_of_paris_virgin, received monday_after_epiphany"
+  },
+  "transfer_basis": {
+    "norms": "Normes universelles 59–60",
+    "source": "https://www.cultodivino.va/content/dam/cultodivino/pdf/nota-ptrcetto/2025-01-23-Nota-Precetto-FRA.pdf",
+    "comparison": "https://mail.gcatholic.org/calendar/2027/FR-pari0-fr",
+    "caveat": "Le 2 et le 4 janvier sont équidistants et admissibles ; la préférence pour le lendemain est une convention de calcul, confirmation par ordo parisien à rechercher."
+  }
 }
