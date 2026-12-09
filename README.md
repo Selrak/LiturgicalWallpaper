@@ -24,3 +24,10 @@ Le premier build a compilé et réussi 8/8 tests du transformateur et 22/23 test
 ### Résultat du build nº 2
 Build nº 2 (commit 424c5894459408f08e260ebbb922970cc31e2392) : succès confirmé le 9 décembre 2026. 8/8 tests du transformateur, 59/59 tests Jest (4 suites, dont 28 tests parisiens), compilation et contrôle TypeScript réussis. Avertissement non bloquant concernant tslib pendant la génération ; vérifier lors de l'intégration Android. La PR amont #1274 reste un candidat non fusionné selon le dernier contrôle ; ce succès ne constitue pas un audit liturgique exhaustif. Prochaine étape : prototype Android du moteur hors ligne et du cadrage, selon SPEC.MD.
 [GitHub Actions](https://github.com/Selrak/LiturgicalWallpaper/actions/runs/48250221373)
+
+## Prototype Android V0.1
+Prérequis en plus du moteur : JDK 17, Gradle 8.13, Android SDK (platform 36 et build-tools 36.0.0), ANDROID_HOME ou SDK configuré. Depuis la racine :
+
+    bash build-android.sh
+
+APK debug dans out/. La CI [Android prototype](https://github.com/Selrak/LiturgicalWallpaper/actions/workflows/android.yml) produit l'APK dans un artefact ZIP si compilation et lint réussissent. Dézipper et installer l'APK sur le S25. Les APK debug signés par des runners distincts peuvent exiger une désinstallation, qui efface les données ; ne pas constituer une bibliothèque définitive avant signature stable et export/import. Voir SPEC.MD §9 pour les limites.

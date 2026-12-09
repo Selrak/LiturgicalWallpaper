@@ -1,0 +1,47 @@
+name: Android prototype
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android/**'
+      - 'build-android.sh'
+      - '.github/workflows/android.yml'
+      - 'romcal-revision.txt'
+      - 'apply.mjs'
+      - 'apply.test.mjs'
+      - 'paris-local-corrections.test.ts'
+      - 'build.sh'
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: bash build.sh --checkout-only work/romcal
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: work/romcal/.nvmrc
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Build and verify APK
+        run: |
+          set -o pipefail
+          bash build-android.sh work/romcal 2>&1 | tee android-build.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-build-log
+          path: android-build.log
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: LiturgicalWallpaper-v0.1.0-debug
+          path: out/*.apk

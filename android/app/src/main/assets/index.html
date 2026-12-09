@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>Fond liturgique</title><link rel="stylesheet" href="style.css"></head><body>
+<header><h1>Fond liturgique</h1><p>Paris · Rite romain · V0.1</p></header>
+<main>
+<section><h2>Mode de test</h2><div class="modes" id="modes"><button data-mode="real">Réel</button><button data-mode="date">Date et heure</button><button data-mode="direct">Liturgie</button></div>
+<div id="dateBox" hidden><label>Date <input type="date" id="date"></label><label>Heure <input type="time" id="time"></label></div>
+<div id="directBox" hidden><label>Rechercher une célébration, un temps ou une période<input id="search" type="search" placeholder="Sainte Geneviève, Avent…"></label><label>Liturgie simulée<select id="direct"></select></label></div>
+<p class="note">V0.1 : calendrier civil, changement à minuit. Les premières vêpres ne sont pas encore implémentées.</p>
+<div id="today" aria-live="polite">Chargement du moteur…</div>
+<label id="optionalBox" hidden>Célébration proposée<select id="optional"></select></label>
+</section>
+<section><h2>Image et cadrage</h2><label>Associer l'image à<select id="slot"></select></label><label>Écran<select id="target"><option value="home">Accueil</option><option value="lock">Verrouillage</option><option value="both">Les deux (même image)</option></select></label>
+<p id="source" class="note"></p>
+<div class="row"><button id="pick">Choisir une image</button><button id="reset">Réinitialiser le cadrage</button></div>
+<div id="preview"><canvas id="canvas"></canvas><div id="empty">Aucune image</div></div>
+<p class="note">Glisser pour déplacer · Pincer pour zoomer · Dézoomer pour afficher l'image sur fond noir.</p>
+<label>Zoom <output id="zoomText"></output><input type="range" min="0.1" max="4" step="0.01" value="1" id="zoom"></label>
+<div class="row"><button id="save">Mémoriser le cadrage</button><button id="remove" class="secondary">Retirer l'association</button></div>
+<button id="apply" class="primary">Appliquer le fond d'écran</button><p id="status" role="status"></p></section>
+</main><script src="engine.js"></script><script src="app.js"></script></body></html>

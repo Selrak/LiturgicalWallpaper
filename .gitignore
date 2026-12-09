@@ -1,2 +1,10 @@
 work/
 build.log
+android-build.log
+out/
+android/.gradle/
+android/local.properties
+android/app/build/
+android/build/
+*.jks
+*.keystore
