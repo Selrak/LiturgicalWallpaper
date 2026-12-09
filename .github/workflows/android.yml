@@ -36,7 +36,7 @@ jobs:
       - name: Build and verify APK
         run: |
           set -o pipefail
-          bash build-android.sh work/romcal 2>&1 | tee android-build.log
+          bash build-android.sh --compile-only work/romcal 2>&1 | tee android-build.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -45,8 +45,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: android-build-apk
-          path: out/*.apk
+          name: internal-build-not-for-install
+          path: out/internal-build.apk
+          retention-days: 1
   sign:
     needs: apk
     runs-on: ubuntu-latest
@@ -61,21 +62,15 @@ jobs:
           packages: "platform-tools build-tools;36.0.0"
       - uses: actions/download-artifact@v4
         with:
-          name: android-build-apk
+          name: internal-build-not-for-install
           path: input
-      - name: Sign on isolated runner
-        id: sign
+      - name: Sign and verify fixed project certificate on isolated runner
         env:
           LW_SIGNING_CONFIG: ${{ secrets.LW_SIGNING_CONFIG }}
         run: |
           mkdir -p signed
-          bash android/sign-apk.sh input/LiturgicalWallpaper-v0.2.0.apk signed/LiturgicalWallpaper-v0.2.0.apk
-          if [[ -n "$LW_SIGNING_CONFIG" ]]; then
-            echo "kind=stable" >> "$GITHUB_OUTPUT"
-          else
-            echo "kind=debug-temporary" >> "$GITHUB_OUTPUT"
-          fi
+          bash android/sign-apk.sh input/internal-build.apk signed/LiturgicalWallpaper-v0.2.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: LiturgicalWallpaper-v0.2.0-${{ steps.sign.outputs.kind }}
-          path: signed/*.apk
+          name: LiturgicalWallpaper-v0.2.0-stable
+          path: signed/LiturgicalWallpaper-v0.2.0.apk
