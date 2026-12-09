@@ -48,3 +48,6 @@ Même commande de build local et distant, GitHub Actions pour validation et à t
 
 ## 5. Évolution
 Ce document est la référence fonctionnelle et technique vivante. Ajouter ici les nouvelles décisions explicites, les changements de choix techniques et les questions ouvertes ; ne pas transformer une suggestion en exigence sans décision de l'utilisateur. Maintenir les états de validation à jour et distinguer les tests réellement exécutés des résultats attendus.
+
+## 6. Intégration du correctif V1 — 9 décembre 2026
+Le correctif et les tests sont intégrés dans le dépôt Selrak/LiturgicalWallpaper sur main (commit cc6be95ad4cc0000b9226b9b1e683385a2ea2e1c). Commande commune : `bash build.sh`. Le transformateur accepte une relance sur des sources déjà corrigées à l'identique, refuse les changements inattendus et vérifie les empreintes des sources amont. Le workflow conserve le statut d'échec de la compilation malgré la capture des logs. Première exécution CI déclenchée : https://github.com/Selrak/LiturgicalWallpaper/actions/runs/48248530122 ; résultat non encore validé.
