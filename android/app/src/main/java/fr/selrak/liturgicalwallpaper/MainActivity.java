@@ -187,7 +187,7 @@ public class MainActivity extends Activity {
                     if(home.optBoolean("managed")||!home.optBoolean("safe")||!recordExists(home.optJSONObject("record")))throw new IOException("Fond partagé non identifiable comme personnel");
                     record=new JSONObject(home.getJSONObject("record").toString());
                 }else record=captured(wm,screen.equals("home")?WallpaperManager.FLAG_SYSTEM:WallpaperManager.FLAG_LOCK);
-                e.put("record",record).put("safe",true).put("status",screen.equals("lock")&&l<=0?"Fond personnel partagé sauvegardé":"Fond personnel sauvegardé");
+                e.put("record",record).put("safe",true).put("capturedAt",System.currentTimeMillis()).put("status",screen.equals("lock")&&l<=0?"Fond personnel partagé sauvegardé":"Fond personnel sauvegardé");
             }catch(Exception ex){e.put("status",ex.getMessage()==null?"Lecture impossible":ex.getMessage());}
         }
         // Do not attribute a capture if the wallpaper changed during I/O.
@@ -199,7 +199,7 @@ public class MainActivity extends Activity {
     private JSONObject checkedRecord(JSONObject q) throws Exception {
         String id=q.getString("id");if(!imageFile(id).isFile())throw new IOException("Image absente");
         double z=q.getDouble("z"),x=q.getDouble("x"),y=q.getDouble("y");
-        if(!Double.isFinite(z)||!Double.isFinite(x)||!Double.isFinite(y)||z<0.1||z>4||Math.abs(x)>10||Math.abs(y)>10)throw new IOException("Cadrage invalide");
+        if(!Double.isFinite(z)||!Double.isFinite(x)||!Double.isFinite(y)||z<0.000001||z>4||Math.abs(x)>10||Math.abs(y)>10)throw new IOException("Cadrage invalide");
         return new JSONObject().put("id",id).put("x",x).put("y",y).put("z",z).put("raw",q.optBoolean("raw"));
     }
     private void setRendered(WallpaperManager wm,JSONObject q,int which) throws Exception {
@@ -252,7 +252,7 @@ public class MainActivity extends Activity {
                 int h=wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM),l=wm.getWallpaperId(WallpaperManager.FLAG_LOCK);
                 JSONObject e=entry(s,screen);
                 if(e.optBoolean("managed")&&token(h,l,screen).equals(e.optString("token")))return false;
-                e.put("record",r).put("token",token(h,l,screen)).put("managed",false).put("safe",true).put("status","Référence personnelle importée manuellement");
+                e.put("record",r).put("token",token(h,l,screen)).put("managed",false).put("safe",true).put("capturedAt",System.currentTimeMillis()).put("status","Référence personnelle importée manuellement");
                 storePersonal(s);return true;
             }catch(Exception e){return false;}}
         }
@@ -270,35 +270,60 @@ public class MainActivity extends Activity {
                 }
             });
         }
-        @JavascriptInterface public void apply(String json){
+        @JavascriptInterface public void applyPlan(String json){
             worker.execute(()->{try{synchronized(personalLock){
-                JSONObject q=new JSONObject(json);String screen=q.getString("target");
-                if(!screen.equals("home")&&!screen.equals("lock"))throw new IOException("Écran inconnu");
+                JSONObject plan=new JSONObject(json);
                 WallpaperManager wm=WallpaperManager.getInstance(MainActivity.this);
                 if(!wm.isWallpaperSupported()||!wm.isSetWallpaperAllowed())throw new IOException("Android interdit le changement du fond d’écran.");
                 JSONObject s=reconcile();emit("onPersonal",s.toString());
                 if(s.optBoolean("pending"))throw new IOException("Modification précédente interrompue : vérifier les fonds personnels.");
-                JSONObject e=entry(s,screen);JSONObject requested=q.optJSONObject("record");boolean restoring=requested==null;
-                if(restoring&&!e.optBoolean("managed")){emit("onNativeApplied","Le fond externe est déjà en place ; aucune modification.");return;}
-                // Changing home can also alter the separate/shared lock wallpaper on Android.
-                for(String t:new String[]{"home","lock"}){JSONObject v=entry(s,t);if(!v.optBoolean("safe")||!recordExists(v.optJSONObject("record")))throw new IOException("Sauvegarder d’abord les deux fonds personnels (accueil et verrouillage).");}
-                JSONObject r=checkedRecord(restoring?e.getJSONObject("record"):requested);if(!restoring)r.put("raw",false);
-                int h=wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM),l=wm.getWallpaperId(WallpaperManager.FLAG_LOCK);
-                for(String t:new String[]{"home","lock"})if(!token(h,l,t).equals(entry(s,t).optString("token")))throw new IOException("Fond modifié entre la vérification et l’application ; réessayer.");
-                s.put("pending",true);storePersonal(s);
-                setRendered(wm,r,screen.equals("home")?WallpaperManager.FLAG_SYSTEM:WallpaperManager.FLAG_LOCK);
-                int nh=wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM),nl=wm.getWallpaperId(WallpaperManager.FLAG_LOCK);
-                for(String t:new String[]{"home","lock"}){
-                    JSONObject v=entry(s,t);String before=token(h,l,t),after=token(nh,nl,t);
-                    v.put("token",after);
-                    if(t.equals(screen)||!before.equals(after))v.put("managed",!restoring||!t.equals(screen));
-                    v.put("status",v.optBoolean("managed")?"Fond de l’application ; référence personnelle conservée":"Fond personnel sauvegardé");
+                int writes=0;
+                // Home first: Android may move a shared wallpaper to the lock screen.
+                for(String screen:new String[]{"home","lock"}){
+                    JSONObject q=plan.getJSONObject(screen),e=entry(s,screen);
+                    JSONObject requested=q.optJSONObject("record");boolean restoring=requested==null;
+                    String rule=q.getString("rule");
+                    if(rule.length()>512||restoring!=rule.equals("personal"))throw new IOException("Règle de fond invalide");
+                    // Always compare actual IDs before a write or a no-op attribution.
+                    int h=wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM),l=wm.getWallpaperId(WallpaperManager.FLAG_LOCK);
+                    for(String t:new String[]{"home","lock"})if(!token(h,l,t).equals(entry(s,t).optString("token")))throw new IOException("Fond modifié pendant la vérification ; actualiser.");
+                    if(restoring&&!e.optBoolean("managed")){
+                        e.put("rule",rule);storePersonal(s);continue;
+                    }
+                    if(!restoring&&rule.equals(e.optString("rule"))){
+                        // Same effective rule: preserve both an already applied image and a later manual override.
+                        continue;
+                    }
+                    for(String t:new String[]{"home","lock"}){
+                        JSONObject v=entry(s,t);
+                        if(!v.optBoolean("safe")||!recordExists(v.optJSONObject("record")))throw new IOException("Sauvegarder d’abord les deux fonds personnels (accueil et verrouillage).");
+                    }
+                    JSONObject r=checkedRecord(restoring?e.getJSONObject("record"):requested);if(!restoring)r.put("raw",false);
+                    s.put("pending",true);storePersonal(s);
+                    setRendered(wm,r,screen.equals("home")?WallpaperManager.FLAG_SYSTEM:WallpaperManager.FLAG_LOCK);
+                    int nh=wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM),nl=wm.getWallpaperId(WallpaperManager.FLAG_LOCK);
+                    for(String t:new String[]{"home","lock"}){
+                        JSONObject v=entry(s,t);String before=token(h,l,t),after=token(nh,nl,t);v.put("token",after);
+                        if(t.equals(screen)){
+                            v.put("managed",!restoring).put("rule",rule);
+                        }else if(!before.equals(after)){
+                            if(screen.equals("home")&&t.equals("lock")&&l<=0&&nl>0){
+                                // Standard shared-to-separate migration retains the old lock content.
+                                // Preserve the prior attribution and effective rule.
+                            }else{
+                                v.put("managed",true);v.remove("rule");
+                            }
+                        }
+                        v.put("status",v.optBoolean("managed")?"Fond de l’application ; référence personnelle conservée":"Fond personnel sauvegardé");
+                    }
+                    s.put("pending",false);storePersonal(s);writes++;
                 }
-                s.put("pending",false);storePersonal(s);emit("onPersonal",s.toString());
-                emit("onNativeApplied",restoring?"Fond personnel rétabli. Vérifier le cadrage.":"Fond d’écran appliqué. Vérifier le cadrage réel.");
+                emit("onPersonal",s.toString());
+                emit("onNativeApplied",writes==0?"Fonds déjà à jour ; aucun écrasement.":"Fonds actualisés ("+writes+" écran"+(writes>1?"s":"")+").");
             }}catch(Exception|OutOfMemoryError e){emit("onNativeError",e.toString());}});
         }
     }
+
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
         if(request!=PICK)return;

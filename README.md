@@ -41,3 +41,6 @@ V0.2 : [CI réussie](https://github.com/Selrak/LiturgicalWallpaper/actions/runs/
 
 ## Signature obligatoire (remplace le repli debug ci-dessus)
 Créer une seule fois le [secret Actions LW_SIGNING_CONFIG](https://github.com/Selrak/LiturgicalWallpaper/settings/secrets/actions/new) contenant le JSON privé fourni hors dépôt. Conserver une copie sécurisée. Le job de signature échoue si le secret est absent ou si le certificat ne correspond pas à android/signing-cert.sha256. Seul l'artefact final suffixé stable est destiné à l'installation. L'artefact internal-build-not-for-install est temporaire, non destiné à l'utilisateur. En local, définir LW_SIGNING_CONFIG puis lancer bash build-android.sh ; --compile-only permet uniquement de compiler/tester. Aucun changement de clé ni de package entre les mises à jour.
+
+## V0.3
+Signature permanente identique à V0.2, versionCode 3. Installer par-dessus la V0.2 signée stable, sans désinstaller. Vérifier les associations existantes, les deux cases Utiliser, l'ordre verrouillage/accueil, les trois commandes de cadrage, les aperçus personnels et la restauration après changement manuel. Voir SPEC.MD §18.

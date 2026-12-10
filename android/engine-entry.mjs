@@ -3,6 +3,8 @@ import { Romcal } from 'romcal-core';
 import { France_Paris_Fr } from 'romcal-paris';
 const engine = new Romcal({localizedCalendar:France_Paris_Fr});
 const pack=d=>({id:d.id,name:d.name||d.id,rank:d.rank,rankName:d.rankName||d.rank,
+  sourceCalendar:d.fromCalendarId||null,
+  previousCalendars:(d.fromExtendedCalendars||[]).map(x=>({id:x.fromCalendarId,fields:Object.keys(x).filter(k=>k!=='fromCalendarId')})),
   precedence:d.precedence,seasons:d.seasons||[],seasonNames:d.seasonNames||[],
   periods:d.periods||[],colors:d.colors||[],colorNames:d.colorNames||[],date:d.date||null});
 export async function day(date){

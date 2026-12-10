@@ -23,6 +23,12 @@ assert.equal((await e.day('2027-01-04'))[0].id,'genevieve_of_paris_virgin');
 assert.equal((await e.day('2031-09-14'))[0].id,'exaltation_of_the_holy_cross');
 const defs=await e.definitions();assert.ok(defs.some(d=>d.id==='genevieve_of_paris_virgin'&&d.name.includes('Geneviève')));
 assert.ok(e.seasons.includes('ADVENT'));assert.ok(e.periods.includes('EASTER_OCTAVE'));
+const source=d=>String(d.sourceCalendar||'').toLowerCase().replace(/[^a-z]/g,'');
+for(const [id,expected] of [['genevieve_of_paris_virgin','franceparis'],['denis_of_paris_bishop','franceparis'],['joan_of_arc_virgin','france']]){
+ const d=defs.find(x=>x.id===id);assert.ok(d,'Missing '+id);assert.equal(source(d),expected,id+' source calendar');
+}
+const universal=defs.find(x=>x.id==='exaltation_of_the_holy_cross');assert.ok(universal);assert.ok(!['france','franceparis'].includes(source(universal)));
+console.log('Paris/France origin smoke tests OK.');
 console.log('Bundle browser smoke tests OK; '+defs.length+' definitions.');
 // Keep the upstream license with the distributed code.
 const license=['LICENSE','LICENSE.md','LICENSE.txt'].map(n=>resolve(root,n)).find(existsSync);
