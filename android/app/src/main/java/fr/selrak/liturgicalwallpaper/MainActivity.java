@@ -16,6 +16,8 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
@@ -23,6 +25,9 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 import org.json.JSONObject;
 import java.io.*;
 import java.util.UUID;
@@ -40,6 +45,7 @@ public class MainActivity extends Activity {
     private boolean picking = false;
     private boolean fullEditor = false;
     private FrameLayout root;
+    private FrameLayout applyOverlay;
     private final Object personalLock = new Object();
 
     @Override public void onCreate(Bundle state) {
@@ -96,10 +102,47 @@ public class MainActivity extends Activity {
             }
         });
         root.addView(web, new FrameLayout.LayoutParams(-1,-1));
+        createApplyOverlay();
         setContentView(root);
         if(android.os.Build.VERSION.SDK_INT>=33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::handleBack);
         web.loadUrl(ORIGIN+"/index.html");
     }
+    private void createApplyOverlay() {
+        applyOverlay = new FrameLayout(this);
+        applyOverlay.setBackgroundColor(0x80000000);
+        applyOverlay.setClickable(true);
+        applyOverlay.setAccessibilityPaneTitle("Application du fond d’écran");
+
+        LinearLayout progress = new LinearLayout(this);
+        progress.setOrientation(LinearLayout.VERTICAL);
+        progress.setGravity(Gravity.CENTER_HORIZONTAL);
+        ProgressBar spinner = new ProgressBar(this);
+        spinner.setIndeterminate(true);
+        progress.addView(spinner);
+        TextView message = new TextView(this);
+        message.setText("Application en cours…");
+        message.setTextColor(Color.WHITE);
+        progress.addView(message);
+        applyOverlay.addView(progress, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+
+        applyOverlay.setVisibility(View.GONE);
+        root.addView(applyOverlay, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void setApplying(boolean active) {
+        web.setImportantForAccessibility(active ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                                               : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        applyOverlay.setVisibility(active ? View.VISIBLE : View.GONE);
+    }
+
+    private void finishApply(String callback, String message) {
+        runOnUiThread(() -> {
+            if (web == null || isDestroyed() || isFinishing()) return;
+            setApplying(false);
+            emit(callback, message);
+        });
+    }
+
     private WebResourceResponse denied() {
         return new WebResourceResponse("text/plain","UTF-8",403,"Forbidden",java.util.Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
     }
@@ -128,6 +171,7 @@ public class MainActivity extends Activity {
         if(root!=null){if(full)root.setPadding(0,0,0,0);root.requestApplyInsets();}
     }
     private void handleBack(){
+        if(applyOverlay.getVisibility()==View.VISIBLE)return;
         if(web==null){finish();return;}
         web.evaluateJavascript("window.onSystemBack && window.onSystemBack()",value->{if(!"true".equals(value))finish();});
     }
@@ -271,7 +315,15 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void applyPlan(String json){
-            worker.execute(()->{try{synchronized(personalLock){
+            runOnUiThread(() -> {
+                if (web == null || isDestroyed() || isFinishing()) return;
+                setApplying(true);
+                worker.execute(() -> applyWallpapers(json));
+            });
+        }
+
+        private void applyWallpapers(String json) {
+            try { synchronized(personalLock) {
                 JSONObject plan=new JSONObject(json);
                 WallpaperManager wm=WallpaperManager.getInstance(MainActivity.this);
                 if(!wm.isWallpaperSupported()||!wm.isSetWallpaperAllowed())throw new IOException("Android interdit le changement du fond d’écran.");
@@ -319,8 +371,8 @@ public class MainActivity extends Activity {
                     s.put("pending",false);storePersonal(s);writes++;
                 }
                 emit("onPersonal",s.toString());
-                emit("onNativeApplied",writes==0?"Fonds déjà à jour ; aucun écrasement.":"Fonds actualisés ("+writes+" écran"+(writes>1?"s":"")+").");
-            }}catch(Exception|OutOfMemoryError e){emit("onNativeError",e.toString());}});
+                finishApply("onNativeApplied",writes==0?"Fonds déjà à jour ; aucun écrasement.":"Fonds actualisés ("+writes+" écran"+(writes>1?"s":"")+").");
+            }}catch(Exception|OutOfMemoryError e){finishApply("onNativeError",e.toString());}
         }
     }
 

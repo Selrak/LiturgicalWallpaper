@@ -47,3 +47,6 @@ Signature permanente identique à V0.2, versionCode 3. Installer par-dessus la V
 
 ## V0.3.1
 Icône adaptative vectorielle : smartphone et croix, sept secteurs des couleurs Romcal. Installer sans désinstaller V0.2 stable ou V0.3.0. Questionnaire de validation physique fourni à chaque livraison ; voir SPEC.MD §19.
+
+## V0.4
+Liste unique en mode Liturgie, recherche par nom et identifiant Romcal, dates génériques et prochaines occurrences calculées. L’application du fond affiche un indicateur Android natif. La version signée s’installe par-dessus V0.3.1 en conservant la bibliothèque. Voir SPEC.MD §20–21.

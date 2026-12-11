@@ -11,7 +11,7 @@ test('day > period > season; targets independent',()=>{let s=M.put(M.migrate({})
 test('remove falls back without deleting parent or other screen',()=>{let s=M.put(M.migrate({}),'home',advent,a);s=M.put(s,'home',wed,b);s=M.put(s,'lock',wed,b);s=M.remove(s,'home',wed);assert.equal(M.find(s,'home',[wed,advent]).slot,advent);assert.equal(M.find(s,'lock',[wed,advent]).slot,wed);});
 test('empty means personal; editing a season excludes more specific day',()=>{assert.equal(M.find(M.migrate({}),'home',[advent]),null);assert.deepEqual(M.orderedSlots([wed,advent],advent),[advent]);});
 test('rejects invalid key and corrupt stored record',()=>{assert.throws(()=>M.put(M.migrate({}),'home','bad',a));assert.deepEqual(M.migrate({'home|season:ADVENT':{id:'bad'}}).associations,{});});
-test('search finds all fragments, perfect matches first, empty explicit',()=>{const items=[{name:'Nativité du Seigneur',id:'a'},{name:'Nativité de saint Jean Baptiste',id:'b'},{name:'Saint Jean',id:'c'}];assert.deepEqual(M.search(items,'Nativ jean').map(a=>a.id),['b']);assert.deepEqual(M.search(items,'saint jean').map(a=>a.id),['b','c']);assert.equal(M.search(items,'inexistant').length,0);});
+test('search finds all fragments, perfect matches first, empty explicit',()=>{const items=[{name:'Nativité du Seigneur',id:'a'},{name:'Nativité de saint Jean Baptiste',id:'b'},{name:'Saint Jean',id:'c'}];assert.deepEqual(M.search(items,'Nativ jean').map(a=>a.entry.id),['b']);assert.deepEqual(M.search(items,'saint jean').map(a=>a.entry.id),['b','c']);assert.equal(M.search(items,'inexistant').length,0);});
 
 test('V0.2 migration defaults to both enabled and remembers independent toggles',()=>{let s=M.migrate({version:2,associations:{'home|season:ADVENT':a},ui:{mode:'real'}});assert.equal(M.enabled(s,'home'),true);assert.equal(M.enabled(s,'lock'),true);s=M.usage(s,'lock',false);assert.equal(M.enabled(M.migrate(JSON.parse(JSON.stringify(s))),'lock'),false);assert.equal(M.enabled(s,'home'),true);assert.deepEqual(s.associations['home|season:ADVENT'],a);});
 test('disabled and missing association both select personal without changing global switch',()=>{let s=M.put(M.migrate({}),'home',advent,a);s=M.usage(s,'home',false);assert.equal(M.plan(s,[wed,advent]).home.rule,'personal');assert.equal(M.plan(s,[wed,advent]).lock.rule,'personal');s=M.usage(s,'home',true);assert.equal(M.plan(s,[wed,advent]).home.record.id,a.id);assert.equal(M.plan(s,[holy]).home.rule,'personal');assert.equal(M.enabled(s,'home'),true);});
@@ -21,3 +21,16 @@ test('fit portrait and landscape with whole image visible',()=>{for(const [w,h] 
 test('rank badge and local provenance',()=>{assert.equal(M.decoration({rank:'SOLEMNITY',colors:['WHITE']}).letter,'S');assert.equal(M.decoration({rank:'SUNDAY',colors:['ROSE']}).letter,'D');assert.equal(M.decoration({rank:'OPTIONAL_MEMORIAL',colors:['RED']}).letter,'m');assert.equal(M.provenance({sourceCalendar:'france__paris'}),'Paris');assert.equal(M.provenance({sourceCalendar:'france'}),'France');assert.equal(M.provenance({sourceCalendar:'general_roman'}),'');});
 
 test('Easter octave weekdays and commemoration use actual Romcal precedence IDs',()=>{assert.equal(M.decoration({id:'monday_of_easter_octave',precedence:'WEEKDAY_OF_EASTER_OCTAVE_2',rank:'SOLEMNITY',colors:['WHITE']}).letter,'f');assert.equal(M.decoration({id:'all_souls',precedence:'COMMEMORATION_OF_ALL_THE_FAITHFUL_DEPARTED_3',rank:'FEAST',colors:['PURPLE']}).letter,'C');});
+
+test('search ranks visible fragments before metadata-only matches and explains invisible fragments',()=>{
+ const items=[
+  {name:'Bienheureuse Rosalie Rendu',id:'rosalie_jeanne_marie_rendu_virgin'},
+  {name:'Jeanne, la sainte vierge',id:'a'},
+  {name:'Sainte Jeanne',id:'b'},
+ ];
+ assert.deepEqual(M.search(items,'sainte jeanne').map(hit=>hit.entry.id),['b','a']);
+ assert.deepEqual(M.search(items,'JÉANNE').map(hit=>hit.idFragments),[[],[],['jeanne']]);
+ assert.deepEqual(M.search(items,'rosalie   JEANNE')[0].idFragments,['jeanne']);
+ assert.deepEqual(M.search(items,'rosalie rendu')[0].idFragments,[]);
+ assert.deepEqual(M.search(items,'  ').map(hit=>hit.entry),items);
+});

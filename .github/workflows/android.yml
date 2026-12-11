@@ -69,8 +69,8 @@ jobs:
           LW_SIGNING_CONFIG: ${{ secrets.LW_SIGNING_CONFIG }}
         run: |
           mkdir -p signed
-          bash android/sign-apk.sh input/internal-build.apk signed/LiturgicalWallpaper-v0.3.1.apk
+          bash android/sign-apk.sh input/internal-build.apk signed/LiturgicalWallpaper-v0.4.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: LiturgicalWallpaper-v0.3.1-stable
-          path: signed/LiturgicalWallpaper-v0.3.1.apk
+          name: LiturgicalWallpaper-v0.4.0-stable
+          path: signed/LiturgicalWallpaper-v0.4.0.apk

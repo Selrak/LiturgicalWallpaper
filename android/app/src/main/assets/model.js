@@ -29,8 +29,71 @@
  function orderedSlots(slots,selected){const i=slots.indexOf(selected);return i<0?[]:slots.slice(i);}
  function normalize(s){return String(s||'').toLocaleLowerCase('fr').normalize('NFD').replace(/\p{Diacritic}/gu,'').trim();}
  function search(items,query){
-  const q=normalize(query),parts=q.split(/\s+/).filter(Boolean);
-  return items.filter(a=>{const s=normalize(a.name+' '+a.id);return parts.every(w=>s.includes(w));}).sort((a,b)=>Number(normalize(b.name).includes(q))-Number(normalize(a.name).includes(q)));
+  const q=normalize(query).replace(/\s+/g,' '),parts=q.split(' ').filter(Boolean);
+  return items.flatMap(entry=>{
+   const name=normalize(entry.name),id=normalize(entry.id);
+   const idFragments=parts.filter(fragment=>!name.includes(fragment));
+   if(!idFragments.every(fragment=>id.includes(fragment)))return [];
+   return [{entry,idFragments,priority:idFragments.length?2:name.includes(q)?0:1}];
+  }).sort((a,b)=>a.priority-b.priority);
+ }
+ const months=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+ const weekdays=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+ const ordinal=n=>n===1?'1ᵉʳ':n+'ᵉ';
+ const calendarDate=(day,month)=>(day===1?'1ᵉʳ':day)+' '+months[month-1];
+ const boundaries={
+  ADVENT:'Du premier dimanche de l’Avent au 24 décembre',
+  CHRISTMAS_TIME:'Du 25 décembre au Baptême du Seigneur',
+  LENT:'Des Cendres au Jeudi saint, avant la messe du soir',
+  PASCHAL_TRIDUUM:'De la messe du Jeudi saint au dimanche de Pâques',
+  EASTER_TIME:'De Pâques à la Pentecôte',
+  ORDINARY_TIME:'Après le Baptême du Seigneur jusqu’aux Cendres, puis après la Pentecôte jusqu’à l’Avent',
+  CHRISTMAS_OCTAVE:'Du 25 décembre au 1ᵉʳ janvier',
+  DAYS_BEFORE_EPIPHANY:'Du 2 janvier à la veille de l’Épiphanie, si l’intervalle existe',
+  DAYS_FROM_EPIPHANY:'De l’Épiphanie au Baptême du Seigneur',
+  CHRISTMAS_TO_PRESENTATION_OF_THE_LORD:'Du 25 décembre au Baptême du Seigneur selon Romcal',
+  PRESENTATION_OF_THE_LORD_TO_HOLY_THURSDAY:'Des Cendres au Jeudi saint selon Romcal',
+  HOLY_WEEK:'Du dimanche des Rameaux au Samedi saint',
+  EASTER_OCTAVE:'De Pâques au dimanche de la Divine Miséricorde',
+  EARLY_ORDINARY_TIME:'Du lendemain du Baptême du Seigneur à la veille des Cendres',
+  LATE_ORDINARY_TIME:'Du lundi de Pentecôte à la veille de l’Avent',
+ };
+ const anchors={
+  ashWednesday:'mercredi des Cendres', palmSunday:'dimanche des Rameaux', easterSunday:'dimanche de Pâques',
+  holyThursday:'Jeudi saint', goodFriday:'Vendredi saint', holySaturday:'Samedi saint',
+  secondSundayAfterChristmas:'Deuxième dimanche après Noël, si prévu au calendrier',
+  epiphany:'Dimanche entre le 2 et le 8 janvier à Paris',
+  baptismOfTheLord:'Dimanche après l’Épiphanie, ou le lundi si elle tombe le 7 ou le 8 janvier',
+  divineMercySunday:'Dimanche après Pâques', ascension:'Jeudi, 39 jours après Pâques',
+  pentecostSunday:'49 jours après Pâques', trinitySunday:'Dimanche après la Pentecôte',
+  corpusChristi:'Deuxième dimanche après la Pentecôte à Paris',
+  mostSacredHeartOfJesus:'Vendredi, 68 jours après Pâques',
+  holyFamily:'Dimanche après Noël, ou le 30 décembre si Noël tombe un dimanche',
+  maryMotherOfTheChurch:'Lundi après la Pentecôte',
+  immaculateHeartOfMary:'Samedi après le Sacré-Cœur de Jésus',
+ };
+ function genericDate(entry){
+  if(entry.kind)return boundaries[entry.id];
+  const d=entry.dateDef||{}, [first,second]=d.dateArgs||[];
+  if(d.month&&d.date)return calendarDate(d.date,d.month);
+  if(d.lastDayOfWeekInMonth!=null)return 'Dernier '+weekdays[d.lastDayOfWeekInMonth]+' du mois de '+months[d.month-1];
+  if(d.nthWeekInMonth)return ordinal(d.nthWeekInMonth)+' '+weekdays[d.dayOfWeek]+' du mois de '+months[d.month-1];
+  switch(d.dateFn){
+   case 'christmas': return calendarDate(25,12);
+   case 'maryMotherOfGod': return calendarDate(1,1);
+   case 'weekdayBeforeEpiphany': return calendarDate(first,1)+' avant l’Épiphanie';
+   case 'privilegedWeekdayOfAdvent': return calendarDate(first,12);
+   case 'weekdayWithinOctaveOfChristmas': return calendarDate(24+first,12)+' dans l’octave, selon l’année';
+   case 'weekdayAfterEpiphany': return weekdays[first]+' après l’Épiphanie, avant le Baptême du Seigneur';
+   case 'sundayOfAdvent': return ordinal(first)+' dimanche de l’Avent';
+   case 'unprivilegedWeekdayOfAdvent': return weekdays[first]+' de la semaine '+second+' de l’Avent, avant le 17 décembre';
+   case 'weekdayOrSundayOfEasterTime': return weekdays[first]+' de la semaine '+second+' du temps pascal';
+   case 'dateOfOrdinaryTime': return weekdays[first]+' de la semaine '+second+' du temps ordinaire';
+  }
+  const anchor=anchors[d.dateFn];
+  if(anchor&&d.addDay)return d.addDay+' jour'+(d.addDay===1?'':'s')+' après le '+anchor;
+  if(anchor&&d.subtractDay)return d.subtractDay+' jour'+(d.subtractDay===1?'':'s')+' avant le '+anchor;
+  return anchor||'Règle de date Romcal non décrite';
  }
  const MIN_ZOOM=.000001;
  function enabled(state,screen){return state.ui?.use?.[screen]!==false;}
@@ -66,5 +129,5 @@
   const id=norm(d.sourceCalendar);
   return id==='franceparis'?'Paris':id==='france'?'France':'';
  }
- return {screens,valid,key,migrate,put,remove,find,orderedSlots,search,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance};
+ return {screens,valid,key,migrate,put,remove,find,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance};
 });

@@ -14,10 +14,18 @@ const paris=resolve(dist,'bundles/france.paris/esm/fr.js');
 for(const f of [core,paris])if(!existsSync(f))throw Error('Missing compiled Romcal: '+f);
 const outdir=resolve(here,'app/build/generated/romcalAssets');mkdirSync(outdir,{recursive:true});
 const outfile=resolve(outdir,'engine.js');
-await esbuild.build({entryPoints:[resolve(here,'engine-entry.mjs')],outfile,bundle:true,format:'iife',globalName:'Liturgical',platform:'browser',target:'es2022',alias:{'romcal-core':core,'romcal-paris':paris},legalComments:'inline',minify:true});
-const ctx=vm.createContext({console,setTimeout,clearTimeout,Intl,Date});
-vm.runInContext(readFileSync(outfile,'utf8'),ctx);
-const e=ctx.Liturgical;
+const bundleOptions={
+ entryPoints:[resolve(here,'engine-entry.mjs')],bundle:true,format:'iife',
+ globalName:'Liturgical',platform:'browser',target:'es2022',
+ alias:{'romcal-core':core,'romcal-paris':paris},legalComments:'inline',minify:true,
+};
+function loadBundle(source){
+ const ctx=vm.createContext({console,setTimeout,clearTimeout,Intl,Date});
+ vm.runInContext(source,ctx);
+ return ctx.Liturgical;
+}
+await esbuild.build({...bundleOptions,outfile});
+const e=loadBundle(readFileSync(outfile,'utf8'));
 assert.equal((await e.day('2027-01-03'))[0].id,'epiphany_of_the_lord');
 assert.equal((await e.day('2027-01-04'))[0].id,'genevieve_of_paris_virgin');
 assert.equal((await e.day('2031-09-14'))[0].id,'exaltation_of_the_holy_cross');
@@ -28,6 +36,70 @@ for(const [id,expected] of [['genevieve_of_paris_virgin','franceparis'],['denis_
  const d=defs.find(x=>x.id===id);assert.ok(d,'Missing '+id);assert.equal(source(d),expected,id+' source calendar');
 }
 const universal=defs.find(x=>x.id==='exaltation_of_the_holy_cross');assert.ok(universal);assert.ok(!['france','franceparis'].includes(source(universal)));
+const takenFrom='2026-12-11';
+const genevieve=(await e.upcoming('day:genevieve_of_paris_virgin',takenFrom)).occurrence;
+assert.equal(genevieve.date,'2027-01-04');
+assert.equal(genevieve.moved.date,'2027-01-03');
+assert.match(genevieve.moved.blocker,/Épiphanie/);
+assert.equal(e.day(genevieve.date)[0].moved.date,genevieve.moved.date);
+
+const omitted=await e.upcoming('day:most_holy_name_of_jesus',takenFrom);
+assert.equal(omitted.omitted[0].date,'2027-01-04');
+assert.match(omitted.omitted[0].blocker,/Geneviève/);
+assert.equal(omitted.occurrence.date,'2028-01-04');
+assert.equal(omitted.occurrence.optional,true);
+assert.equal(omitted.occurrence.moved,null);
+
+const annunciation=e.day('2027-04-05')[0];
+assert.equal(annunciation.id,'annunciation_of_the_lord');
+assert.equal(annunciation.moved.date,'2027-03-25');
+assert.match(annunciation.moved.blocker,/Jeudi Saint/);
+
+const baptism=(await e.upcoming('day:baptism_of_the_lord',takenFrom)).occurrence;
+assert.equal(baptism.date,'2027-01-10');
+assert.equal(baptism.moved,null);
+assert.equal(e.day('2026-12-25')[0].id,'nativity_of_the_lord');
+assert.equal((await e.upcoming('season:CHRISTMAS_TIME',takenFrom)).occurrence.date,'2026-12-25');
+assert.equal((await e.upcoming('period:DAYS_BEFORE_EPIPHANY',takenFrom)).occurrence.date,'2027-01-02');
+assert.equal((await e.upcoming('day:unknown',takenFrom)).occurrence,null);
+assert.equal((await e.upcoming('day:unknown',takenFrom)).endDate,'2033-12-31');
+assert.equal(await e.upcoming('day:unknown',takenFrom,()=>false),null);
+assert.strictEqual(e.day('2027-01-03'),e.day('2027-01-03'));
+
+const { default: model }=await import('./app/src/main/assets/model.js');
+assert.equal(model.genericDate(defs.find(d=>d.id==='genevieve_of_paris_virgin')),'3 janvier');
+assert.match(model.genericDate(defs.find(d=>d.id==='pentecost_sunday')),/49 jours après Pâques/);
+assert.ok(defs.every(d=>model.genericDate(d)!=='Règle de date Romcal non décrite'));
+const jeanne=model.search(defs,'Jeanne');
+const rosalie=jeanne.find(x=>x.entry.id==='rosalie_jeanne_marie_rendu_virgin');
+assert.ok(rosalie&&jeanne.indexOf(rosalie)>0);
+assert.deepEqual(rosalie.idFragments,['jeanne']);
+
+// Test-only calendar: make Sylvester a proper solemnity on 1 January.
+// In 2022 the Epiphany also occupies 2 January, so Romcal moves the
+// fixture backwards to 31 December 2021. Paris's distributed data is unchanged.
+const boundaryBuild=await esbuild.build({
+ ...bundleOptions,write:false,alias:{'romcal-core':core},
+ plugins:[{name:'civil-year-boundary',setup(build){
+  build.onResolve({filter:/^romcal-paris$/},()=>({path:'boundary',namespace:'fixture'}));
+  build.onLoad({filter:/.*/,namespace:'fixture'},()=>({
+   resolveDir:dirname(paris),contents:[
+    'import {France_Paris_Fr as actual} from '+JSON.stringify(paris)+';',
+    'const sylvester = {...actual.inputs.sylvester_i_pope[0],',
+    '  dateDef: {month: 1, date: 1}, precedence: "PROPER_SOLEMNITY__PRINCIPAL_PATRON_4A"};',
+    'export const France_Paris_Fr = {...actual,',
+    '  inputs: {...actual.inputs, sylvester_i_pope: [sylvester]}};',
+   ].join('\n'),
+  }));
+ }}],
+});
+const fixture=loadBundle(boundaryBuild.outputFiles[0].text);
+const sylvester=(await fixture.upcoming('day:sylvester_i_pope','2021-12-30')).occurrence;
+assert.equal(sylvester.date,'2021-12-31');
+assert.equal(sylvester.moved.date,'2022-01-01');
+assert.match(sylvester.moved.blocker,/Mère de Dieu/);
+assert.equal(fixture.day(sylvester.date)[0].id,'sylvester_i_pope');
+console.log('Dates de Paris, omissions, reports, cache et changement d’année civile vérifiés.');
 console.log('Paris/France origin smoke tests OK.');
 console.log('Bundle browser smoke tests OK; '+defs.length+' definitions.');
 // Keep the upstream license with the distributed code.
