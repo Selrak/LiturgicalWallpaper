@@ -56,8 +56,8 @@
  function decoration(d){
   // The Easter octave has rank SOLEMNITY in Romcal, but its weekdays are not individual solemnities by title.
   let letter=ranks[d.rank]||'';
-  if(d.precedence&&String(d.precedence).toLowerCase().includes('easteroctave')&&d.rank!=='SUNDAY'&&!/easter_sunday/.test(d.id))letter='f';
-  if(d.id==='commemoration_of_all_the_faithful_departed')letter='C';
+  if(d.precedence&&String(d.precedence).toLowerCase().replace(/[^a-z]/g,'').includes('easteroctave')&&d.rank!=='SUNDAY'&&!/easter_sunday/.test(d.id))letter='f';
+  if(d.precedence==='COMMEMORATION_OF_ALL_THE_FAITHFUL_DEPARTED_3'||d.id==='commemoration_of_all_the_faithful_departed')letter='C';
   const palette=colors[d.colors?.[0]]||['#59616d','#fff'];
   return {letter,bg:palette[0],fg:palette[1],title:d.rankName||d.rank||''};
  }

@@ -11,3 +11,5 @@
 - Pour chaque livraison Android, viser un build terminé et vérifié avant de clore la réponse, fournir le lien de téléchargement de l'APK brut (extraire le ZIP Actions si possible), préciser la signature et les éventuels blocages. Voir SPEC.MD §14.
 
 - Signature Android : ne livrer que l'APK dont le certificat unique correspond à android/signing-cert.sha256. Ne jamais substituer une clé debug ou modifier cette empreinte sans décision explicite de l'utilisateur. Voir SPEC.MD §15.
+
+- À chaque livraison d'une nouvelle version, fournir un questionnaire interactif de validation physique (OK / KO / non testé, remarques), ciblé sur les nouveautés et les risques de régression ; consigner ensuite les résultats dans SPEC.MD.

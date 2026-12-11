@@ -44,3 +44,6 @@ Créer une seule fois le [secret Actions LW_SIGNING_CONFIG](https://github.com/S
 
 ## V0.3
 Signature permanente identique à V0.2, versionCode 3. Installer par-dessus la V0.2 signée stable, sans désinstaller. Vérifier les associations existantes, les deux cases Utiliser, l'ordre verrouillage/accueil, les trois commandes de cadrage, les aperçus personnels et la restauration après changement manuel. Voir SPEC.MD §18.
+
+## V0.3.1
+Icône adaptative vectorielle : smartphone et croix, sept secteurs des couleurs Romcal. Installer sans désinstaller V0.2 stable ou V0.3.0. Questionnaire de validation physique fourni à chaque livraison ; voir SPEC.MD §19.
