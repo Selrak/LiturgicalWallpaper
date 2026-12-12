@@ -98,11 +98,20 @@
  const MIN_ZOOM=.000001;
  function enabled(state,screen){return state.ui?.use?.[screen]!==false;}
  function usage(state,screen,value){return {...state,ui:{...state.ui,use:{...state.ui?.use,[screen]:!!value}}};}
+ const traditional=new Set(['CHRISTMAS_TO_PRESENTATION_OF_THE_LORD','PRESENTATION_OF_THE_LORD_TO_HOLY_THURSDAY']);
+ const subdivisions=new Set(['DAYS_BEFORE_EPIPHANY','DAYS_FROM_EPIPHANY','EARLY_ORDINARY_TIME','LATE_ORDINARY_TIME']);
+ function category(slot){const id=String(slot).replace(/^period:/,'');return traditional.has(id)?'traditional':subdivisions.has(id)?'subdivisions':null;}
+ function pref(state,name){return state.ui?.prefs?.[name]!==false;}
+ function preference(state,name,value){return {...state,ui:{...state.ui,prefs:{...state.ui?.prefs,[name]:!!value}}};}
+ function available(state,slot){const c=category(slot);return !c||pref(state,c);}
+ function eligible(state,slots){return slots.filter(s=>available(state,s));}
+ function contextChoice(entries,key){return entries.find(e=>e.key===key)||entries[0]||null;}
+ function realCelebration(days,saved,date){return (saved?.date===date&&days.find(d=>d.id===saved.id))||days[0]||null;}
  function plan(state,slots){
   const out={};
   for(const screen of screens){
-   const f=enabled(state,screen)?find(state,screen,slots):null;
-   out[screen]=f?{record:f.record,rule:JSON.stringify([f.slot,f.record.id,f.record.x,f.record.y,f.record.z])}:{record:null,rule:'personal'};
+   const f=enabled(state,screen)?find(state,screen,eligible(state,slots)):null;
+   out[screen]=f?{record:f.record,rule:JSON.stringify([f.slot,f.record.id,f.record.x,f.record.y,f.record.z])}:enabled(state,screen)&&pref(state,'missing')&&slots.length?{record:{pip:true},rule:'pip:v1'}:{record:null,rule:'personal'};
   }
   return out;
  }
@@ -129,5 +138,5 @@
   const id=norm(d.sourceCalendar);
   return id==='franceparis'?'Paris':id==='france'?'France':'';
  }
- return {screens,valid,key,migrate,put,remove,find,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance};
+ return {screens,valid,key,migrate,put,remove,find,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration};
 });

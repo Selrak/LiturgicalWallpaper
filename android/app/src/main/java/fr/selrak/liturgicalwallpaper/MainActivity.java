@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
     private boolean fullEditor = false;
     private FrameLayout root;
     private FrameLayout applyOverlay;
+    private ProgressBar applySpinner;
     private final Object personalLock = new Object();
 
     @Override public void onCreate(Bundle state) {
@@ -116,9 +117,9 @@ public class MainActivity extends Activity {
         LinearLayout progress = new LinearLayout(this);
         progress.setOrientation(LinearLayout.VERTICAL);
         progress.setGravity(Gravity.CENTER_HORIZONTAL);
-        ProgressBar spinner = new ProgressBar(this);
-        spinner.setIndeterminate(true);
-        progress.addView(spinner);
+        applySpinner = new ProgressBar(this);
+        applySpinner.setIndeterminate(true);
+        progress.addView(applySpinner);
         TextView message = new TextView(this);
         message.setText("Application en cours…");
         message.setTextColor(Color.WHITE);
@@ -246,6 +247,21 @@ public class MainActivity extends Activity {
         if(!Double.isFinite(z)||!Double.isFinite(x)||!Double.isFinite(y)||z<0.000001||z>4||Math.abs(x)>10||Math.abs(y)>10)throw new IOException("Cadrage invalide");
         return new JSONObject().put("id",id).put("x",x).put("y",y).put("z",z).put("raw",q.optBoolean("raw"));
     }
+    private void setPip(WallpaperManager wm,int which) throws Exception {
+        Bitmap out=Bitmap.createBitmap(screenW,screenH,Bitmap.Config.ARGB_8888);
+        try{
+            Canvas c=new Canvas(out);c.drawColor(Color.BLACK);
+            float s=Math.min(screenW/145f,screenH/314f);
+            c.translate((screenW-145*s)/2,(screenH-314*s)/2);c.scale(s,s);
+            Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setColor(Color.WHITE);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(7);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
+            android.graphics.Path path=new android.graphics.Path();
+            path.moveTo(53,91);path.cubicTo(53,65,96,65,96,90);path.cubicTo(96,111,73,111,73,128);path.lineTo(73,225);
+            c.drawPath(path,p);c.drawLine(43,133,103,133,p);
+            p.setStyle(Paint.Style.FILL);c.drawCircle(73,246,4.5f,p);
+            wm.setBitmap(out,new android.graphics.Rect(0,0,screenW,screenH),false,which);
+        }finally{out.recycle();}
+    }
     private void setRendered(WallpaperManager wm,JSONObject q,int which) throws Exception {
         if(q.optBoolean("raw")){
             try(InputStream in=new FileInputStream(imageFile(q.getString("id")))){wm.setStream(in,null,false,which);}
@@ -262,6 +278,15 @@ public class MainActivity extends Activity {
         }finally{if(input!=null)input.recycle();if(out!=null)out.recycle();}
     }
     public final class Bridge {
+        @JavascriptInterface public void theme(String background,String accent){
+            if(background==null||accent==null||!background.matches("#[0-9a-fA-F]{6}")||!accent.matches("#[0-9a-fA-F]{6}"))return;
+            runOnUiThread(()->{
+                if(web==null||isFinishing()||isDestroyed())return;
+                int bg=Color.parseColor(background),fg=Color.parseColor(accent);
+                root.setBackgroundColor(bg);web.setBackgroundColor(bg);
+                applySpinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(fg));
+            });
+        }
         @JavascriptInterface public String screen(){return screenW+"x"+screenH;}
         @JavascriptInterface public String load(){
             android.content.SharedPreferences p=getSharedPreferences("library",MODE_PRIVATE);
@@ -335,7 +360,8 @@ public class MainActivity extends Activity {
                     JSONObject q=plan.getJSONObject(screen),e=entry(s,screen);
                     JSONObject requested=q.optJSONObject("record");boolean restoring=requested==null;
                     String rule=q.getString("rule");
-                    if(rule.length()>512||restoring!=rule.equals("personal"))throw new IOException("Règle de fond invalide");
+                    boolean pip=requested!=null&&requested.optBoolean("pip");
+                    if(rule.length()>512||restoring!=rule.equals("personal")||pip!=rule.equals("pip:v1"))throw new IOException("Règle de fond invalide");
                     // Always compare actual IDs before a write or a no-op attribution.
                     int h=wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM),l=wm.getWallpaperId(WallpaperManager.FLAG_LOCK);
                     for(String t:new String[]{"home","lock"})if(!token(h,l,t).equals(entry(s,t).optString("token")))throw new IOException("Fond modifié pendant la vérification ; actualiser.");
@@ -350,9 +376,10 @@ public class MainActivity extends Activity {
                         JSONObject v=entry(s,t);
                         if(!v.optBoolean("safe")||!recordExists(v.optJSONObject("record")))throw new IOException("Sauvegarder d’abord les deux fonds personnels (accueil et verrouillage).");
                     }
-                    JSONObject r=checkedRecord(restoring?e.getJSONObject("record"):requested);if(!restoring)r.put("raw",false);
+                    JSONObject r=pip?null:checkedRecord(restoring?e.getJSONObject("record"):requested);if(!restoring&&!pip)r.put("raw",false);
                     s.put("pending",true);storePersonal(s);
-                    setRendered(wm,r,screen.equals("home")?WallpaperManager.FLAG_SYSTEM:WallpaperManager.FLAG_LOCK);
+                    int which=screen.equals("home")?WallpaperManager.FLAG_SYSTEM:WallpaperManager.FLAG_LOCK;
+                    if(pip)setPip(wm,which);else setRendered(wm,r,which);
                     int nh=wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM),nl=wm.getWallpaperId(WallpaperManager.FLAG_LOCK);
                     for(String t:new String[]{"home","lock"}){
                         JSONObject v=entry(s,t);String before=token(h,l,t),after=token(nh,nl,t);v.put("token",after);
