@@ -138,7 +138,7 @@ function chooseDirect(key){
  if(prior!==key)refreshDirectButtons(prior);
  update(true);
 }
-function daySlots(d){
+function contextSlots(d){
  const slots=[];
  if(d.kind==='season')return [{key:d.key,name:d.name}];
  if(d.kind==='period'){slots.push({key:d.key,name:d.name});if(parents[d.id])slots.push({key:'season:'+parents[d.id],name:label(parents[d.id],seasonLabels)});return slots.filter(a=>M.available(state,a.key));}
@@ -148,6 +148,7 @@ function daySlots(d){
  for(const v of d.seasons||[])slots.push({key:'season:'+v,name:label(v,seasonLabels)});
  return slots.filter((a,i)=>M.available(state,a.key)&&slots.findIndex(b=>b.key===a.key)===i);
 }
+function daySlots(d){return M.fallbackSlots(d,contextSlots(d));}
 const themeColors={WHITE:['#f4f2ec','#fff1d2',true],RED:['#39171c','#ffb8b8',false],GREEN:['#17281f','#b7edbd',false],PURPLE:['#271b35','#d4b8fa',false],ROSE:['#f4dce4','#ffd0df',true],BLACK:['#101010','#dedede',false],GOLD:['#c69b3e','#ffe29a',true]};
 function applyTheme(){
  const color=M.themeColor(state,selected,realDay),p=themeColors[color];
@@ -165,7 +166,7 @@ function contextualEntries(days){
  const output=days.map(d=>({...d,key:'day:'+d.id}));
  const seen=new Set(output.map(d=>d.key));
  for(const day of days){
-  for(const slot of daySlots(day)){
+  for(const slot of contextSlots(day)){
    if(seen.has(slot.key))continue;
    const entry=all.find(e=>e.key===slot.key);
    if(entry){output.push(entry);seen.add(slot.key);}
@@ -185,7 +186,7 @@ function present(d,apply=false){
  selected=d;choices=d?daySlots(d):[];
  applyTheme();
  if(d?.kind&&mode!=='direct'&&datedContext){
-  const source=daySlots(datedContext.days[0]);const index=source.findIndex(e=>e.key===d.key);
+  const source=contextSlots(datedContext.days[0]);const index=source.findIndex(e=>e.key===d.key);
   if(index>=0)choices=source.slice(index);
  }
  $('imageTarget').textContent=d?displayName(d):'Choisir un élément dans la liste.';
@@ -226,6 +227,55 @@ async function update(apply=false){
 $('date').addEventListener('change',()=>update(true));$('time').addEventListener('change',()=>update(true));
 $('search').addEventListener('input',()=>{setDirect();remember()});
 function chain(){return choices.map(a=>a.key);}
+// The list is the only manually routed touch zone. Elsewhere the WebView pans normally.
+const resultList=$('searchResults');
+let listDrag=null,suppressListClick=false,flingFrame=0;
+function listTarget(){
+ const v=window.visualViewport;
+ const viewport=v?{left:v.offsetLeft,top:v.offsetTop,right:v.offsetLeft+v.width,bottom:v.offsetTop+v.height}:{left:0,top:0,right:window.innerWidth,bottom:window.innerHeight};
+ const statusRect=$('status').getBoundingClientRect();
+ return M.listScrollTarget(resultList.getBoundingClientRect(),viewport,resultList.scrollHeight,resultList.clientHeight,statusRect);
+}
+function stopListFling(){if(flingFrame)cancelAnimationFrame(flingFrame);flingFrame=0;}
+document.addEventListener('pointerdown',stopListFling,{capture:true,passive:true});
+function scrollDragTarget(target,delta){
+ const el=target==='list'?resultList:document.scrollingElement;
+ const before=el.scrollTop;el.scrollTop+=delta;
+ return el.scrollTop!==before;
+}
+resultList.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary)return;
+ suppressListClick=false;
+ if(e.pointerType!=='touch'||busy)return;
+ listDrag={...M.beginDrag(e.pointerId,e.clientY,listTarget()),time:e.timeStamp,velocity:0};
+},{passive:true});
+resultList.addEventListener('pointermove',e=>{
+ if(!listDrag||listDrag.pointerId!==e.pointerId)return;
+ const old=listDrag,next=M.moveDrag(old,e.clientY);
+ if(!next.drag.dragging)return;
+ if(!old.dragging){resultList.setPointerCapture(e.pointerId);suppressListClick=true;}
+ e.preventDefault();
+ scrollDragTarget(old.target,next.delta);
+ const dt=Math.max(1,e.timeStamp-old.time);
+ listDrag={...next.drag,time:e.timeStamp,velocity:Math.max(-2.8,Math.min(2.8,old.dragging?.65*old.velocity+.35*next.delta/dt:next.delta/dt))};
+});
+function finishListDrag(e){
+ if(!listDrag||listDrag.pointerId!==e.pointerId)return;
+ const old=listDrag;listDrag=null;
+ if(e.type!=='pointerup'||!old.dragging||e.timeStamp-old.time>100||Math.abs(old.velocity)<.15)return;
+ // Keep the same target during the short inertial tail, stopping at its edge.
+ let velocity=old.velocity,previous=performance.now(),remainder=0;
+ function step(now){
+  const dt=Math.min(32,Math.max(0,now-previous));previous=now;
+  remainder+=velocity*dt;const pixels=Math.trunc(remainder);remainder-=pixels;
+  velocity*=Math.exp(-dt/155);
+  if((pixels&&!scrollDragTarget(old.target,pixels))||Math.abs(velocity)<.035){flingFrame=0;return;}
+  flingFrame=requestAnimationFrame(step);
+ }
+ flingFrame=requestAnimationFrame(step);
+}
+for(const type of ['pointerup','pointercancel','lostpointercapture'])resultList.addEventListener(type,finishListDrag);
+resultList.addEventListener('click',e=>{if(suppressListClick&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation();suppressListClick=false;}},{capture:true});
 function slotName(k){return choices.find(a=>a.key===k)?.name||k;}
 function paint(c,image,r){
  const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);

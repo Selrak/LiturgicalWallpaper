@@ -72,3 +72,39 @@ test('gold preference defaults to true, exactly the approved precedence and East
  assert.equal(M.themeColor(M.migrate(JSON.parse(JSON.stringify(off))),christmas,today),'WHITE');
  assert.deepEqual(M.plan(initial,['day:nativity_of_the_lord']),M.plan(off,['day:nativity_of_the_lord']));
  });
+
+test('fallback distinguishes temporal from sanctoral using the pinned Romcal provenance',()=>{
+ const context=[{key:'day:our_lady_of_guadalupe'},{key:advent}];
+ const sanctoral={id:'our_lady_of_guadalupe',sourceCalendar:'GeneralRoman',seasons:['ADVENT']};
+ assert.equal(M.isTemporal(sanctoral),false);assert.deepEqual(M.fallbackSlots(sanctoral,context),[context[0]]);
+ const feria={id:'advent_2_wednesday',sourceCalendar:'ProperOfTime'};
+ const temporal=[{key:wed},{key:advent}];
+ assert.deepEqual(M.fallbackSlots(feria,temporal),temporal);
+ assert.equal(M.isTemporal({...feria,sourceCalendar:'France',previousCalendars:[{id:'ProperOfTime'}]}),true);
+ assert.equal(M.isTemporal({...sanctoral,previousCalendars:[{id:'GeneralRoman'},{id:'ProperOfTime'}]}),false);
+ assert.deepEqual(M.fallbackSlots({kind:'period'},temporal),temporal);
+ let s=M.put(M.migrate({}),'home',advent,a);
+ const keys=M.fallbackSlots(sanctoral,context).map(x=>x.key);
+ assert.equal(M.plan(s,keys).home.rule,'pip:v1');
+ assert.equal(M.plan(M.preference(s,'missing',false),keys).home.rule,'personal');
+ s=M.put(s,'lock',context[0].key,b);assert.equal(M.plan(s,keys).lock.record.id,b.id);
+ assert.equal(M.plan(s,temporal.map(x=>x.key)).home.record.id,a.id);
+});
+test('list routing checks overflow and visible area including exact 90 percent',()=>{
+ const r={left:0,right:200,top:100,bottom:300},v={left:0,right:200,top:0,bottom:280};
+ assert.equal(M.listScrollTarget(r,v,400,200),'list');
+ assert.equal(M.listScrollTarget(r,{...v,bottom:279},400,200),'page');
+ assert.equal(M.listScrollTarget(r,{...v,bottom:300},200,200),'page');
+ assert.equal(M.listScrollTarget(r,{...v,bottom:300},400,200,{left:0,right:200,top:279,bottom:310}),'page');
+ assert.equal(M.listScrollTarget(r,{...v,bottom:300,right:180},400,200),'list');
+ assert.equal(M.listScrollTarget(r,{...v,bottom:300,right:179},400,200),'page');
+ assert.equal(M.listScrollTarget({...r,bottom:r.top},v,400,0),'page');
+});
+test('drag target is frozen across threshold, movement and reversal',()=>{
+ let drag=M.beginDrag(5,150,'page');
+ let step=M.moveDrag(drag,146);assert.equal(step.delta,0);assert.equal(step.drag.dragging,false);
+ step=M.moveDrag(step.drag,144);assert.equal(step.delta,6);assert.equal(step.drag.target,'page');
+ step=M.moveDrag(step.drag,110);assert.equal(step.delta,34);assert.equal(step.drag.target,'page');
+ step=M.moveDrag(step.drag,140);assert.equal(step.delta,-30);assert.equal(step.drag.target,'page');
+ assert.equal(M.beginDrag(6,140,'list').target,'list');
+});

@@ -128,6 +128,29 @@
   const color=colorFor(pref(state,'themeSelection')&&selected?selected:today,state);
   return color==='NEUTRAL'?'WHITE':color;
  }
+ // Match the pinned Romcal Calendar.#fromProperOfTime rule, including extensions.
+ function isTemporal(d){
+  return !!d&&!d.kind&&(d.sourceCalendar==='ProperOfTime'||d.previousCalendars?.[0]?.id==='ProperOfTime');
+ }
+ function fallbackSlots(d,context){
+  if(!d)return [];
+  return d.kind||isTemporal(d)?context:context.filter(s=>s.key==='day:'+d.id);
+ }
+ // Measure the visible fraction of the list's own rectangle, not its scrollable content.
+ function listScrollTarget(rect,viewport,scrollHeight,clientHeight,obstruction=null){
+  const area=(r)=>Math.max(0,r.right-r.left)*Math.max(0,r.bottom-r.top);
+  const intersect=(a,b)=>({left:Math.max(a.left,b.left),right:Math.min(a.right,b.right),top:Math.max(a.top,b.top),bottom:Math.min(a.bottom,b.bottom)});
+  const full=area(rect),visible=intersect(rect,viewport);
+  const exposed=Math.max(0,area(visible)-(obstruction?area(intersect(visible,obstruction)):0));
+  return full>0&&scrollHeight>clientHeight&&exposed/full>=.9?'list':'page';
+ }
+ function beginDrag(pointerId,y,target){
+  return {pointerId,startY:y,lastY:y,target,dragging:false};
+ }
+ function moveDrag(drag,y){
+  if(!drag.dragging&&Math.abs(y-drag.startY)<6)return {drag,delta:0};
+  return {drag:{...drag,lastY:y,dragging:true},delta:drag.lastY-y};
+ }
  function plan(state,slots){
   const out={};
   for(const screen of screens){
@@ -159,5 +182,5 @@
   const id=norm(d.sourceCalendar);
   return id==='franceparis'?'Paris':id==='france'?'France':'';
  }
- return {screens,valid,key,migrate,put,remove,find,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor};
+ return {screens,valid,key,migrate,put,remove,find,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor,isTemporal,fallbackSlots,listScrollTarget,beginDrag,moveDrag};
 });
