@@ -70,6 +70,22 @@ const { default: model }=await import('./app/src/main/assets/model.js');
 assert.equal(model.genericDate(defs.find(d=>d.id==='genevieve_of_paris_virgin')),'3 janvier');
 assert.match(model.genericDate(defs.find(d=>d.id==='pentecost_sunday')),/49 jours après Pâques/);
 assert.ok(defs.every(d=>model.genericDate(d)!=='Règle de date Romcal non décrite'));
+// The Roman 1969 precedence rule must select exactly the approved five definitions.
+const goldDays=defs.filter(d=>model.isGreatSolemnity(d));
+assert.equal(goldDays.length,5,'great solemnities in catalogue: '+goldDays.map(d=>d.id).join(','));
+const goldState=model.migrate({});
+for(const date of ['2026-12-25','2027-01-03','2027-03-28','2027-05-06','2027-05-16']){
+ const actual=e.day(date)[0];
+ assert.equal(model.isGreatSolemnity(actual),true,date+' '+actual.id);
+ assert.equal(model.colorFor(actual,goldState),'GOLD',date+' '+actual.id);
+ assert.equal(model.colorFor(actual,model.preference(goldState,'gold',false)),actual.colors[0]);
+ const definition=goldDays.find(d=>d.id===actual.id);assert.ok(definition,date+' catalogue');
+ assert.equal(model.colorFor(definition,goldState),'GOLD',date+' catalogue');
+}
+assert.equal(model.colorFor(e.day('2027-03-26')[0],goldState),'RED');
+assert.equal(model.colorFor(e.day('2027-01-04')[0],goldState),'WHITE');
+assert.equal(model.colorFor(e.day('2027-03-29')[0],goldState),'WHITE');
+console.log('Five great solemnities: '+goldDays.map(d=>d.id).join(', '));
 const jeanne=model.search(defs,'Jeanne');
 const rosalie=jeanne.find(x=>x.entry.id==='rosalie_jeanne_marie_rendu_virgin');
 assert.ok(rosalie&&jeanne.indexOf(rosalie)>0);

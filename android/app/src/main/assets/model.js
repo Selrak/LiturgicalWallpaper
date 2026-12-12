@@ -107,6 +107,21 @@
  function eligible(state,slots){return slots.filter(s=>available(state,s));}
  function contextChoice(entries,key){return entries.find(e=>e.key===key)||entries[0]||null;}
  function realCelebration(days,saved,date){return (saved?.date===date&&days.find(d=>d.id===saved.id))||days[0]||null;}
+ // One source of truth for the real date, including its non-day entries.
+ function todayChoice(entries,ui,date){
+  if(ui.realChoice?.date===date)return contextChoice(entries,ui.realChoice.key);
+  if(!ui.realChoice&&ui.realCelebration?.date===date)return contextChoice(entries,'day:'+ui.realCelebration.id);
+  if(!ui.realChoice&&!ui.realCelebration&&ui.mode==='real'&&ui.optional)return contextChoice(entries,'day:'+ui.optional);
+  return contextChoice(entries,null);
+ }
+ function isGreatSolemnity(d){
+  return !!d&&!d.kind&&(d.precedence==='PROPER_OF_TIME_SOLEMNITY_2'||(d.id==='easter_sunday'&&d.precedence==='TRIDUUM_1'));
+ }
+ function colorFor(d,state){
+  const prescribed=d?.colors?.[0];
+  if(pref(state,'gold')&&isGreatSolemnity(d)&&['WHITE','RED','GREEN','GOLD'].includes(prescribed))return 'GOLD';
+  return Object.prototype.hasOwnProperty.call(colors,prescribed)?prescribed:'NEUTRAL';
+ }
  function plan(state,slots){
   const out={};
   for(const screen of screens){
@@ -125,12 +140,12 @@
  }
  const ranks={SOLEMNITY:'S',FEAST:'F',WEEKDAY:'f',MEMORIAL:'M',OPTIONAL_MEMORIAL:'m',SUNDAY:'D'};
  const colors={WHITE:['#f5f5f5','#202020'],RED:['#a82b32','#fff'],GREEN:['#287543','#fff'],PURPLE:['#724095','#fff'],ROSE:['#df9aae','#222'],BLACK:['#171717','#fff'],GOLD:['#e4be60','#222']};
- function decoration(d){
+ function decoration(d,state){
   // The Easter octave has rank SOLEMNITY in Romcal, but its weekdays are not individual solemnities by title.
   let letter=ranks[d.rank]||'';
   if(d.precedence&&String(d.precedence).toLowerCase().replace(/[^a-z]/g,'').includes('easteroctave')&&d.rank!=='SUNDAY'&&!/easter_sunday/.test(d.id))letter='f';
   if(d.precedence==='COMMEMORATION_OF_ALL_THE_FAITHFUL_DEPARTED_3'||d.id==='commemoration_of_all_the_faithful_departed')letter='C';
-  const palette=colors[d.colors?.[0]]||['#59616d','#fff'];
+  const palette=colors[colorFor(d,state)]||['#59616d','#fff'];
   return {letter,bg:palette[0],fg:palette[1],title:d.rankName||d.rank||''};
  }
  function provenance(d){
@@ -138,5 +153,5 @@
   const id=norm(d.sourceCalendar);
   return id==='franceparis'?'Paris':id==='france'?'France':'';
  }
- return {screens,valid,key,migrate,put,remove,find,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration};
+ return {screens,valid,key,migrate,put,remove,find,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor};
 });

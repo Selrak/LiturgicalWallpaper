@@ -16,7 +16,7 @@ const longDate=new Intl.DateTimeFormat('fr-FR',{dateStyle:'full',timeZone:'UTC'}
 const formatDate=date=>longDate.format(new Date(date+'T00:00:00Z'));
 let resultButtons=new Map(),dateDetails=null,dateRequest=0;
 const slotKey=()=>selected?.key||'';
-let datedContext=null, realDay=null;
+let datedContext=null, realDay=null, lastTheme=null;
 function dateNow(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 function timeNow(){const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 $('date').value=state.ui.date||dateNow();$('time').value=state.ui.time||timeNow();$('search').value=state.ui.query||'';
@@ -25,7 +25,7 @@ function remember(){if(!ready)return;commit({...state,ui:{...state.ui,mode,date:
 function setMode(m){mode=m;document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));$('dateBox').hidden=m!=='date';$('directBox').hidden=m!=='direct';$('today').hidden=m==='direct';++dateRequest;update(true);}
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{if(!busy)setMode(b.dataset.mode)}));
 function displayName(d){const p=M.provenance(d);return d.name+(p?' ('+p+')':'');}
-function badge(d){const v=M.decoration(d);if(!v.letter&&!d.kind)return null;const el=document.createElement('span');el.className='rankDisc';el.textContent=v.letter;el.style.backgroundColor=v.bg;el.style.color=v.fg;el.title=v.title;return el;}
+function badge(d){const v=M.decoration(d,state);if(!v.letter&&!d.kind)return null;const el=document.createElement('span');el.className='rankDisc';el.textContent=v.letter;el.style.backgroundColor=v.bg;el.style.color=v.fg;el.title=v.title;return el;}
 function textWithBadge(el,d){const b=badge(d);if(b)el.append(b);const s=document.createElement('span');s.className='entryText';s.textContent=displayName(d);el.append(s);}
 function appendReason(parent,id,fragments){
  const reason=document.createElement('span');reason.className='matchReason';
@@ -50,7 +50,7 @@ function appendReason(parent,id,fragments){
  parent.append(reason);
 }
 function appendEntry(list,entry,idFragments=[],direct=false){
- const button=document.createElement('button');button.type='button';
+ const button=document.createElement('button');button.type='button';button.dataset.entryColor=M.colorFor(entry,state);
  const disc=badge(entry);if(disc)button.append(disc);
  const content=document.createElement('span');content.className='resultContent';
  const name=document.createElement('span');name.className='entryText';name.textContent=displayName(entry);
@@ -148,15 +148,17 @@ function daySlots(d){
  for(const v of d.seasons||[])slots.push({key:'season:'+v,name:label(v,seasonLabels)});
  return slots.filter((a,i)=>M.available(state,a.key)&&slots.findIndex(b=>b.key===a.key)===i);
 }
-const themeColors={WHITE:['#202127','#f3efe3'],RED:['#30191e','#f2a4a8'],GREEN:['#17281f','#a8e1ae'],PURPLE:['#271b35','#d4b8fa'],ROSE:['#382331','#ffd0df'],BLACK:['#171717','#d0d0d0'],GOLD:['#322819','#f1d289']};
+const themeColors={WHITE:['#f4f2ec','#fff1d2',true],RED:['#39171c','#ffb8b8',false],GREEN:['#17281f','#b7edbd',false],PURPLE:['#271b35','#d4b8fa',false],ROSE:['#f4dce4','#ffd0df',true],BLACK:['#101010','#dedede',false],GOLD:['#e9d8a2','#f8df98',true]};
 function applyTheme(){
- const color=realDay?.colors?.[0]||'WHITE',p=themeColors[color]||themeColors.WHITE;
+ const effective=M.colorFor(realDay,state),color=themeColors[effective]?effective:'WHITE',p=themeColors[color];
+ if(lastTheme===color)return;
  document.documentElement.dataset.liturgicalColor=color;
- if(typeof Native.theme==='function')Native.theme(p[0],p[1]);
+ if(typeof Native.theme==='function')Native.theme(p[0],p[1],p[2]);
+ lastTheme=color;
 }
-async function refreshTheme(){
- const date=dateNow(),days=await Liturgical.day(date);
- realDay=M.realCelebration(days,state.ui.realCelebration,date);
+function refreshTheme(){
+ const date=dateNow(),days=Liturgical.day(date);
+ realDay=M.todayChoice(contextualEntries(days),state.ui,date);
  applyTheme();
 }
 function contextualEntries(days){
@@ -194,15 +196,14 @@ function chooseDated(key){
  const d=datedContext.entries.find(e=>e.key===key);if(!d)return;
  const context={date:datedContext.date,key};
  const ui={...state.ui,[mode==='real'?'realChoice':'dateChoice']:context};
- if(mode==='real'&&!d.kind){ui.realCelebration={date:datedContext.date,id:d.id};}
  if(!commit({...state,ui}))return;
- if(mode==='real'&&!d.kind){realDay=d;applyTheme();}
+ if(mode==='real'){realDay=d;applyTheme();}
  present(d,true);
 }
 async function update(apply=false){
  const turn=++epoch;
  try{
-  await refreshTheme();if(turn!==epoch)return;
+  refreshTheme();if(turn!==epoch)return;
   if(mode==='direct'){
    datedContext=null;
    const d=all.find(a=>a.key===confirmedDirect&&M.available(state,a.key));
@@ -216,7 +217,7 @@ async function update(apply=false){
   const saved=state.ui[mode==='real'?'realChoice':'dateChoice'];
   const legacy=state.ui.mode===mode&&!saved&&state.ui.optional?'day:'+state.ui.optional:null;
   const preferred=saved?.date===date?saved.key:legacy;
-  const d=M.contextChoice(entries,preferred);
+  const d=mode==='real'?M.todayChoice(entries,state.ui,date):M.contextChoice(entries,preferred);
   $('today').textContent=formatDate(date);
   present(d,apply);
  }catch(e){if(turn===epoch){selected=null;choices=[];datedContext=null;$('today').textContent='Erreur du moteur : '+e.message;$('searchResults').replaceChildren();renderPreviews();status(e.message);}}
@@ -249,7 +250,7 @@ function renderPreviews(){
   $('use'+cap).checked=M.enabled(state,screen);
  }
 }
-function setBusy(v){busy=v;for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','search','preferences','prefMissing','prefTraditional','prefSubdivisions','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;}
+function setBusy(v){busy=v;$('mainView').classList.toggle('busy',v);for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','search','preferences','prefMissing','prefTraditional','prefSubdivisions','prefGold','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;}
 function openFor(screen){
  if(busy||!slotKey())return;
  const slot=slotKey(),r=state.associations[M.key(screen,slot)];
@@ -326,7 +327,7 @@ canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);
 canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const g=gesture(),b=canvas.getBoundingClientRect();if(previous&&g&&g.n===previous.n&&draft&&editorImage&&!busy){const r=draft.record,ratio=g.n===2&&previous.d>1?clamp(r.z*g.d/previous.d,M.MIN_ZOOM,4)/r.z:1;const px=(previous.x-b.left)/b.width-.5,py=(previous.y-b.top)/b.height-.5;r.x=clamp(px+(r.x-px)*ratio+(g.x-previous.x)/b.width,-10,10);r.y=clamp(py+(r.y-py)*ratio+(g.y-previous.y)/b.height,-10,10);r.z=clamp(r.z*ratio,M.MIN_ZOOM,4);paint(canvas,editorImage,r);}previous=g;});
 for(const evt of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>{pointers.delete(e.pointerId);previous=gesture()});
 window.onSystemBack=()=>{if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(menu){$('editMenu').hidden=true;menu=null;return true;}if(draft){closeEditor();return true;}return false;};
-const prefControls={prefMissing:'missing',prefTraditional:'traditional',prefSubdivisions:'subdivisions'};
+const prefControls={prefMissing:'missing',prefTraditional:'traditional',prefSubdivisions:'subdivisions',prefGold:'gold'};
 function showPrefs(){for(const [id,p] of Object.entries(prefControls))$(id).checked=M.pref(state,p);}
 $('preferences').addEventListener('click',()=>{if(!busy){showPrefs();$('preferencesDialog').hidden=false;}});
 $('closePreferences').addEventListener('click',()=>{$('preferencesDialog').hidden=true;});
@@ -335,9 +336,10 @@ for(const [id,p] of Object.entries(prefControls))$(id).addEventListener('change'
  if(mode==='direct'&&confirmedDirect&&!M.available(state,confirmedDirect)){
   confirmedDirect=null;setMode('real');status('Catégorie désactivée ; retour à Aujourd’hui.');return;
  }
+ if(p==='gold'){refreshTheme();if(mode==='direct')setDirect();else renderDated();return;}
  await update(true);
 });
-window.refreshReal=()=>{if(!ready)return;Native.syncPersonal();if(!draft&&!pending&&!busy&&!menu&&!picker){if(mode==='real')update(true);else{refreshTheme().catch(e=>status(e.message));if(mode==='direct'&&dateDetails)setNextDate();else if(mode==='date')applyEffective();}}};
+window.refreshReal=()=>{if(!ready)return;Native.syncPersonal();if(!draft&&!pending&&!busy&&!menu&&!picker){if(mode==='real')update(true);else{try{refreshTheme();}catch(e){status(e.message);}if(mode==='direct'&&dateDetails)setNextDate();else if(mode==='date')applyEffective();}}};
 async function init(){try{
  const definitions=await Liturgical.definitions();
  all=[...Liturgical.seasons.map(id=>({id,key:'season:'+id,kind:'season',name:label(id,seasonLabels)})),...Liturgical.periods.map(id=>({id,key:'period:'+id,kind:'period',name:label(id,periodLabels)})),...definitions.map(d=>({...d,key:'day:'+d.id})).sort((a,b)=>a.name.localeCompare(b.name,'fr'))];

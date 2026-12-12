@@ -47,6 +47,8 @@ public class MainActivity extends Activity {
     private FrameLayout root;
     private FrameLayout applyOverlay;
     private ProgressBar applySpinner;
+    private boolean applyPending;
+    private boolean lightPalette;
     private final Object personalLock = new Object();
 
     @Override public void onCreate(Bundle state) {
@@ -139,6 +141,7 @@ public class MainActivity extends Activity {
     private void finishApply(String callback, String message) {
         runOnUiThread(() -> {
             if (web == null || isDestroyed() || isFinishing()) return;
+            applyPending=false;
             setApplying(false);
             emit(callback, message);
         });
@@ -163,16 +166,24 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void updateSystemBarAppearance(){
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            WindowInsetsController c=getWindow().getInsetsController();
+            if(c!=null){int mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                c.setSystemBarsAppearance(lightPalette&&!fullEditor?mask:0,mask);}
+        }
+    }
     private void fullscreen(boolean full) {
         fullEditor=full;
         if(android.os.Build.VERSION.SDK_INT>=30){
             WindowInsetsController c=getWindow().getInsetsController();
             if(c!=null){if(full){c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);c.hide(WindowInsets.Type.systemBars());}else c.show(WindowInsets.Type.systemBars());}
         }else getWindow().getDecorView().setSystemUiVisibility(full?5894:0);
+        updateSystemBarAppearance();
         if(root!=null){if(full)root.setPadding(0,0,0,0);root.requestApplyInsets();}
     }
     private void handleBack(){
-        if(applyOverlay.getVisibility()==View.VISIBLE)return;
+        if(applyPending)return;
         if(web==null){finish();return;}
         web.evaluateJavascript("window.onSystemBack && window.onSystemBack()",value->{if(!"true".equals(value))finish();});
     }
@@ -278,12 +289,13 @@ public class MainActivity extends Activity {
         }finally{if(input!=null)input.recycle();if(out!=null)out.recycle();}
     }
     public final class Bridge {
-        @JavascriptInterface public void theme(String background,String accent){
+        @JavascriptInterface public void theme(String background,String accent,boolean light){
             if(background==null||accent==null||!background.matches("#[0-9a-fA-F]{6}")||!accent.matches("#[0-9a-fA-F]{6}"))return;
             runOnUiThread(()->{
                 if(web==null||isFinishing()||isDestroyed())return;
                 int bg=Color.parseColor(background),fg=Color.parseColor(accent);
-                root.setBackgroundColor(bg);web.setBackgroundColor(bg);
+                root.setBackgroundColor(bg);web.setBackgroundColor(bg);lightPalette=light;
+                updateSystemBarAppearance();
                 applySpinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(fg));
             });
         }
@@ -341,8 +353,8 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void applyPlan(String json){
             runOnUiThread(() -> {
-                if (web == null || isDestroyed() || isFinishing()) return;
-                setApplying(true);
+                if (web == null || isDestroyed() || isFinishing() || applyPending) return;
+                applyPending=true;
                 worker.execute(() -> applyWallpapers(json));
             });
         }
@@ -378,6 +390,7 @@ public class MainActivity extends Activity {
                     }
                     JSONObject r=pip?null:checkedRecord(restoring?e.getJSONObject("record"):requested);if(!restoring&&!pip)r.put("raw",false);
                     s.put("pending",true);storePersonal(s);
+                    if(writes==0)runOnUiThread(()->{if(web!=null&&!isFinishing()&&!isDestroyed()&&applyPending)setApplying(true);});
                     int which=screen.equals("home")?WallpaperManager.FLAG_SYSTEM:WallpaperManager.FLAG_LOCK;
                     if(pip)setPip(wm,which);else setRendered(wm,r,which);
                     int nh=wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM),nl=wm.getWallpaperId(WallpaperManager.FLAG_LOCK);

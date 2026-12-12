@@ -39,3 +39,22 @@ test('missing PIP default, independent screens, preference and inheritance',()=>
 test('independent category preferences filter fallback without deleting associations',()=>{const tr='period:CHRISTMAS_TO_PRESENTATION_OF_THE_LORD',sub='period:DAYS_FROM_EPIPHANY',official='period:CHRISTMAS_OCTAVE',season='season:CHRISTMAS_TIME';let s=M.put(M.put(M.migrate({}),'home',tr,a),'home',sub,b);assert.equal(M.category(tr),'traditional');assert.equal(M.category(sub),'subdivisions');assert.equal(M.category(official),null);assert.deepEqual(M.eligible(s,[sub,tr,official,season]),[sub,tr,official,season]);s=M.preference(s,'subdivisions',false);assert.deepEqual(M.eligible(s,[sub,tr,official,season]),[tr,official,season]);assert.equal(M.plan(s,[sub,tr,season]).home.record.id,a.id);s=M.preference(s,'traditional',false);assert.equal(M.plan(s,[sub,tr,season]).home.rule,'pip:v1');assert.equal(Object.keys(s.associations).length,2);s=M.preference(s,'subdivisions',true);assert.equal(M.plan(s,[sub,tr,season]).home.record.id,b.id);});
 test('theme choice belongs to the actual day, not the simulated selection',()=>{const primary={id:'primary',colors:['PURPLE']},optional={id:'guadalupe',colors:['WHITE']};const date='2026-12-12';assert.equal(M.realCelebration([primary,optional],{date,id:'guadalupe'},date),optional);assert.equal(M.realCelebration([primary,optional],{date:'2026-12-11',id:'guadalupe'},date),primary);assert.equal(M.realCelebration([primary],{date,id:'guadalupe'},date),primary);});
 test('single context selection falls back only to primary if inadmissible',()=>{const entries=[{key:wed},{key:advent}];assert.equal(M.contextChoice(entries,advent),entries[1]);assert.equal(M.contextChoice(entries,'period:missing'),entries[0]);});
+
+test('today selection uses any eligible entry, including a period, and ignores simulation',()=>{
+ const date='2026-12-12',feria={key:'day:feria',id:'feria',colors:['PURPLE']},guadalupe={key:'day:guadalupe',id:'guadalupe',colors:['WHITE']},adventEntry={key:advent,id:'ADVENT',kind:'season',colors:['PURPLE']};
+ const entries=[feria,guadalupe,adventEntry];const ui={mode:'direct',direct:'day:nativity_of_the_lord',dateChoice:{date,key:'day:guadalupe'},realChoice:{date,key:advent},realCelebration:{date,id:'guadalupe'}};
+ assert.equal(M.todayChoice(entries,ui,date),adventEntry);
+ assert.equal(M.todayChoice(entries,{...ui,realChoice:{date,key:'day:guadalupe'}},date),guadalupe);
+ assert.equal(M.todayChoice(entries,ui,'2026-12-13'),feria);
+ assert.equal(M.todayChoice([feria,guadalupe],ui,date),feria);
+ assert.equal(M.todayChoice(entries,{realCelebration:{date,id:'guadalupe'}},date),guadalupe);
+ assert.equal(M.todayChoice(entries,{realChoice:{date,key:'period:missing'},realCelebration:{date,id:'guadalupe'}},date),feria);
+});
+test('gold preference defaults to true, exactly the approved precedence and Easter, preserves original colors',()=>{
+ const s=M.migrate({}),off=M.preference(s,'gold',false),white={id:'nativity_of_the_lord',precedence:'PROPER_OF_TIME_SOLEMNITY_2',rank:'SOLEMNITY',colors:['WHITE']},red={id:'pentecost_sunday',precedence:'PROPER_OF_TIME_SOLEMNITY_2',colors:['RED']};
+ assert.equal(M.colorFor(white,s),'GOLD');assert.equal(M.colorFor(red,s),'GOLD');assert.equal(M.colorFor(white,off),'WHITE');assert.equal(M.colorFor(red,off),'RED');assert.deepEqual(white.colors,['WHITE']);
+ assert.equal(M.colorFor({id:'easter_sunday',precedence:'TRIDUUM_1',colors:['WHITE']},s),'GOLD');
+ for(const d of [{id:'good_friday',precedence:'TRIDUUM_1',colors:['RED']},{id:'octave',precedence:'WEEKDAY_OF_EASTER_OCTAVE_2',rank:'SOLEMNITY',colors:['WHITE']},{id:'assumption',precedence:'GENERAL_SOLEMNITY_3',colors:['WHITE']},{id:'genevieve',precedence:'PROPER_SOLEMNITY__PRINCIPAL_PATRON_4A',colors:['WHITE']},{id:'advent',precedence:'PRIVILEGED_SUNDAY_2',colors:['PURPLE']},{...white,colors:['PURPLE']},{...white,colors:['BLACK']},{...white,kind:'season'}])assert.equal(M.colorFor(d,s),d.colors[0]);
+ assert.equal(M.decoration(white,s).bg,'#e4be60');assert.equal(M.decoration(white,off).bg,'#f5f5f5');
+ assert.equal(M.plan(s,[advent]).home.rule,M.plan(off,[advent]).home.rule);
+});
