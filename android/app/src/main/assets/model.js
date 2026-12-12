@@ -101,7 +101,7 @@
  const traditional=new Set(['CHRISTMAS_TO_PRESENTATION_OF_THE_LORD','PRESENTATION_OF_THE_LORD_TO_HOLY_THURSDAY']);
  const subdivisions=new Set(['DAYS_BEFORE_EPIPHANY','DAYS_FROM_EPIPHANY','EARLY_ORDINARY_TIME','LATE_ORDINARY_TIME']);
  function category(slot){const id=String(slot).replace(/^period:/,'');return traditional.has(id)?'traditional':subdivisions.has(id)?'subdivisions':null;}
- function pref(state,name){return state.ui?.prefs?.[name]!==false;}
+ function pref(state,name){return state?.ui?.prefs?.[name]!==false;}
  function preference(state,name,value){return {...state,ui:{...state.ui,prefs:{...state.ui?.prefs,[name]:!!value}}};}
  function available(state,slot){const c=category(slot);return !c||pref(state,c);}
  function eligible(state,slots){return slots.filter(s=>available(state,s));}
