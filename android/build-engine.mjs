@@ -87,6 +87,14 @@ assert.equal(model.colorFor(defs.find(d=>d.id==='assumption_of_the_blessed_virgi
 assert.equal(model.colorFor(e.day('2027-01-04')[0],goldState),'WHITE');
 assert.equal(model.colorFor(e.day('2027-03-29')[0],goldState),'WHITE');
 console.log('Five great solemnities: '+goldDays.map(d=>d.id).join(', '));
+const guadalupe=defs.find(d=>d.id==='our_lady_of_guadalupe');
+const datedGuadalupe=e.day('2026-12-12').find(d=>d.id===guadalupe.id);
+assert.equal(guadalupe.seasons.length,0);
+assert.equal(datedGuadalupe.seasons[0],'ADVENT');
+assert.equal(datedGuadalupe.colors[0],'WHITE');
+assert.equal(datedGuadalupe.optional,true);
+assert.equal(model.themeColor(goldState,e.day('2026-12-25')[0],datedGuadalupe),'GOLD');
+assert.equal(model.themeColor(model.preference(goldState,'themeSelection',false),e.day('2026-12-25')[0],datedGuadalupe),'WHITE');
 const jeanne=model.search(defs,'Jeanne');
 const rosalie=jeanne.find(x=>x.entry.id==='rosalie_jeanne_marie_rendu_virgin');
 assert.ok(rosalie&&jeanne.indexOf(rosalie)>0);

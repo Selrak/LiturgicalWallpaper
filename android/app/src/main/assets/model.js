@@ -123,6 +123,11 @@
   if(pref(state,'gold')&&isGreatSolemnity(d)&&['WHITE','RED','GREEN','GOLD'].includes(prescribed))return 'GOLD';
   return Object.prototype.hasOwnProperty.call(colors,prescribed)?prescribed:'NEUTRAL';
  }
+ // A simulation affects only the visual palette when explicitly enabled.
+ function themeColor(state,selected,today){
+  const color=colorFor(pref(state,'themeSelection')&&selected?selected:today,state);
+  return color==='NEUTRAL'?'WHITE':color;
+ }
  function plan(state,slots){
   const out={};
   for(const screen of screens){
@@ -154,5 +159,5 @@
   const id=norm(d.sourceCalendar);
   return id==='franceparis'?'Paris':id==='france'?'France':'';
  }
- return {screens,valid,key,migrate,put,remove,find,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor};
+ return {screens,valid,key,migrate,put,remove,find,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor};
 });

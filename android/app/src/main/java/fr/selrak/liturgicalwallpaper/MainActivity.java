@@ -93,6 +93,7 @@ public class MainActivity extends Activity {
                     if ("/index.html".equals(p)) return new WebResourceResponse("text/html","UTF-8",getAssets().open("index.html"));
                     if ("/app.js".equals(p) || "/engine.js".equals(p) || "/model.js".equals(p)) return new WebResourceResponse("application/javascript","UTF-8",getAssets().open(p.substring(1)));
                     if ("/style.css".equals(p)) return new WebResourceResponse("text/css","UTF-8",getAssets().open("style.css"));
+                    if ("/gold-theme.webp".equals(p)) return new WebResourceResponse("image/webp",null,getAssets().open("gold-theme.webp"));
                     if (p!=null && p.startsWith("/image/")) {
                         File f=imageFile(p.substring(7));
                         Bitmap preview=decode(f,2048);

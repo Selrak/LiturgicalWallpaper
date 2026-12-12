@@ -148,18 +148,18 @@ function daySlots(d){
  for(const v of d.seasons||[])slots.push({key:'season:'+v,name:label(v,seasonLabels)});
  return slots.filter((a,i)=>M.available(state,a.key)&&slots.findIndex(b=>b.key===a.key)===i);
 }
-const themeColors={WHITE:['#f4f2ec','#fff1d2',true],RED:['#39171c','#ffb8b8',false],GREEN:['#17281f','#b7edbd',false],PURPLE:['#271b35','#d4b8fa',false],ROSE:['#f4dce4','#ffd0df',true],BLACK:['#101010','#dedede',false],GOLD:['#e9d8a2','#f8df98',true]};
+const themeColors={WHITE:['#f4f2ec','#fff1d2',true],RED:['#39171c','#ffb8b8',false],GREEN:['#17281f','#b7edbd',false],PURPLE:['#271b35','#d4b8fa',false],ROSE:['#f4dce4','#ffd0df',true],BLACK:['#101010','#dedede',false],GOLD:['#c69b3e','#ffe29a',true]};
 function applyTheme(){
- const effective=M.colorFor(realDay,state),color=themeColors[effective]?effective:'WHITE',p=themeColors[color];
+ const color=M.themeColor(state,selected,realDay),p=themeColors[color];
  if(lastTheme===color)return;
  document.documentElement.dataset.liturgicalColor=color;
  if(typeof Native.theme==='function')Native.theme(p[0],p[1],p[2]);
  lastTheme=color;
 }
-function refreshTheme(){
+function refreshTheme(apply=true){
  const date=dateNow(),days=Liturgical.day(date);
  realDay=M.todayChoice(contextualEntries(days),state.ui,date);
- applyTheme();
+ if(apply)applyTheme();
 }
 function contextualEntries(days){
  const output=days.map(d=>({...d,key:'day:'+d.id}));
@@ -183,6 +183,7 @@ function renderDated(){
 }
 function present(d,apply=false){
  selected=d;choices=d?daySlots(d):[];
+ applyTheme();
  if(d?.kind&&mode!=='direct'&&datedContext){
   const source=daySlots(datedContext.days[0]);const index=source.findIndex(e=>e.key===d.key);
   if(index>=0)choices=source.slice(index);
@@ -197,13 +198,13 @@ function chooseDated(key){
  const context={date:datedContext.date,key};
  const ui={...state.ui,[mode==='real'?'realChoice':'dateChoice']:context};
  if(!commit({...state,ui}))return;
- if(mode==='real'){realDay=d;applyTheme();}
+ if(mode==='real')realDay=d;
  present(d,true);
 }
 async function update(apply=false){
  const turn=++epoch;
  try{
-  refreshTheme();if(turn!==epoch)return;
+  refreshTheme(false);if(turn!==epoch)return;
   if(mode==='direct'){
    datedContext=null;
    const d=all.find(a=>a.key===confirmedDirect&&M.available(state,a.key));
@@ -220,7 +221,7 @@ async function update(apply=false){
   const d=mode==='real'?M.todayChoice(entries,state.ui,date):M.contextChoice(entries,preferred);
   $('today').textContent=formatDate(date);
   present(d,apply);
- }catch(e){if(turn===epoch){selected=null;choices=[];datedContext=null;$('today').textContent='Erreur du moteur : '+e.message;$('searchResults').replaceChildren();renderPreviews();status(e.message);}}
+ }catch(e){if(turn===epoch){selected=null;choices=[];datedContext=null;applyTheme();$('today').textContent='Erreur du moteur : '+e.message;$('searchResults').replaceChildren();renderPreviews();status(e.message);}}
 }
 $('date').addEventListener('change',()=>update(true));$('time').addEventListener('change',()=>update(true));
 $('search').addEventListener('input',()=>{setDirect();remember()});
@@ -250,7 +251,7 @@ function renderPreviews(){
   $('use'+cap).checked=M.enabled(state,screen);
  }
 }
-function setBusy(v){busy=v;$('mainView').classList.toggle('busy',v);for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','search','preferences','prefMissing','prefTraditional','prefSubdivisions','prefGold','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;}
+function setBusy(v){busy=v;$('mainView').classList.toggle('busy',v);for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','search','preferences','prefMissing','prefTraditional','prefSubdivisions','prefGold','prefThemeSelection','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;}
 function openFor(screen){
  if(busy||!slotKey())return;
  const slot=slotKey(),r=state.associations[M.key(screen,slot)];
@@ -327,7 +328,7 @@ canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);
 canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const g=gesture(),b=canvas.getBoundingClientRect();if(previous&&g&&g.n===previous.n&&draft&&editorImage&&!busy){const r=draft.record,ratio=g.n===2&&previous.d>1?clamp(r.z*g.d/previous.d,M.MIN_ZOOM,4)/r.z:1;const px=(previous.x-b.left)/b.width-.5,py=(previous.y-b.top)/b.height-.5;r.x=clamp(px+(r.x-px)*ratio+(g.x-previous.x)/b.width,-10,10);r.y=clamp(py+(r.y-py)*ratio+(g.y-previous.y)/b.height,-10,10);r.z=clamp(r.z*ratio,M.MIN_ZOOM,4);paint(canvas,editorImage,r);}previous=g;});
 for(const evt of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>{pointers.delete(e.pointerId);previous=gesture()});
 window.onSystemBack=()=>{if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(menu){$('editMenu').hidden=true;menu=null;return true;}if(draft){closeEditor();return true;}return false;};
-const prefControls={prefMissing:'missing',prefTraditional:'traditional',prefSubdivisions:'subdivisions',prefGold:'gold'};
+const prefControls={prefMissing:'missing',prefTraditional:'traditional',prefSubdivisions:'subdivisions',prefGold:'gold',prefThemeSelection:'themeSelection'};
 function showPrefs(){for(const [id,p] of Object.entries(prefControls))$(id).checked=M.pref(state,p);}
 $('preferences').addEventListener('click',()=>{if(!busy){showPrefs();$('preferencesDialog').hidden=false;}});
 $('closePreferences').addEventListener('click',()=>{$('preferencesDialog').hidden=true;});
@@ -336,6 +337,7 @@ for(const [id,p] of Object.entries(prefControls))$(id).addEventListener('change'
  if(mode==='direct'&&confirmedDirect&&!M.available(state,confirmedDirect)){
   confirmedDirect=null;setMode('real');status('Catégorie désactivée ; retour à Aujourd’hui.');return;
  }
+ if(p==='themeSelection'){refreshTheme();return;}
  if(p==='gold'){refreshTheme();if(mode==='direct')setDirect();else renderDated();return;}
  await update(true);
 });

@@ -58,3 +58,17 @@ test('gold preference defaults to true, exactly the approved precedence and East
  assert.equal(M.decoration(white,s).bg,'#e4be60');assert.equal(M.decoration(white,off).bg,'#f5f5f5');
  assert.equal(M.plan(s,[advent]).home.rule,M.plan(off,[advent]).home.rule);
 });
+
+ test('theme follows selection by default; off retains today and no selection falls back to today',()=>{
+ const today={id:'our_lady_of_guadalupe',colors:['WHITE']}, advent={kind:'season',id:'ADVENT',colors:['PURPLE']}, christmas={id:'nativity_of_the_lord',precedence:'PROPER_OF_TIME_SOLEMNITY_2',colors:['WHITE']};
+ const initial=M.migrate({}),off=M.preference(initial,'themeSelection',false);
+ assert.equal(M.pref(initial,'themeSelection'),true);
+ assert.equal(M.themeColor(initial,christmas,today),'GOLD');
+ assert.equal(M.themeColor(initial,advent,today),'PURPLE');
+ assert.equal(M.themeColor(initial,null,today),'WHITE');
+ assert.equal(M.themeColor(off,christmas,today),'WHITE');
+ assert.equal(M.themeColor(M.preference(initial,'gold',false),christmas,today),'WHITE');
+ assert.equal(M.themeColor(M.preference(off,'gold',true),advent,christmas),'GOLD');
+ assert.equal(M.themeColor(M.migrate(JSON.parse(JSON.stringify(off))),christmas,today),'WHITE');
+ assert.deepEqual(M.plan(initial,['day:nativity_of_the_lord']),M.plan(off,['day:nativity_of_the_lord']));
+ });
