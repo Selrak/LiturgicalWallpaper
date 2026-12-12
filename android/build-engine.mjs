@@ -83,6 +83,7 @@ for(const date of ['2026-12-25','2027-01-03','2027-03-28','2027-05-06','2027-05-
  assert.equal(model.colorFor(definition,goldState),'GOLD',date+' catalogue');
 }
 assert.equal(model.colorFor(e.day('2027-03-26')[0],goldState),'RED');
+assert.equal(model.colorFor(defs.find(d=>d.id==='assumption_of_the_blessed_virgin_mary'),goldState),'WHITE');
 assert.equal(model.colorFor(e.day('2027-01-04')[0],goldState),'WHITE');
 assert.equal(model.colorFor(e.day('2027-03-29')[0],goldState),'WHITE');
 console.log('Five great solemnities: '+goldDays.map(d=>d.id).join(', '));

@@ -114,8 +114,9 @@
   if(!ui.realChoice&&!ui.realCelebration&&ui.mode==='real'&&ui.optional)return contextChoice(entries,'day:'+ui.optional);
   return contextChoice(entries,null);
  }
+ const greatTemporalIds=new Set(['nativity_of_the_lord','epiphany_of_the_lord','ascension_of_the_lord','pentecost_sunday']);
  function isGreatSolemnity(d){
-  return !!d&&!d.kind&&(d.precedence==='PROPER_OF_TIME_SOLEMNITY_2'||(d.id==='easter_sunday'&&d.precedence==='TRIDUUM_1'));
+  return !!d&&!d.kind&&((d.precedence==='PROPER_OF_TIME_SOLEMNITY_2'&&greatTemporalIds.has(d.id))||(d.id==='easter_sunday'&&d.precedence==='TRIDUUM_1'));
  }
  function colorFor(d,state){
   const prescribed=d?.colors?.[0];
