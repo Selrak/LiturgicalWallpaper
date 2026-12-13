@@ -51,6 +51,7 @@ function appendReason(parent,id,fragments){
 }
 function appendEntry(list,entry,idFragments=[],direct=false){
  const button=document.createElement('button');button.type='button';button.dataset.entryColor=M.colorFor(entry,state);
+ if(entry.blocked){button.disabled=true;button.classList.add('impeded');}
  const disc=badge(entry);if(disc)button.append(disc);
  const content=document.createElement('span');content.className='resultContent';
  const name=document.createElement('span');name.className='entryText';name.textContent=displayName(entry);
@@ -61,10 +62,14 @@ function appendEntry(list,entry,idFragments=[],direct=false){
   addDetail(content,[entry.rankName,entry.optional&&entry.rank!=='OPTIONAL_MEMORIAL'?'Facultative':null].filter(Boolean).join(' · '),'genericDate');
   if(entry.moved){addDetail(content,'Date initiale · '+formatDate(entry.moved.date),'dateLine');if(entry.moved.blocker)addDetail(content,'Empêchée par '+entry.moved.blocker,'dateLine');}
  }
+ if(entry.blocked){
+  if(entry.blocked.blocker)addDetail(content,'Empêchée par : '+entry.blocked.blocker,'dateLine');
+  addDetail(content,entry.blocked.destination?(entry.blocked.provisional?'Report prévu au : ':'Reportée au : ')+formatDate(entry.blocked.destination):'Omise','dateLine');
+ }
  if(idFragments.length)appendReason(content,entry.id,idFragments);
  button.append(content);
- button.addEventListener('click',()=>direct?chooseDirect(entry.key):chooseDated(entry.key));
- resultButtons.set(entry.key,{button,content});
+ if(!entry.blocked){button.addEventListener('click',()=>direct?chooseDirect(entry.key):chooseDated(entry.key));
+ resultButtons.set(entry.key,{button,content});}
  list.append(button);
 }
 function setDirect(){
@@ -178,7 +183,9 @@ function renderDated(){
  if(!datedContext)return;
  resultButtons=new Map();
  const list=document.createDocumentFragment();
- for(const entry of datedContext.entries)appendEntry(list,entry);
+ for(const entry of datedContext.entries.filter(e=>!e.kind))appendEntry(list,entry);
+ for(const entry of datedContext.blocked||[])appendEntry(list,entry);
+ for(const entry of datedContext.entries.filter(e=>e.kind))appendEntry(list,entry);
  $('searchResults').replaceChildren(list);
  for(const [key,{button}] of resultButtons){button.classList.toggle('active',key===slotKey());button.setAttribute('aria-pressed',String(key===slotKey()));}
 }
@@ -195,7 +202,7 @@ function present(d,apply=false){
 }
 function chooseDated(key){
  if(busy||!datedContext)return;
- const d=datedContext.entries.find(e=>e.key===key);if(!d)return;
+ const d=datedContext.entries.find(e=>e.key===key&&!e.blocked);if(!d)return;
  const context={date:datedContext.date,key};
  const ui={...state.ui,[mode==='real'?'realChoice':'dateChoice']:context};
  if(!commit({...state,ui}))return;
@@ -215,7 +222,7 @@ async function update(apply=false){
   const date=mode==='real'?dateNow():$('date').value;if(!date)return;
   const result=await Liturgical.day(date);if(turn!==epoch)return;
   const entries=contextualEntries(result);
-  datedContext={date,days:result,entries};
+  datedContext={date,days:result,entries,blocked:mode==='date'?Liturgical.impeded(date).map(d=>({...d,key:'day:'+d.id})):[]};
   const saved=state.ui[mode==='real'?'realChoice':'dateChoice'];
   const legacy=state.ui.mode===mode&&!saved&&state.ui.optional?'day:'+state.ui.optional:null;
   const preferred=saved?.date===date?saved.key:legacy;
@@ -285,11 +292,15 @@ function paint(c,image,r){
  if(!image||!r)return;const s=Math.max(c.width/image.naturalWidth,c.height/image.naturalHeight)*r.z,w=image.naturalWidth*s,h=image.naturalHeight*s;
  g.drawImage(image,c.width*(.5+r.x)-w/2,c.height*(.5+r.y)-h/2,w,h);
 }
+function inheritedFor(screen){return M.inheritedImage(state,screen,chain(),slotKey());}
 function previewAvailability(screen,cap){
  const slot=slotKey();
  $('edit'+cap).disabled=busy||!slot;
  $('remove'+cap).disabled=busy||!state.associations[M.key(screen,slot)];
  $('use'+cap).disabled=busy;
+ const inherited=inheritedFor(screen);
+ $('editFallback'+cap).disabled=busy||!inherited;
+ $('removeFallback'+cap).disabled=busy||!inherited;
 }
 function renderPreviews(){
  const turn=++renderEpoch,slot=slotKey();
@@ -299,17 +310,26 @@ function renderPreviews(){
   previewAvailability(screen,cap);
   $(screen+'Empty').hidden=!!r;
   if(r){const i=new Image();i.onload=()=>{if(turn===renderEpoch)paint(c,i,r)};i.onerror=()=>{if(turn===renderEpoch){$(screen+'Empty').hidden=false;$(screen+'Empty').textContent='Image indisponible';}};i.src='/image/'+r.id;}else $(screen+'Empty').textContent='Aucun';
-  const effective=M.find(state,screen,chain());
+  const effective=M.effectiveImage(state,screen,chain());
   $(screen+'Effective').textContent=(!M.enabled(state,screen)?'Désactivé · fond personnel':effective?(effective.slot===slot?'Image propre':'Fond de repli : '+slotName(effective.slot)):M.pref(state,'missing')&&slot?'Fond manquant · PIP':'Fond personnel');
+  const fallback=inheritedFor(screen),fc=$('fallback'+cap+'Canvas'),empty=$('fallback'+cap+'Empty');
+  $('fallback'+cap).hidden=!fallback;
+  empty.hidden=true;fc.width=240;fc.height=Math.round(240*sh/sw);paint(fc,null,null);
+  if(fallback){
+   const image=new Image();
+   image.onload=()=>{if(turn===renderEpoch)paint(fc,image,fallback.record);};
+   image.onerror=()=>{if(turn===renderEpoch)empty.hidden=false;};
+   image.src='/image/'+fallback.record.id;
+  }
   $('use'+cap).checked=M.enabled(state,screen);
  }
 }
 function setBusy(v){busy=v;$('mainView').classList.toggle('busy',v);for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','search','preferences','prefMissing','prefTraditional','prefSubdivisions','prefGold','prefThemeSelection','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;}
-function openFor(screen){
- if(busy||!slotKey())return;
- const slot=slotKey(),r=state.associations[M.key(screen,slot)];
+function openFor(screen,slot=slotKey()){
+ if(busy||!slot)return;
+ const r=state.associations[M.key(screen,slot)];
  const dest={screen,slot,personal:false};
- if(r){menu=dest;$('editMenu').hidden=false;}else openPicker(dest);
+ if(r){menu=dest;$('editMenuTitle').textContent=slot===slotKey()?'Image associée':'Fond de repli : '+slotName(slot);$('editMenu').hidden=false;}else openPicker(dest);
 }
 function openPicker(dest,replace=false){picker={dest,replace};$('picker').hidden=false;}
 function closePicker(){$('picker').hidden=true;picker=null;}
@@ -346,7 +366,11 @@ window.onNativePicked=id=>{
 window.onNativeCancelled=()=>{pending=null;setBusy(false);if(draft)Native.fullscreen(true);};
 window.onNativeError=e=>{pending=null;applying=false;queuedPlan=false;setBusy(false);if(draft){$('editorMessage').textContent='Erreur : '+e;Native.fullscreen(true);}else status('Erreur : '+e);Native.syncPersonal();};
 window.onNativeApplied=s=>{applying=false;setBusy(false);status(s);Native.syncPersonal();if(queuedPlan){queuedPlan=false;applyEffective();}};
-function remove(screen){const slot=slotKey();if(!state.associations[M.key(screen,slot)])return;if(confirm('Supprimer cette association ? Le fond de repli, le PIP ou le fond personnel sera utilisé.')){if(commit(M.remove(state,screen,slot))){renderPreviews();status('Association retirée. Image originale conservée.');applyEffective();}}}
+function remove(screen,slot=slotKey()){
+ if(busy||!state.associations[M.key(screen,slot)])return;
+ const prompt=slot===slotKey()?'Supprimer cette association ? Le fond de repli, le PIP ou le fond personnel sera utilisé.':'Supprimer l’association source « '+slotName(slot)+' » ? Les autres célébrations utilisant ce fond de repli seront aussi affectées.';
+ if(confirm(prompt)&&commit(M.remove(state,screen,slot))){renderPreviews();status('Association retirée. Image originale conservée.');applyEffective();}
+}
 function applyEffective(){
  if(!ready||!selected||!choices.length||draft||pending||menu||picker)return;
  if(applying){queuedPlan=true;return;}if(busy)return;
@@ -354,6 +378,8 @@ function applyEffective(){
  applying=true;setBusy(true);status('Vérification des fonds…');Native.applyPlan(JSON.stringify(plan));
 }
 for(const screen of M.screens){const c=screen==='home'?'Home':'Lock';$('edit'+c).addEventListener('click',()=>openFor(screen));$('remove'+c).addEventListener('click',()=>remove(screen));$('use'+c).addEventListener('change',e=>{if(commit(M.usage(state,screen,e.target.checked))){renderPreviews();applyEffective();}else renderPreviews();});
+ $('editFallback'+c).addEventListener('click',()=>{const source=inheritedFor(screen);if(source)openFor(screen,source.slot);});
+ $('removeFallback'+c).addEventListener('click',()=>{const source=inheritedFor(screen);if(source)remove(screen,source.slot);});
  $('set'+c).addEventListener('click',()=>{if(!busy&&confirm('Cette image doit représenter le fond personnel actuel de cet écran. Confirmer ?'))openPicker({screen,personal:true});});
 }
 function showPersonal(){

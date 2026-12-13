@@ -137,3 +137,27 @@ test('actual list pointer handlers retain implicit child capture until pointerup
  run('pointerdown',250,600);run('pointermove',230,620);assert.equal(list.scrollTop,120);
  run('pointercancel',230,640);run('pointermove',200,660);assert.equal(list.scrollTop,120);
 });
+
+test('fallback preview edits only the actual inherited association on each screen',()=>{
+ const period='period:HOLY_WEEK',season='season:LENT',slots=[wed,period,season];
+ let s=M.put(M.put(M.migrate({}),'lock',period,a),'home',season,b);
+ assert.equal(M.inheritedImage(s,'lock',slots,wed).slot,period);
+ assert.equal(M.inheritedImage(s,'home',slots,wed).slot,season);
+ assert.equal(M.effectiveImage(s,'home',slots).record.id,b.id);
+ const changed={...b,z:2};
+ const source=M.inheritedImage(s,'lock',slots,wed).slot;
+ s=M.put(s,'lock',source,changed);
+ assert.deepEqual(M.plan(s,slots).lock.record,changed);
+ assert.equal(s.associations[M.key('lock',wed)],undefined);
+ s=M.remove(s,'lock',source);assert.equal(M.inheritedImage(s,'lock',slots,wed),null);
+ assert.equal(M.inheritedImage(s,'home',slots,wed).slot,season);
+ s=M.put(s,'home',wed,a);assert.equal(M.inheritedImage(s,'home',slots,wed),null);
+ s=M.remove(s,'home',wed);assert.equal(M.inheritedImage(M.usage(s,'home',false),'home',slots,wed),null);
+ assert.equal(M.inheritedImage(s,'home',[wed],wed),null);
+});
+test('blocked entries cannot become a context selection or wallpaper fallback',()=>{
+ const blocked={id:'blocked',key:'day:blocked',blocked:{blocker:'X',destination:null}},normal={id:'normal',key:'day:normal'};
+ assert.equal(M.contextChoice([blocked,normal],blocked.key),normal);
+ assert.equal(M.contextChoice([blocked],blocked.key),null);
+ assert.deepEqual(M.fallbackSlots(blocked,[{key:blocked.key},{key:advent}]),[]);
+});

@@ -56,3 +56,13 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 /* Passive previews must never capture a vertical page gesture. */
 .phone,.phone canvas,.phone .empty{touch-action:pan-y}.phone .empty{pointer-events:none}
 .resultList button.active{border-color:#e6bc57;font-weight:650;box-shadow:none}
+
+/* A fallback preview has 75% of the area of its own-image counterpart. */
+.fallbackPreview{display:flex;flex-direction:column;align-items:center;gap:7px;width:100%}
+.fallbackPreview .fallbackPhone{width:min(86.6025%,90px)}
+.usageRow{margin-top:8px;align-items:center}
+.resultList{scrollbar-width:thin;scrollbar-color:#8888 transparent}
+.resultList::-webkit-scrollbar{width:3px}
+.resultList::-webkit-scrollbar-track{background:transparent}
+.resultList::-webkit-scrollbar-thumb{background:#8888;border-radius:4px}
+.resultList button.impeded,#mainView.busy .resultList button.impeded{filter:grayscale(1);opacity:.62;cursor:default;pointer-events:none}

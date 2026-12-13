@@ -87,6 +87,7 @@ function generate(year) {
 
   const byDate = new Map();
   const byKey = new Map();
+  const blockedByDate = new Map();
   let active = new Set();
   for (const date of Object.keys(calendar).sort()) {
     const days = calendar[date].map(d => {
@@ -110,7 +111,41 @@ function generate(year) {
     for (const key of next) if (!active.has(key)) add(byKey, key, {date});
     active = next;
   }
-  return {byDate, byKey, omissions};
+  // Index impediments separately: the selectable resolved calendar is untouched.
+  const recorded = new Set();
+  function recordBlocked(date,d,blocker,destination=null,provisional=false){
+    if(!byDate.has(date)||byDate.get(date).some(x=>x.id===d.id))return;
+    const token=date+'|'+d.id;
+    if(recorded.has(token))return;
+    recorded.add(token);
+    add(blockedByDate,date,{...d,moved:null,blocked:{blocker,destination,provisional}});
+  }
+  // Start with actual, settled transfers (including exceptions to nominal dates).
+  for(const [date,days] of byDate)for(const d of days){
+    if(d.moved)recordBlocked(d.moved.date,d,d.moved.blocker,date);
+  }
+  const outgoing=new Map();
+  for(const [date,{transfers=[]}] of traces)
+    for(const t of transfers)outgoing.set(date+'|'+t.day.id,t.date);
+  for(const [date,{candidates,onDate,transfers=[]}] of traces){
+    const blocker=onDate[0]?.name||null;
+    const kept=new Set(onDate.map(d=>d.id));
+    const sent=new Set(transfers.map(t=>t.day.id));
+    for(const t of transfers){
+      let destination=t.date;
+      const visited=new Set([date]);
+      while(outgoing.has(destination+'|'+t.day.id)&&!visited.has(destination)){
+        visited.add(destination);
+        destination=outgoing.get(destination+'|'+t.day.id);
+      }
+      const settled=byDate.get(destination)?.some(d=>d.id===t.day.id);
+      recordBlocked(date,pack(t.day),blocker,destination,!settled);
+    }
+    for(const d of candidates)
+      if(!kept.has(d.id)&&!sent.has(d.id)&&onDate.length)
+        recordBlocked(date,pack(d),blocker);
+  }
+  return {byDate, byKey, omissions, blockedByDate};
 }
 
 function annual(year) {
@@ -136,6 +171,11 @@ export function day(date) {
   const items = annual(liturgicalYear(date)).byDate.get(date);
   if (!items?.length) throw Error('Date hors calendrier : ' + date);
   return items;
+}
+
+// The UI only requests this supplementary information in the simulated-date mode.
+export function impeded(date) {
+  return annual(liturgicalYear(date)).blockedByDate.get(date)||[];
 }
 
 export async function upcoming(key, from, isCurrent = () => true) {

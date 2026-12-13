@@ -53,6 +53,24 @@ assert.equal(omitted.occurrence.moved,null);
 const annunciation=e.day('2027-04-05')[0];
 assert.equal(annunciation.id,'annunciation_of_the_lord');
 assert.equal(annunciation.moved.date,'2027-03-25');
+const blockedGenevieve=e.impeded('2027-01-03').find(d=>d.id==='genevieve_of_paris_virgin');
+assert.equal(blockedGenevieve.blocked.destination,'2027-01-04');
+assert.equal(blockedGenevieve.blocked.provisional,false);
+assert.match(blockedGenevieve.blocked.blocker,/Épiphanie/);
+const blockedName=e.impeded('2027-01-04').find(d=>d.id==='most_holy_name_of_jesus');
+assert.equal(blockedName.blocked.destination,null);
+assert.match(blockedName.blocked.blocker,/Geneviève/);
+const blockedAnnunciation=e.impeded('2027-03-25').find(d=>d.id==='annunciation_of_the_lord');
+assert.equal(blockedAnnunciation.blocked.destination,'2027-04-05');
+assert.equal(blockedAnnunciation.blocked.provisional,false);
+assert.ok(!e.impeded('2027-04-05').some(d=>d.id==='annunciation_of_the_lord'));
+assert.ok(!e.impeded('2026-12-12').some(d=>d.id==='our_lady_of_guadalupe'));
+for(const date of ['2027-01-03','2027-01-04','2027-03-25','2027-04-05']){
+ const blocked=e.impeded(date),ids=blocked.map(d=>d.id);
+ assert.equal(new Set(ids).size,ids.length);
+ assert.ok(e.day(date).every(d=>!ids.includes(d.id)));
+}
+console.log('Impeded celebrations: actual transfer, omission, exception, optional availability verified.');
 assert.match(annunciation.moved.blocker,/Jeudi Saint/);
 
 const baptism=(await e.upcoming('day:baptism_of_the_lord',takenFrom)).occurrence;
@@ -133,6 +151,7 @@ assert.equal(sylvester.date,'2021-12-31');
 assert.equal(sylvester.moved.date,'2022-01-01');
 assert.match(sylvester.moved.blocker,/Mère de Dieu/);
 assert.equal(fixture.day(sylvester.date)[0].id,'sylvester_i_pope');
+assert.equal(fixture.impeded('2022-01-01').find(d=>d.id==='sylvester_i_pope').blocked.destination,'2021-12-31');
 console.log('Dates de Paris, omissions, reports, cache et changement d’année civile vérifiés.');
 console.log('Paris/France origin smoke tests OK.');
 console.log('Bundle browser smoke tests OK; '+defs.length+' definitions.');
