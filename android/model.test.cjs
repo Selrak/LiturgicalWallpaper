@@ -108,3 +108,32 @@ test('drag target is frozen across threshold, movement and reversal',()=>{
  step=M.moveDrag(step.drag,140);assert.equal(step.delta,-30);assert.equal(step.drag.target,'page');
  assert.equal(M.beginDrag(6,140,'list').target,'list');
 });
+
+test('actual list pointer handlers retain implicit child capture until pointerup',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const src=fs.readFileSync(require('node:path').join(__dirname,'app/src/main/assets/app.js'),'utf8');
+ const start=src.indexOf('const resultList='),end=src.indexOf('function slotName(',start);
+ assert.ok(start>=0&&end>start);
+ const handlers={},page={scrollTop:0},list={scrollTop:0,scrollHeight:1000,clientHeight:200,
+  getBoundingClientRect:()=>({left:0,right:200,top:100,bottom:300}),
+  addEventListener:(type,fn)=>handlers[type]=fn,
+  // Model the exact Chromium capture-transfer failure: lost event from the child bubbles.
+  setPointerCapture:id=>handlers.lostpointercapture({pointerId:id,type:'lostpointercapture',target:{}})
+ };
+ let height=300;
+ const ctx={M,$:id=>id==='searchResults'?list:{getBoundingClientRect:()=>({left:0,right:0,top:0,bottom:0})},
+  window:{get innerHeight(){return height},innerWidth:200},document:{scrollingElement:page,addEventListener:()=>{}},
+  busy:false,cancelAnimationFrame:()=>{},requestAnimationFrame:()=>1,performance:{now:()=>0}};
+ vm.runInNewContext(src.slice(start,end),ctx);
+ const event=(type,y,time,id=1)=>({type,pointerType:'touch',pointerId:id,isPrimary:true,clientY:y,timeStamp:time,preventDefault(){},stopImmediatePropagation(){}});
+ const run=(type,y,time)=>handlers[type](event(type,y,time));
+ run('pointerdown',250,0);run('pointermove',230,20);run('pointermove',200,40);run('pointermove',150,60);
+ assert.equal(list.scrollTop,100);assert.equal(page.scrollTop,0);
+ run('pointerup',150,200);run('lostpointercapture',150,201);run('pointermove',100,220);assert.equal(list.scrollTop,100);
+ height=250;run('pointerdown',230,300);run('pointermove',210,320);
+ height=300;run('pointermove',180,340);run('pointermove',130,360);
+ assert.equal(page.scrollTop,100);assert.equal(list.scrollTop,100);
+ run('pointerup',130,500);run('lostpointercapture',130,501);
+ run('pointerdown',250,600);run('pointermove',230,620);assert.equal(list.scrollTop,120);
+ run('pointercancel',230,640);run('pointermove',200,660);assert.equal(list.scrollTop,120);
+});

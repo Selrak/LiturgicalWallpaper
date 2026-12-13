@@ -253,7 +253,10 @@ resultList.addEventListener('pointermove',e=>{
  if(!listDrag||listDrag.pointerId!==e.pointerId)return;
  const old=listDrag,next=M.moveDrag(old,e.clientY);
  if(!next.drag.dragging)return;
- if(!old.dragging){resultList.setPointerCapture(e.pointerId);suppressListClick=true;}
+ // Touch pointers already have implicit capture on the original descendant.
+ // Transferring it to the list bubbles lostpointercapture from that descendant,
+ // which would terminate this drag after its first move. Retain the original capture.
+ if(!old.dragging)suppressListClick=true;
  e.preventDefault();
  scrollDragTarget(old.target,next.delta);
  const dt=Math.max(1,e.timeStamp-old.time);
