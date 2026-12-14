@@ -40,7 +40,6 @@ public class MainActivity extends Activity {
     private static final class GuideReference {final String token;final byte[] bytes;GuideReference(String token,byte[] bytes){this.token=token;this.bytes=bytes;}}
     private volatile GuideReference guideReference;
     private volatile int activeGuideRequest;
-    private int guideScanRequest;
     private int pickedGuideRequest;
     private static final long MAX_BYTES = 60L * 1024 * 1024;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -216,14 +215,6 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String screen(){return screenW+"x"+screenH;}
         // Separate editor-only state: no library write and no rescheduling.
-        @JavascriptInterface public boolean guideScanAvailable(){return GuideScanService.available();}
-        @JavascriptInterface public void openGuideAccessibility(){runOnUiThread(()->{try{startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));}catch(Exception ignored){}});}
-        @JavascriptInterface public boolean startGuideScan(String screen,int request){
-            if(!GuideScanService.available()||request<=0||(!"home".equals(screen)&&!"lock".equals(screen)))return false;
-            runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()&&fullEditor){guideScanRequest=request;GuideScanService.start(screen,request,screenW,screenH);}});return true;
-        }
-        @JavascriptInterface public String guideScanResult(int request){return GuideScanService.result(request);}
-        @JavascriptInterface public void cancelGuideScan(int request){runOnUiThread(()->{GuideScanService.cancel(request);if(guideScanRequest==request)guideScanRequest=0;});}
         @JavascriptInterface public String loadGuides(){return getSharedPreferences("framing_guides",MODE_PRIVATE).getString("v1","{}");}
         @JavascriptInterface public boolean saveGuides(String json){
             if(json==null||json.length()>40000)return false;
@@ -371,5 +362,5 @@ public class MainActivity extends Activity {
     }
     @Override protected void onResume(){super.onResume();AutomationSchedule.foreground=true;AutomationSchedule.ensure(this,false);if(web!=null)web.evaluateJavascript("window.refreshReal && window.refreshReal()",null);}
     @Override protected void onPause(){AutomationSchedule.foreground=false;super.onPause();}
-    @Override protected void onDestroy(){GuideScanService.cancel(guideScanRequest);activeGuideRequest=0;guideReference=null;worker.shutdown();if(web!=null){web.removeJavascriptInterface("Native");web.destroy();web=null;}super.onDestroy();}
+    @Override protected void onDestroy(){activeGuideRequest=0;guideReference=null;worker.shutdown();if(web!=null){web.removeJavascriptInterface("Native");web.destroy();web=null;}super.onDestroy();}
 }

@@ -17,3 +17,13 @@ test('invalid tiny new drag is ignored',()=>{const h=G.history([]);const p=G.pre
 
 test('tapping an off-centre resize handle does not jump or create history',()=>{const r={x:.2,y:.2,w:.3,h:.3},h=G.history([r]),p={x:.21,y:.21},q=G.preview(h.current,{kind:'resize',corner:'nw',index:0,start:p,end:p,original:r});assert.equal(G.change(h,q),h);});
 test('minimal resize stays a valid editable region',()=>{const r={x:.2,y:.2,w:.3,h:.3};const q=G.resize(r,'se',{x:-1,y:-1});assert.equal(G.profile({regions:[q]}).regions.length,1);});
+
+// Release invariant while native detection is postponed.
+test('distributed build does not declare or wire accessibility detection',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const main=path.join(__dirname,'app/src/main');
+ for(const name of ['AndroidManifest.xml','assets/index.html','assets/app.js','java/fr/selrak/liturgicalwallpaper/MainActivity.java']){
+  assert.doesNotMatch(fs.readFileSync(path.join(main,name),'utf8'),/BIND_ACCESSIBILITY_SERVICE|GuideScanService|guideScan|guideDetect|openGuideAccessibility/,name);
+ }
+ assert.equal(fs.existsSync(path.join(main,'java/fr/selrak/liturgicalwallpaper/GuideScanService.java')),false);
+});
