@@ -174,6 +174,9 @@ assert.equal(baseline.digest('hex'),'f0d67bd6c354d08dbc7b5204f9b9db3c6b106eedc5b
 console.log('V0.7.2 differential: '+compared+' civil dates, definitions and impediments identical; '+evenings+' first-vespers evenings.');
 const eveningCases=[
  ['2026-12-24','nativity_of_the_lord','first-vespers'],
+ ['2023-12-24','nativity_of_the_lord','first-vespers'],
+ ['2028-12-24','nativity_of_the_lord','first-vespers'],
+ ['2022-06-23','most_sacred_heart_of_jesus','first-vespers'],
  ['2026-12-26','holy_family_of_jesus_mary_and_joseph','first-vespers'],
  ['2027-01-02','epiphany_of_the_lord','first-vespers'],
  ['2027-01-03','epiphany_of_the_lord','day'],

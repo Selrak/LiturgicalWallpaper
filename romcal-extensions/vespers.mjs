@@ -29,6 +29,12 @@ export function hasFirstVespers(d,date){
 }
 export function resolveEvening(today,tomorrow,tomorrowDate){
  if(!today||!tomorrow||!hasFirstVespers(tomorrow,tomorrowDate))return {anticipate:false,reason:'no-first-vespers'};
+ // UNLY 33/40: Christmas Time begins at First Vespers of the Nativity,
+ // including when Dec 24 is the fourth Sunday of Advent (AELF 24 Dec 2023).
+ if(tomorrow.id==='nativity_of_the_lord'&&tomorrowDate.endsWith('-12-25'))return {anticipate:true,reason:'christmas-start'};
+ // Responsum 11 May 2020, Notitiae 56 (2020) 246–247, specifically for 2022.
+ // In calendars where the Baptist is principal patron the order is reversed.
+ if(tomorrowDate==='2022-06-24'&&[today.id,tomorrow.id].includes('nativity_of_john_the_baptist')&&[today.id,tomorrow.id].includes('most_sacred_heart_of_jesus'))return {anticipate:true,reason:'responsum-2022'};
  const a=canonicalPrecedence(today),b=canonicalPrecedence(tomorrow);
  if(a===null||b===null)return {anticipate:false,reason:'unknown-precedence'};
  // The octave Saturday's evening office is the following Sunday (GILH 204,

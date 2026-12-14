@@ -14,7 +14,8 @@ const allSouls=d('commemoration_of_all_the_faithful_departed','SOLEMNITY','GENER
 test('canonical group and tie, not internal enumeration order',()=>{
  assert.equal(canonicalPrecedence(paris),4);assert.equal(canonicalPrecedence(d('x','SOLEMNITY','PROPER_SOLEMNITY__TITLE_OF_THE_OWN_CHURCH_4C')),4);
  assert.equal(canonicalPrecedence(d('x','WEEKDAY','UNKNOWN')),null);
- assert.equal(resolveEvening(privileged,christmas,'2027-12-25').reason,'equal-precedence');
+ assert.equal(resolveEvening(privileged,christmas,'2028-12-25').reason,'christmas-start');
+ const another=d('epiphany_of_the_lord','SOLEMNITY','PROPER_OF_TIME_SOLEMNITY_2');assert.equal(resolveEvening(privileged,another,'2027-01-03').reason,'equal-precedence');
  assert.equal(resolveEvening(saint,paris,'2027-01-03').anticipate,false);
  assert.equal(resolveEvening(paris,saint,'2027-01-03').anticipate,true);
  assert.equal(resolveEvening(feria,sunday,'2027-01-03').anticipate,true);
@@ -50,3 +51,5 @@ test('Holy Thursday uses separate phase, disabled preserves both rows',()=>{
  assert.deepEqual(resolveAt(day,'2027-03-25','17:59').days,[thursday]);
  const evening=resolveAt(day,'2027-03-25','18:00');assert.deepEqual(evening.days,[supper]);assert.equal(evening.phase,'lords-supper');assert.equal(evening.contextKey,'2027-03-25#supper');
 });
+
+test('specific 2022 Responsum applies only to its named concurrence',()=>{const john=d('nativity_of_john_the_baptist','SOLEMNITY','GENERAL_SOLEMNITY_3'),heart=d('most_sacred_heart_of_jesus','SOLEMNITY','GENERAL_SOLEMNITY_3');assert.equal(resolveEvening(john,heart,'2022-06-24').reason,'responsum-2022');assert.equal(resolveEvening(heart,john,'2022-06-24').anticipate,true);assert.equal(resolveEvening(john,heart,'2042-06-24').reason,'equal-precedence');});
