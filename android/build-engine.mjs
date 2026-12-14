@@ -20,15 +20,16 @@ const bundleOptions={
  globalName:'Liturgical',platform:'browser',target:'es2022',
  alias:{'romcal-core':core,'romcal-paris':paris},legalComments:'inline',minify:true,
 };
-function loadBundle(source){
+function loadBundle(source,label){
  const ctx=vm.createContext({console,setTimeout,clearTimeout,Intl,Date});
- vm.runInContext(source,ctx);
+ try { vm.runInContext(source,ctx,{filename:label+'.js',displayErrors:false}); }
+ catch(error){throw new Error(label+': '+error.name+': '+error.message+'\n'+String(error.stack).split('\n').filter(l=>l.length<500).slice(-8).join('\n'));}
  return ctx.Liturgical;
 }
 await esbuild.build({...bundleOptions,define:{__LEGACY_PARIS_AUDIT__:'false'},outfile});
 const legacyBuild=await esbuild.build({...bundleOptions,define:{__LEGACY_PARIS_AUDIT__:'true'},write:false});
-const legacy=loadBundle(legacyBuild.outputFiles[0].text);
-const e=loadBundle(readFileSync(outfile,'utf8'));
+const legacy=loadBundle(legacyBuild.outputFiles[0].text,'legacy-bundle');
+const e=loadBundle(readFileSync(outfile,'utf8'),'corrected-bundle');
 assert.equal((await e.day('2027-01-03'))[0].id,'epiphany_of_the_lord');
 assert.equal((await e.day('2027-01-04'))[0].id,'genevieve_of_paris_virgin');
 assert.equal((await e.day('2031-09-14'))[0].id,'exaltation_of_the_holy_cross');
