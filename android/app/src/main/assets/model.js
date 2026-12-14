@@ -179,12 +179,18 @@
  const ranks={SOLEMNITY:'S',FEAST:'F',WEEKDAY:'f',MEMORIAL:'M',OPTIONAL_MEMORIAL:'m',SUNDAY:'D'};
  const colors={WHITE:['#f5f5f5','#202020'],RED:['#a82b32','#fff'],GREEN:['#287543','#fff'],PURPLE:['#724095','#fff'],ROSE:['#df9aae','#222'],BLACK:['#171717','#fff'],GOLD:['#e4be60','#222']};
  function decoration(d,state){
-  // The Easter octave has rank SOLEMNITY in Romcal, but its weekdays are not individual solemnities by title.
-  let letter=ranks[d.rank]||'';
-  if(d.precedence&&String(d.precedence).toLowerCase().replace(/[^a-z]/g,'').includes('easteroctave')&&d.rank!=='SUNDAY'&&!/easter_sunday/.test(d.id))letter='f';
+  // Presentation only: never change the engine rank, precedence or Vespers eligibility.
+  let letter=ranks[d.rank]||'',title=d.rankName||d.rank||'',emptyDisc=false;
+  if(d.id==='holy_thursday'){letter='f';title='Férie de la Semaine sainte';}
+  if(d.id==='thursday_of_the_lords_supper'){letter='S';title='Solennité';}
+  if(d.id==='friday_of_the_passion_of_the_lord'||d.id==='holy_saturday'){
+   letter='';title='Triduum pascal';emptyDisc=true;
+  }
+  if(d.id==='easter_sunday'){letter='S';title='Solennité';}
+  if(d.precedence==='WEEKDAY_OF_EASTER_OCTAVE_2'){letter='S';title='Célébré comme solennité du Seigneur';}
   if(d.precedence==='COMMEMORATION_OF_ALL_THE_FAITHFUL_DEPARTED_3'||d.id==='commemoration_of_all_the_faithful_departed')letter='C';
   const palette=colors[colorFor(d,state)]||['#59616d','#fff'];
-  return {letter,bg:palette[0],fg:palette[1],title:d.rankName||d.rank||''};
+  return {letter,bg:palette[0],fg:palette[1],title,emptyDisc};
  }
  function provenance(d){
   const norm=s=>String(s||'').toLowerCase().replace(/[^a-z]/g,'');

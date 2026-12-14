@@ -20,7 +20,7 @@ test('recenter leaves zoom untouched, fill centers and sets z=1',()=>{assert.dee
 test('fit portrait and landscape with whole image visible',()=>{for(const [w,h] of [[100,200],[300,100],[10,1000],[1000,10]]){const r=M.framing(a,'fit',100,200,w,h),scale=Math.max(100/w,200/h)*r.z;assert.ok(w*scale<=100+1e-8);assert.ok(h*scale<=200+1e-8);assert.ok(Math.abs(w*scale-100)<1e-8||Math.abs(h*scale-200)<1e-8);assert.ok(M.valid(r));}});
 test('rank badge and local provenance',()=>{assert.equal(M.decoration({rank:'SOLEMNITY',colors:['WHITE']}).letter,'S');assert.equal(M.decoration({rank:'SUNDAY',colors:['ROSE']}).letter,'D');assert.equal(M.decoration({rank:'OPTIONAL_MEMORIAL',colors:['RED']}).letter,'m');assert.equal(M.provenance({sourceCalendar:'france__paris'}),'Paris');assert.equal(M.provenance({sourceCalendar:'france'}),'France');assert.equal(M.provenance({sourceCalendar:'general_roman'}),'');});
 
-test('Easter octave weekdays and commemoration use actual Romcal precedence IDs',()=>{assert.equal(M.decoration({id:'monday_of_easter_octave',precedence:'WEEKDAY_OF_EASTER_OCTAVE_2',rank:'SOLEMNITY',colors:['WHITE']}).letter,'f');assert.equal(M.decoration({id:'all_souls',precedence:'COMMEMORATION_OF_ALL_THE_FAITHFUL_DEPARTED_3',rank:'FEAST',colors:['PURPLE']}).letter,'C');});
+test('Easter octave weekdays and commemoration use actual Romcal precedence IDs',()=>{assert.equal(M.decoration({id:'monday_of_easter_octave',precedence:'WEEKDAY_OF_EASTER_OCTAVE_2',rank:'SOLEMNITY',colors:['WHITE']}).letter,'S');assert.equal(M.decoration({id:'all_souls',precedence:'COMMEMORATION_OF_ALL_THE_FAITHFUL_DEPARTED_3',rank:'FEAST',colors:['PURPLE']}).letter,'C');});
 
 test('search ranks visible fragments before metadata-only matches and explains invisible fragments',()=>{
  const items=[
@@ -163,3 +163,28 @@ test('blocked entries cannot become a context selection or wallpaper fallback',(
 });
 
 test('vespers preference defaults on and its local time survives migration',()=>{let s=M.migrate({});assert.equal(M.pref(s,'vespers'),true);assert.equal(M.vespersTime(s),'18:00');s=M.setVespersTime(s,'19:15');s=M.preference(s,'vespers',false);s=M.migrate(JSON.parse(JSON.stringify(s)));assert.equal(M.pref(s,'vespers'),false);assert.equal(M.vespersTime(s),'19:15');assert.throws(()=>M.setVespersTime(s,'25:00'));assert.equal(M.vespersTime({ui:{prefs:{vespersTime:'oops'}}}),'18:00');assert.deepEqual(M.plan(s,[advent]),M.plan(M.preference(s,'vespers',true),[advent]));});
+
+test('V0.8.1 presentation separates rank, empty Triduum discs and precedence',()=>{
+ const rows=[
+  ['holy_thursday','WEEKDAY','f',false,'Férie de la Semaine sainte','PURPLE'],
+  ['thursday_of_the_lords_supper','WEEKDAY','S',false,'Solennité','WHITE'],
+  ['friday_of_the_passion_of_the_lord','WEEKDAY','',true,'Triduum pascal','RED'],
+  ['holy_saturday','WEEKDAY','',true,'Triduum pascal','PURPLE'],
+  ['easter_sunday','SUNDAY','S',false,'Solennité','WHITE'],
+  ['monday_of_easter_octave','SOLEMNITY','S',false,'Célébré comme solennité du Seigneur','WHITE']
+ ];
+ const state=M.preference(M.migrate({}),'gold',false);
+ for(const [id,rank,letter,emptyDisc,title,color] of rows){
+  const d=Object.freeze({id,rank,rankName:rank,precedence:id.includes('octave')?'WEEKDAY_OF_EASTER_OCTAVE_2':'TRIDUUM_1',colors:[color]});
+  const result=M.decoration(d,state);assert.equal(result.letter,letter,id);assert.equal(result.emptyDisc,emptyDisc,id);assert.equal(result.title,title,id);assert.equal(M.colorFor(d,state),color,id);assert.equal(d.rank,rank);
+ }
+ assert.equal(M.decoration({id:'ordinary_sunday',rank:'SUNDAY'}).letter,'D');
+ assert.equal(M.decoration({id:'unknown'}).emptyDisc,false);
+ // Exercise the real UI badge function with a minimal DOM stub, not a second implementation.
+ const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'app/src/main/assets/app.js'),'utf8');
+ const badgeSrc=src.slice(src.indexOf('function badge(d)'),src.indexOf('function textWithBadge'));
+ const badge=require('node:vm').runInNewContext(badgeSrc+';badge',{M,state,document:{createElement:()=>({style:{}})}});
+ const friday=badge({id:'friday_of_the_passion_of_the_lord',rank:'WEEKDAY',colors:['RED']});
+ assert.equal(friday.className,'rankDisc');assert.equal(friday.textContent,'');assert.equal(friday.title,'Triduum pascal');assert.equal(friday.style.backgroundColor,M.decoration({id:'friday_of_the_passion_of_the_lord',colors:['RED']},state).bg);
+ assert.equal(badge({id:'unknown'}),null);
+});

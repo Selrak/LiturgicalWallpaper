@@ -90,6 +90,30 @@ assert.equal(model.genericDate(defs.find(d=>d.id==='genevieve_of_paris_virgin'))
 assert.match(model.genericDate(defs.find(d=>d.id==='pentecost_sunday')),/49 jours après Pâques/);
 assert.ok(defs.every(d=>model.genericDate(d)!=='Règle de date Romcal non décrite'));
 // The Roman 1969 precedence rule must select exactly the approved five definitions.
+const presentationCases=[
+ ['2027-03-25','holy_thursday','f'],
+ ['2027-03-25','thursday_of_the_lords_supper','S'],
+ ['2027-03-26','friday_of_the_passion_of_the_lord',''],
+ ['2027-03-27','holy_saturday',''],
+ ['2027-03-28','easter_sunday','S'],
+ ['2027-03-29',e.day('2027-03-29')[0].id,'S']
+];
+for(const [date,id,letter] of presentationCases){
+ const day=e.day(date).find(d=>d.id===id),definition=defs.find(d=>d.id===id);
+ assert.ok(day&&definition,id);
+ for(const d of [day,definition]){
+  const display=model.decoration(d);
+  assert.equal(display.letter,letter,id);
+  assert.equal(display.emptyDisc,letter==='',id);
+ }
+}
+for(let t=Date.UTC(2027,2,29);t<=Date.UTC(2027,3,3);t+=864e5){
+ const d=e.day(new Date(t).toISOString().slice(0,10))[0];
+ assert.equal(model.decoration(d).letter,'S',d.id);
+}
+assert.equal(model.decoration(e.at('2027-03-25','17:59').days[0]).letter,'f');
+assert.equal(model.decoration(e.at('2027-03-25','18:00').days[0]).letter,'S');
+console.log('Triduum and Easter octave presentation: catalogue, actual dates and hourly views verified.');
 const goldDays=defs.filter(d=>model.isGreatSolemnity(d));
 assert.equal(goldDays.length,5,'great solemnities in catalogue: '+goldDays.map(d=>d.id).join(','));
 const goldState=model.migrate({});

@@ -25,7 +25,7 @@ function remember(){if(!ready)return;commit({...state,ui:{...state.ui,mode,date:
 function setMode(m){mode=m;document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));$('dateBox').hidden=m!=='date';$('directBox').hidden=m!=='direct';$('today').hidden=m==='direct';++dateRequest;update(true);}
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{if(!busy)setMode(b.dataset.mode)}));
 function displayName(d){const p=M.provenance(d);return d.name+(p?' ('+p+')':'');}
-function badge(d){const v=M.decoration(d,state);if(!v.letter&&!d.kind)return null;const el=document.createElement('span');el.className='rankDisc';el.textContent=v.letter;el.style.backgroundColor=v.bg;el.style.color=v.fg;el.title=v.title;return el;}
+function badge(d){const v=M.decoration(d,state);if(!v.letter&&!v.emptyDisc&&!d.kind)return null;const el=document.createElement('span');el.className='rankDisc';el.textContent=v.letter;el.style.backgroundColor=v.bg;el.style.color=v.fg;el.title=v.title;return el;}
 function textWithBadge(el,d){const b=badge(d);if(b)el.append(b);const s=document.createElement('span');s.className='entryText';s.textContent=displayName(d);el.append(s);}
 function appendReason(parent,id,fragments){
  const reason=document.createElement('span');reason.className='matchReason';
@@ -59,7 +59,7 @@ function appendEntry(list,entry,idFragments=[],direct=false){
  content.append(name);
  if(entry.kind||direct)addDetail(content,entry.genericDate||M.genericDate(entry),'genericDate');
  if(!direct&&!entry.kind){
-  addDetail(content,[entry.rankName,entry.optional&&entry.rank!=='OPTIONAL_MEMORIAL'?'Facultative':null].filter(Boolean).join(' · '),'genericDate');
+  addDetail(content,[M.decoration(entry,state).title,entry.optional&&entry.rank!=='OPTIONAL_MEMORIAL'?'Facultative':null].filter(Boolean).join(' · '),'genericDate');
   if(entry.moved){addDetail(content,'Date initiale · '+formatDate(entry.moved.date),'dateLine');if(entry.moved.blocker)addDetail(content,'Empêchée par '+entry.moved.blocker,'dateLine');}
  }
  if(entry.blocked){
