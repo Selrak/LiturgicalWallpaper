@@ -188,3 +188,19 @@ test('V0.8.1 presentation separates rank, empty Triduum discs and precedence',()
  assert.equal(friday.className,'rankDisc');assert.equal(friday.textContent,'');assert.equal(friday.title,'Triduum pascal');assert.equal(friday.style.backgroundColor,M.decoration({id:'friday_of_the_passion_of_the_lord',colors:['RED']},state).bg);
  assert.equal(badge({id:'unknown'}),null);
 });
+
+test('background real plan uses the same optional choice, temporal fallback and preferences',()=>{
+ const d={id:'advent_day',sourceCalendar:'ProperOfTime',seasons:['ADVENT'],periods:[]};
+ const saint={id:'saint',sourceCalendar:'general_roman',seasons:['ADVENT'],periods:[],optional:true};
+ const engine={seasons:['ADVENT'],periods:[]},view={days:[d,saint],contextKey:'2026-12-14',date:'2026-12-14',phase:'day'};
+ let s=M.put(M.migrate({}),'home','season:ADVENT',a);
+ assert.deepEqual(M.realPlan(s,view,engine).keys,['day:advent_day','season:ADVENT']);
+ assert.equal(M.realPlan(s,view,engine).plan.home.record.id,a.id);
+ s={...s,ui:{realChoice:{date:view.contextKey,key:'day:saint'}}};
+ assert.deepEqual(M.realPlan(s,view,engine).keys,['day:saint']);
+ assert.equal(M.realPlan(s,view,engine).plan.home.rule,'pip:v1');
+ assert.equal(M.realPlan(s,view,engine,true).plan.home.record.id,a.id);
+ s={...s,ui:{realChoice:{date:view.contextKey,key:'season:ADVENT'}}};
+ assert.deepEqual(M.realPlan(s,view,engine).keys,['season:ADVENT']);
+ s=M.usage(s,'home',false);assert.equal(M.realPlan(s,view,engine).plan.home.rule,'personal');
+});

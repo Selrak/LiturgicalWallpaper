@@ -176,6 +176,28 @@
   }
   return {...record};
  }
+ const periodOrder=['CHRISTMAS_OCTAVE','EASTER_OCTAVE','HOLY_WEEK','DAYS_BEFORE_EPIPHANY','DAYS_FROM_EPIPHANY','EARLY_ORDINARY_TIME','LATE_ORDINARY_TIME','CHRISTMAS_TO_PRESENTATION_OF_THE_LORD','PRESENTATION_OF_THE_LORD_TO_HOLY_THURSDAY'];
+ const parents={CHRISTMAS_OCTAVE:'CHRISTMAS_TIME',DAYS_BEFORE_EPIPHANY:'CHRISTMAS_TIME',DAYS_FROM_EPIPHANY:'CHRISTMAS_TIME',EASTER_OCTAVE:'EASTER_TIME',EARLY_ORDINARY_TIME:'ORDINARY_TIME',LATE_ORDINARY_TIME:'ORDINARY_TIME',HOLY_WEEK:'LENT',CHRISTMAS_TO_PRESENTATION_OF_THE_LORD:'CHRISTMAS_TIME',PRESENTATION_OF_THE_LORD_TO_HOLY_THURSDAY:'LENT'};
+ function contextKeys(state,d){
+  if(d.kind==='season')return [d.key];
+  if(d.kind==='period')return [d.key,...(parents[d.id]?['season:'+parents[d.id]]:[])].filter(k=>available(state,k));
+  const order=x=>{const i=periodOrder.indexOf(x);return i<0?99:i;};
+  return [...new Set(['day:'+d.id,...[...(d.periods||[])].sort((a,b)=>order(a)-order(b)).map(x=>'period:'+x),...(d.seasons||[]).map(x=>'season:'+x)])].filter(k=>available(state,k));
+ }
+ function realPlan(state,view,engine,ignoreSaved=false){
+  const entries=view.days.map(d=>({...d,key:'day:'+d.id})),seen=new Set(entries.map(d=>d.key));
+  for(const d of view.days)for(const k of contextKeys(state,d)){
+   if(seen.has(k))continue;
+   const [kind,id]=k.split(':');
+   if((kind==='period'&&engine.periods.includes(id))||(kind==='season'&&engine.seasons.includes(id))){
+    entries.push({kind,id,key:k});seen.add(k);
+   }
+  }
+  const d=ignoreSaved?contextChoice(entries,null):todayChoice(entries,state.ui,view.contextKey);
+  let keys=d?fallbackSlots(d,contextKeys(state,d).map(key=>({key}))).map(e=>e.key):[];
+  if(d?.kind){const source=contextKeys(state,view.days[0]),i=source.indexOf(d.key);if(i>=0)keys=source.slice(i);}
+  return {plan:plan(state,keys),keys,selected:d?.key||null,phase:view.phase,date:view.date};
+ }
  const ranks={SOLEMNITY:'S',FEAST:'F',WEEKDAY:'f',MEMORIAL:'M',OPTIONAL_MEMORIAL:'m',SUNDAY:'D'};
  const colors={WHITE:['#f5f5f5','#202020'],RED:['#a82b32','#fff'],GREEN:['#287543','#fff'],PURPLE:['#724095','#fff'],ROSE:['#df9aae','#222'],BLACK:['#171717','#fff'],GOLD:['#e4be60','#222']};
  function decoration(d,state){
@@ -197,5 +219,5 @@
   const id=norm(d.sourceCalendar);
   return id==='franceparis'?'Paris':id==='france'?'France':'';
  }
- return {screens,valid,key,migrate,put,remove,find,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor,isTemporal,fallbackSlots,listScrollTarget,beginDrag,moveDrag,effectiveImage,inheritedImage,vespersTime,setVespersTime};
+ return {screens,valid,key,migrate,put,remove,find,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor,isTemporal,fallbackSlots,listScrollTarget,beginDrag,moveDrag,effectiveImage,inheritedImage,vespersTime,setVespersTime,contextKeys,realPlan};
 });

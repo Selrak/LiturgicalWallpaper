@@ -221,6 +221,12 @@ assert.equal(e.at('2026-12-24','17:59').days[0].id,'advent_december_24');
 assert.equal(e.at('2026-12-24','19:29',{vespersTime:'19:30'}).phase,'day');
 assert.equal(e.at('2026-12-24','19:30',{vespersTime:'19:30'}).phase,'first-vespers');
 console.log('Evening reference cases: '+eveningCases.length+' passed (AELF and source-reviewed rubrics).');
+for(const [date,id,phase] of eveningCases){
+ const view=e.at(date,'18:00'),result=model.realPlan(model.migrate({}),view,e);
+ assert.equal(result.selected,'day:'+id,date);
+ assert.equal(result.phase,phase,date);
+}
+console.log('Background real plan tested against resolved reference evenings.');
 // Keep the upstream license with the distributed code.
 const license=['LICENSE','LICENSE.md','LICENSE.txt'].map(n=>resolve(root,n)).find(existsSync);
 if(!license)throw Error('Romcal license file not found');

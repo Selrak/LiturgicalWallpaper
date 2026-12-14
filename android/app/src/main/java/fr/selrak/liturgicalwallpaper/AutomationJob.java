@@ -1,0 +1,97 @@
+package fr.selrak.liturgicalwallpaper;
+import android.app.job.*;
+import android.os.*;
+import android.webkit.*;
+import android.net.Uri;
+import java.io.*;
+import java.util.concurrent.*;
+import java.time.*;
+import org.json.*;
+
+// Short-lived headless local WebView: same Romcal bundle and model as the UI.
+public final class AutomationJob extends JobService {
+    private final Handler handler=new Handler(Looper.getMainLooper());
+    private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private final java.util.Map<Integer,Run> runs=new java.util.HashMap<>();
+    private static final String ORIGIN="https://liturgical.local";
+    final class Run {
+        final JobParameters p; final long due; final String kind,date; final boolean test;
+        final String snapshot,nowDate,nowTime; final Runnable timeout;
+        WebView web; volatile boolean stopped=false; boolean submitted=false;
+        Run(JobParameters p){
+            this.p=p;due=p.getExtras().getLong("due");kind=p.getExtras().getString("kind","réel");date=p.getExtras().getString("date","");
+            test=p.getJobId()==AutomationSchedule.TEST;
+            snapshot=AutomationSchedule.library(AutomationJob.this);
+            LocalDateTime now=LocalDateTime.now();
+            nowDate=test?date:now.toLocalDate().toString();
+            nowTime=test?(kind.equals("midnight")?"00:00":AutomationSchedule.time(AutomationJob.this)):now.toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+            timeout=()->{if(!submitted)finish(this,"Délai de calcul dépassé",true);};
+        }
+        void close(){handler.removeCallbacks(timeout);if(web!=null){web.removeJavascriptInterface("Native");web.destroy();web=null;}}
+    }
+    @Override public boolean onStartJob(JobParameters p){
+        if(p.getJobId()==AutomationSchedule.REAL)AutomationSchedule.realRunning=true;
+        Run r=new Run(p);runs.put(p.getJobId(),r);
+        if(!r.test&&AutomationSchedule.foreground){
+            // The foreground Activity already owns the real refresh or an explicit simulation.
+            handler.post(()->finish(r,"Interface active ; actualisation laissée à l’interface",false));return true;
+        }
+        try{
+            r.web=new WebView(this);
+            WebSettings settings=r.web.getSettings();settings.setJavaScriptEnabled(true);settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);settings.setBlockNetworkLoads(true);settings.setDomStorageEnabled(false);settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+            r.web.addJavascriptInterface(new Bridge(r),"Native");
+            r.web.setWebViewClient(new WebViewClient(){
+                @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest q){return true;}
+                @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest q){
+                    Uri u=q.getUrl();String path=u.getPath();
+                    if("https".equals(u.getScheme())&&"liturgical.local".equals(u.getHost())&&"GET".equals(q.getMethod())&&(u.getPort()==-1||u.getPort()==443)){
+                        try{
+                            if("/automation.html".equals(path))return new WebResourceResponse("text/html","UTF-8",getAssets().open("automation.html"));
+                            if("/engine.js".equals(path)||"/model.js".equals(path)||"/automation.js".equals(path))return new WebResourceResponse("application/javascript","UTF-8",getAssets().open(path.substring(1)));
+                        }catch(IOException ignored){}
+                    }
+                    return new WebResourceResponse("text/plain","UTF-8",403,"Forbidden",java.util.Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
+                }
+            });
+            handler.postDelayed(r.timeout,30000);r.web.loadUrl(ORIGIN+"/automation.html");return true;
+        }catch(Exception e){handler.post(()->finish(r,"Initialisation : "+e,true));return true;}
+    }
+    final class Bridge {
+        final Run r; Bridge(Run r){this.r=r;}
+        @JavascriptInterface public String input(){try{return new JSONObject().put("library",r.snapshot).put("date",r.nowDate).put("time",r.nowTime).put("test",r.test).toString();}catch(Exception e){return "{}";}}
+        @JavascriptInterface public void failure(String message){handler.post(()->finish(r,"Calcul : "+message,false));}
+        @JavascriptInterface public void complete(String json,String detail){
+            handler.post(()->{
+                if(r.stopped||r.submitted||runs.get(r.p.getJobId())!=r)return;
+                r.submitted=true;r.close();
+                worker.execute(()->{
+                    String message;boolean retry=false;
+                    try{synchronized(WallpaperStore.LOCK){
+                        if(r.stopped)return;
+                        if(!r.test&&AutomationSchedule.foreground){message="Interface redevenue active ; aucun écrasement";}
+                        else if(!r.snapshot.equals(AutomationSchedule.library(AutomationJob.this))){message="Bibliothèque modifiée pendant le calcul ; nouvelle tentative";retry=true;}
+                        else{
+                            int count=WallpaperStore.forBackground(AutomationJob.this).apply(json,()->{});
+                            message=detail+" ; "+count+" écran(s) actualisé(s)";
+                        }
+                    }}catch(Exception|OutOfMemoryError e){message="Application refusée ou échouée : "+e;}
+                    final String result=message;final boolean again=retry;handler.post(()->finish(r,result,again));
+                });
+            });
+        }
+    }
+    void finish(Run r,String message,boolean retry){
+        if(runs.get(r.p.getJobId())!=r||r.stopped)return;
+        runs.remove(r.p.getJobId());r.close();
+        AutomationSchedule.log(this,r.due,r.test?"test "+r.kind:"réel",message);
+        if(!r.test)AutomationSchedule.realRunning=false;
+        jobFinished(r.p,retry);
+        if(!r.test&&!retry)handler.post(()->AutomationSchedule.ensure(this,false));
+    }
+    @Override public boolean onStopJob(JobParameters p){
+        Run r=runs.remove(p.getJobId());if(r!=null){r.stopped=true;r.close();AutomationSchedule.log(this,r.due,r.test?"test "+r.kind:"réel","Interrompu par Android");}
+        if(p.getJobId()==AutomationSchedule.REAL)AutomationSchedule.realRunning=false;
+        return true;
+    }
+    @Override public void onDestroy(){for(Run r:runs.values()){r.stopped=true;r.close();}runs.clear();AutomationSchedule.realRunning=false;worker.shutdown();super.onDestroy();}
+}

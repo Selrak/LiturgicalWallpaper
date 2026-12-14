@@ -144,14 +144,10 @@ function chooseDirect(key){
  update(true);
 }
 function contextSlots(d){
- const slots=[];
- if(d.kind==='season')return [{key:d.key,name:d.name}];
- if(d.kind==='period'){slots.push({key:d.key,name:d.name});if(parents[d.id])slots.push({key:'season:'+parents[d.id],name:label(parents[d.id],seasonLabels)});return slots.filter(a=>M.available(state,a.key));}
- slots.push({key:'day:'+d.id,name:displayName(d)});
- const p=[...(d.periods||[])].sort((a,b)=>{const ia=periodOrder.indexOf(a),ib=periodOrder.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib)});
- for(const v of p)slots.push({key:'period:'+v,name:label(v,periodLabels)});
- for(const v of d.seasons||[])slots.push({key:'season:'+v,name:label(v,seasonLabels)});
- return slots.filter((a,i)=>M.available(state,a.key)&&slots.findIndex(b=>b.key===a.key)===i);
+ return M.contextKeys(state,d).map(key=>{
+  const [kind,id]=key.split(':');
+  return {key,name:kind==='day'?displayName(d):label(id,kind==='period'?periodLabels:seasonLabels)};
+ });
 }
 function daySlots(d){return M.fallbackSlots(d,contextSlots(d));}
 const themeColors={WHITE:['#f4f2ec','#fff1d2',true],RED:['#39171c','#ffb8b8',false],GREEN:['#17281f','#b7edbd',false],PURPLE:['#271b35','#d4b8fa',false],ROSE:['#f4dce4','#ffd0df',true],BLACK:['#101010','#dedede',false],GOLD:['#c69b3e','#ffe29a',true]};
@@ -415,8 +411,27 @@ canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;p
 for(const evt of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>{pointers.delete(e.pointerId);previous=gesture()});
 window.onSystemBack=()=>{if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(menu){$('editMenu').hidden=true;menu=null;return true;}if(draft){closeEditor();return true;}return false;};
 const prefControls={prefMissing:'missing',prefTraditional:'traditional',prefSubdivisions:'subdivisions',prefGold:'gold',prefThemeSelection:'themeSelection',prefVespers:'vespers'};
-function showPrefs(){for(const [id,p] of Object.entries(prefControls))$(id).checked=M.pref(state,p);$('vespersTime').value=M.vespersTime(state);$('vespersTime').disabled=busy||!M.pref(state,'vespers');}
+function showAutomation(){try{const a=JSON.parse(Native.automationStatus());$('automationLog').textContent=a.text||'Aucune exécution enregistrée.';}catch(e){$('automationLog').textContent=e.message;}}
+function showPrefs(){showAutomation();for(const [id,p] of Object.entries(prefControls))$(id).checked=M.pref(state,p);$('vespersTime').value=M.vespersTime(state);$('vespersTime').disabled=busy||!M.pref(state,'vespers');}
 $('preferences').addEventListener('click',()=>{if(!busy){showPrefs();$('preferencesDialog').hidden=false;}});
+$('automationDate').value=dateNow();
+$('automationStart').addEventListener('click',()=>{
+ const date=$('automationDate').value,kind=$('automationKind').value,delay=Number($('automationDelay').value);
+ if(!date)return;
+ if(kind==='vespers'&&!M.pref(state,'vespers')){status('Activer les premières vêpres avant ce test.');return;}
+ try{
+  const time=kind==='vespers'?M.vespersTime(state):'00:00';
+  const after=M.realPlan(state,instant(date,time),Liturgical,true);
+  const beforeDate=kind==='midnight'?new Date(new Date(date+'T12:00:00').getTime()-86400000):null;
+  const before=kind==='midnight'?M.realPlan(state,instant([beforeDate.getFullYear(),String(beforeDate.getMonth()+1).padStart(2,'0'),String(beforeDate.getDate()).padStart(2,'0')].join('-'),'23:59'),Liturgical,true):null;
+  const hint=before&&JSON.stringify(before.plan)===JSON.stringify(after.plan)?' Attention : les fonds avant et après sont identiques.':'';
+  if(!confirm('Programmer le test pour '+date+' à '+time+' (simulation), dans '+delay+' min ? Fermer ensuite l’application et observer les fonds avant de la rouvrir.'+hint))return;
+  if(!Native.automationTest(date,kind,delay))throw Error('Planification refusée');
+  showAutomation();
+ }catch(e){status(e.message);}
+});
+$('automationCancel').addEventListener('click',()=>{Native.automationCancel();showAutomation();});
+$('automationRefresh').addEventListener('click',showAutomation);
 $('closePreferences').addEventListener('click',()=>{$('preferencesDialog').hidden=true;});
 for(const [id,p] of Object.entries(prefControls))$(id).addEventListener('change',async e=>{
  if(!commit(M.preference(state,p,e.target.checked))){showPrefs();return;}
@@ -438,5 +453,5 @@ async function init(){try{
  confirmedDirect=all.some(a=>a.key===state.ui.direct&&M.available(state,a.key))?state.ui.direct:null;ready=true;showPrefs();showPersonal();setMode(mode);
 }catch(e){$('today').textContent='Moteur non chargé : '+e.message;status(e.message);}}
 init();
-// Foreground only; V0.9 will own durable Android scheduling. Do not touch simulations.
+// Foreground refresh complements the durable Android scheduler; do not touch simulations.
 setInterval(()=>{if(!ready||document.hidden||mode!=='real'||busy||draft||pending||menu||picker||!$('preferencesDialog').hidden||listDrag)return;try{const now=instant(dateNow(),timeNow());if(datedContext?.date!==now.contextKey||datedContext?.phase!==now.phase)update(true);}catch(e){status(e.message);}},15000);

@@ -1,0 +1,92 @@
+package fr.selrak.liturgicalwallpaper;
+import android.app.job.*;
+import android.content.*;
+import android.os.PersistableBundle;
+import java.time.*;
+import org.json.*;
+
+final class AutomationSchedule {
+    static final int REAL=901, TEST=902;
+    static volatile boolean foreground=false;
+    static volatile boolean realRunning=false;
+    private static final Object SCHEDULE_LOCK=new Object();
+    static String library(Context c){
+        android.content.SharedPreferences p=c.getSharedPreferences("library",Context.MODE_PRIVATE);
+        return p.getString("v2",p.getString("v1","{}"));
+    }
+    static JSONObject prefs(Context c){
+        try{JSONObject ui=new JSONObject(library(c)).optJSONObject("ui");JSONObject p=ui==null?null:ui.optJSONObject("prefs");return p==null?new JSONObject():p;}catch(Exception e){return new JSONObject();}
+    }
+    static String time(Context c){String t=prefs(c).optString("vespersTime","18:00");return t.matches("(?:[01][0-9]|2[0-3]):[0-5][0-9]")?t:"18:00";}
+    static boolean vespers(Context c){return prefs(c).optBoolean("vespers",true);}
+    static long next(Context c){
+        ZonedDateTime n=ZonedDateTime.now();
+        ZonedDateTime midnight=n.toLocalDate().plusDays(1).atStartOfDay(n.getZone());
+        if(vespers(c)){
+            ZonedDateTime evening=n.toLocalDate().atTime(LocalTime.parse(time(c))).atZone(n.getZone());
+            if(evening.isAfter(n)&&evening.isBefore(midnight))return evening.toInstant().toEpochMilli();
+        }
+        return midnight.toInstant().toEpochMilli();
+    }
+    static JobScheduler scheduler(Context c){return c.getSystemService(JobScheduler.class);}
+    static boolean schedule(Context c,int id,long due,String kind,String date){
+        PersistableBundle b=new PersistableBundle();b.putLong("due",due);b.putString("kind",kind);b.putString("date",date);
+        JobInfo j=new JobInfo.Builder(id,new ComponentName(c,AutomationJob.class))
+            .setPersisted(true).setMinimumLatency(Math.max(0,due-System.currentTimeMillis())).setExtras(b).build();
+        return scheduler(c).schedule(j)==JobScheduler.RESULT_SUCCESS;
+    }
+    static void ensure(Context c,boolean catchup){
+        synchronized(SCHEDULE_LOCK){
+            if(realRunning)return;
+            try{
+                long now=System.currentTimeMillis(),due=catchup?now:next(c);
+                JobInfo old=scheduler(c).getPendingJob(REAL);
+                // Keep an overdue job: Android may be deferring it until maintenance.
+                if(!catchup&&old!=null){
+                    long prior=old.getExtras().getLong("due");
+                    if(prior<=now||prior==due)return;
+                }
+                if(!schedule(c,REAL,due,"réel",""))log(c,due,"réel","Planification refusée");
+            }catch(Exception e){log(c,System.currentTimeMillis(),"réel","Planification : "+e);}
+        }
+    }
+    static boolean test(Context c,String date,String kind,int minutes){
+        LocalDate.parse(date);
+        if(!kind.equals("midnight")&&!kind.equals("vespers"))return false;
+        if(kind.equals("vespers")&&!vespers(c))return false;
+        if(minutes!=1&&minutes!=5&&minutes!=15)return false;
+        long due=System.currentTimeMillis()+minutes*60000L;
+        synchronized(SCHEDULE_LOCK){
+            boolean ok=schedule(c,TEST,due,kind,date);
+            if(ok)log(c,due,"test "+kind,"Programmé : "+date+" "+(kind.equals("midnight")?"00:00":time(c)));
+            return ok;
+        }
+    }
+    static void cancelTest(Context c){synchronized(SCHEDULE_LOCK){scheduler(c).cancel(TEST);log(c,System.currentTimeMillis(),"test","Annulé");}}
+    static String format(long time){return java.time.Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm:ss"));}
+    static void log(Context c,long due,String reason,String message){
+        synchronized(SCHEDULE_LOCK){
+            android.content.SharedPreferences p=c.getSharedPreferences("automation",Context.MODE_PRIVATE);
+            String line=format(System.currentTimeMillis())+" | prévu "+format(due)+" | "+reason+" | "+message;
+            String value=line+"\n"+p.getString("log","");
+            if(value.length()>8000)value=value.substring(0,8000);
+            p.edit().putString("log",value).commit();
+        }
+    }
+    static String status(Context c){
+        synchronized(SCHEDULE_LOCK){
+            try{
+                StringBuilder s=new StringBuilder();
+                for(int id:new int[]{REAL,TEST}){
+                    JobInfo j=scheduler(c).getPendingJob(id);
+                    s.append(id==REAL?"Prochain changement : ":"Test : ").append(j==null?"aucun":format(j.getExtras().getLong("due"))).append("\n");
+                }
+                s.append("\n").append(c.getSharedPreferences("automation",Context.MODE_PRIVATE).getString("log","Aucune exécution enregistrée."));
+                return new JSONObject().put("text",s.toString()).toString();
+            }catch(Exception e){return "{}";}
+        }
+    }
+    public static final class Receiver extends BroadcastReceiver{
+        @Override public void onReceive(Context c,Intent i){ensure(c,true);}
+    }
+}
