@@ -454,10 +454,11 @@ document.querySelectorAll('[data-picker]').forEach(b=>b.addEventListener('click'
 let guideHistory=null,guideSelected=-1,guideSelectionId=null,guideView={z:1,x:0,y:0},guidePinch=null,guideSkip=false,guideBeforeGesture=null;
 const guidePointers=new Map();
 const guideStage=guideTrace.parentElement;
-let guideToolLayout=G.toolLayout({}),guideToolDrag=null,guideToastTimer=null;
+let guideToolLayout=G.toolLayout({}),guideToolDrag=null,guideToastTimer=null,editorEdge=24;
+window.onEditorEdge=dp=>{if(!Number.isFinite(dp)||dp<0)return;editorEdge=dp;document.documentElement.style.setProperty('--editor-edge',dp+'px');if(guideDraft)placeGuideTools();};
 try{guideToolLayout=G.toolLayout(JSON.parse(Native.loadGuideTools()));}catch{}
 function placeGuideTools(){
- const g=G.grid(stageBox());$('guideTools').style.setProperty('--guide-button-width',g.width+'px');
+ const g=G.grid(stageBox(),editorEdge);$('guideTools').style.setProperty('--guide-button-width',g.width+'px');
  for(const id of G.tools){const p=g.points.find(x=>x.i===guideToolLayout[id]);$(id).style.left=p.x+'px';$(id).style.top=p.y+'px';}
 }
 function guideToast(message){
@@ -474,9 +475,9 @@ for(const id of G.tools){
  b.addEventListener('pointermove',e=>{
   const d=guideToolDrag;if(d?.id!==id||d.pointer!==e.pointerId)return;
   d.moved||=Math.hypot(e.clientX-d.x,e.clientY-d.y)>8;if(!d.moved)return;
-  suppress=true;b.classList.add('dragging');const box=stageBox(),g=G.grid(box);
+  suppress=true;b.classList.add('dragging');const box=stageBox(),g=G.grid(box,editorEdge);
   b.style.left=Math.max(g.width/2,Math.min(box.width-g.width/2,e.clientX-box.left-d.dx))+'px';
-  b.style.top=Math.max(22,Math.min(box.height-22,e.clientY-box.top-d.dy))+'px';
+  b.style.top=Math.max(22,Math.min(box.height-editorEdge-22,e.clientY-box.top-d.dy))+'px';
  });
  function finish(e,cancel){
   const d=guideToolDrag;if(d?.id!==id||d.pointer!==e.pointerId)return;
@@ -485,8 +486,8 @@ for(const id of G.tools){
   if(d.moved){
    suppress=true;
    if(!cancel){
-    const box=stageBox(),slot=G.nearestSlot(G.grid(box).points,e.clientX-box.left-d.dx,e.clientY-box.top-d.dy),next=G.snapTool(guideToolLayout,id,slot);
-    try{if(Native.saveGuideTools(JSON.stringify(next)))guideToolLayout=next;else guideToast('Placement non enregistré.');}catch{guideToolLayout=next;}
+    const box=stageBox(),slot=G.nearestSlot(G.grid(box,editorEdge).points,e.clientX-box.left-d.dx,e.clientY-box.top-d.dy),next=G.snapTool(guideToolLayout,id,slot);
+    if(next!==guideToolLayout){try{if(Native.saveGuideTools(JSON.stringify(next)))guideToolLayout=next;else guideToast('Placement non enregistré.');}catch{guideToast('Placement non enregistré.');}}
    }
   }
   placeGuideTools();
@@ -523,11 +524,11 @@ function drawGuideTrace(){
  if(guideReference)g.drawImage(guideReference,0,0,c.width,c.height);
  if(!guideDraft)return;
  const regions=G.preview(guideHistory.current,guideDrag);
- G.draw(g,c.width,c.height,regions);
+ G.draw(g,c.width,c.height,regions,guideView.z);
  const index=guideDrag?.kind==='new'?(regions.length>guideHistory.current.length?regions.length-1:-1):guideSelected,selected=regions[index];
  if(selected){
   g.save();g.strokeStyle='#ffcb56';g.lineWidth=2/Math.max(.001,Math.min(c.getBoundingClientRect().width/sw,c.getBoundingClientRect().height/sh));g.strokeRect(selected.x*sw,selected.y*sh,selected.w*sw,selected.h*sh);
-  const box=c.getBoundingClientRect(),scale=Math.min(box.width/sw,box.height/sh),size=Math.max(4,5/Math.max(.05,scale));
+  const box=c.getBoundingClientRect(),scale=Math.min(box.width/sw,box.height/sh),size=5/Math.max(.001,scale);
   g.fillStyle='#ffcb56';g.setLineDash([]);
   for(const [,x,y] of G.corners(selected))g.fillRect(x*sw-size/2,y*sh-size/2,size,size);
   g.restore();
@@ -632,7 +633,7 @@ function endGuidePointer(e,cancelled){
  if(guideSkip){guidePinch=guidePair();if(!guidePointers.size){guideSkip=false;guidePinch=null;}guideDrag=null;drawGuideTrace();guideControls();return;}
  if(guideDrag?.id!==e.pointerId){guideControls();return;}
  const drag=guideDrag;guideDrag=null;
- if(cancelled){drawGuideTrace();guideControls();return;}
+ if(cancelled){guideSelectionId=guideBeforeGesture;guideSelected=guideHistory.ids.indexOf(guideSelectionId);drawGuideTrace();guideControls();return;}
  if(!drag.moved){const p=guidePoint(e),hit=p&&G.inside(p)?G.hit(guideHistory.current,p,guideSelected,0,0):null;selectGuide(hit?.index??-1);drawGuideTrace();guideControls();return;}
  drag.end=guidePoint(e)||drag.end;
  const changed=G.preview(guideHistory.current,drag),selected=drag.kind==='new'?(changed.length>guideHistory.current.length?changed.length-1:-1):drag.index;
@@ -647,7 +648,7 @@ function openEditor(dest,r){
  i.onload=()=>{if(draft&&n===imageEpoch){editorImage=i;paint(canvas,i,draft.record);$('validate').disabled=false;$('editorMessage').textContent='';}};
  i.onerror=()=>{if(draft&&n===imageEpoch)$('editorMessage').textContent='Image non décodable.';};i.src='/image/'+r.id;
 }
-function closeEditor(){if(guideDraft)closeGuides();++imageEpoch;draft=null;showGuideOverlay();editorImage=null;pointers.clear();previous=null;$('editor').hidden=true;$('mainView').hidden=false;Native.fullscreen(false);renderPreviews();}
+function closeEditor(){if(guideDraft)closeGuides();++imageEpoch;draft=null;showGuideOverlay();editorImage=null;pointers.clear();previous=null;framingBeforeGesture=null;$('editor').hidden=true;$('mainView').hidden=false;Native.fullscreen(false);renderPreviews();}
 $('cancel').addEventListener('click',closeEditor);
 $('replace').addEventListener('click',()=>{if(draft&&!busy)openPicker(draft.dest,true)});
 for(const [id,action] of [['reset','recenter'],['fit','fit'],['fill','fill']])$(id).addEventListener('click',()=>{if(draft&&editorImage){draft.record=M.framing(draft.record,action,sw,sh,editorImage.naturalWidth,editorImage.naturalHeight);paint(canvas,editorImage,draft.record);}});
@@ -700,12 +701,13 @@ window.onPersonal=s=>{try{personal=JSON.parse(s);showPersonal()}catch{}};
 $('permission').addEventListener('click',()=>Native.permission());
 $('syncPersonal').addEventListener('click',()=>{Native.syncPersonal();if(!applying)applyEffective();});
 $('adopt').addEventListener('click',()=>{if(confirm('Après une interruption, Android ne permet pas de savoir qui a modifié le fond. Confirmer uniquement si les deux fonds actuels sont bien personnels.'))Native.adopt();});
-const pointers=new Map();let previous=null;
+const pointers=new Map();let previous=null,framingBeforeGesture=null;
 function gesture(){const a=[...pointers.values()];if(!a.length)return null;if(a.length===1)return {x:a[0].x,y:a[0].y,d:0,n:1};return {x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),n:2};}
 function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
-canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});previous=gesture()});
+canvas.addEventListener('pointerdown',e=>{if(!pointers.size&&draft)framingBeforeGesture={...draft.record};canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});previous=gesture()});
 canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const g=gesture(),b=canvas.getBoundingClientRect();if(previous&&g&&g.n===previous.n&&draft&&editorImage&&!busy){const r=draft.record,ratio=g.n===2&&previous.d>1?clamp(r.z*g.d/previous.d,M.MIN_ZOOM,4)/r.z:1;const px=(previous.x-b.left)/b.width-.5,py=(previous.y-b.top)/b.height-.5;r.x=clamp(px+(r.x-px)*ratio+(g.x-previous.x)/b.width,-10,10);r.y=clamp(py+(r.y-py)*ratio+(g.y-previous.y)/b.height,-10,10);r.z=clamp(r.z*ratio,M.MIN_ZOOM,4);paint(canvas,editorImage,r);}previous=g;});
-for(const evt of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>{pointers.delete(e.pointerId);previous=gesture()});
+canvas.addEventListener('pointerup',e=>{pointers.delete(e.pointerId);previous=gesture();if(!pointers.size)framingBeforeGesture=null;});
+for(const evt of ['pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>{if(!pointers.has(e.pointerId))return;if(draft&&framingBeforeGesture){draft.record={...framingBeforeGesture};paint(canvas,editorImage,draft.record);}pointers.clear();previous=null;framingBeforeGesture=null;});
 window.onSystemBack=()=>{if(guideDraft){closeGuides();return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(menu){$('editMenu').hidden=true;menu=null;return true;}if(draft){closeEditor();return true;}return false;};
 const prefControls={prefMissing:'missing',prefTraditional:'traditional',prefSubdivisions:'subdivisions',prefGold:'gold',prefThemeSelection:'themeSelection',prefVespers:'vespers'};
 function showAutomation(){try{const a=JSON.parse(Native.automationStatus());$('automationLog').textContent=a.text||'Aucune exécution enregistrée.';}catch(e){$('automationLog').textContent=e.message;}}

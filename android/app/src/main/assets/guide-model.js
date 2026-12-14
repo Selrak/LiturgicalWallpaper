@@ -22,14 +22,15 @@
  }
  function inside(p){return !!p&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1;}
  function compatible(w,h,sw,sh){return [w,h,sw,sh].every(v=>finite(v)&&v>0)&&Math.abs((w/h)/(sw/sh)-1)<=.03;}
- function draw(ctx,w,h,regions){
+ function draw(ctx,w,h,regions,zoom=1){
+  const inv=1/Math.max(1,zoom);
   ctx.save();
-  ctx.lineWidth=Math.max(2,w/190);ctx.setLineDash([w/85,w/125]);
+  ctx.lineWidth=Math.max(2,w/190)*inv;ctx.setLineDash([w/85*inv,w/125*inv]);
   for(const r of regions){
    const x=r.x*w,y=r.y*h,rw=r.w*w,rh=r.h*h;
    ctx.fillStyle='rgba(30,30,30,.25)';ctx.fillRect(x,y,rw,rh);
-   ctx.strokeStyle='rgba(0,0,0,.9)';ctx.lineWidth=Math.max(3,w/115);ctx.strokeRect(x,y,rw,rh);
-   ctx.strokeStyle='#fff';ctx.lineWidth=Math.max(1.5,w/240);ctx.strokeRect(x,y,rw,rh);
+   ctx.strokeStyle='rgba(0,0,0,.9)';ctx.lineWidth=Math.max(3,w/115)*inv;ctx.strokeRect(x,y,rw,rh);
+   ctx.strokeStyle='#fff';ctx.lineWidth=Math.max(1.5,w/240)*inv;ctx.strokeRect(x,y,rw,rh);
   }
   ctx.restore();
  }
@@ -84,25 +85,25 @@
   else if(drag.kind==='resize'){const [,x,y]=corners(drag.original).find(c=>c[0]===drag.corner);a[drag.index]=resize(drag.original,drag.corner,{x:x+p.x-drag.start.x,y:y+p.y-drag.start.y});}
   return a;
  }
- // A 3 x 7 grid restricted to its perimeter; slot indexes are stable across screen sizes.
+ // A 3 x 11 grid restricted to its perimeter; slot indexes are stable across screen sizes.
  const tools=['guideImport','guideUndo','guideRedo','guideDelete','guideClear','guideCancel','guideSave'];
- const defaults={guideImport:0,guideUndo:1,guideRedo:2,guideDelete:15,guideClear:17,guideCancel:18,guideSave:20};
- const slots=Array.from({length:21},(_,i)=>i).filter(i=>i<3||i>=18||i%3!==1);
+ const defaults={guideImport:0,guideUndo:1,guideRedo:2,guideDelete:24,guideClear:26,guideCancel:30,guideSave:32};
+ const slots=Array.from({length:33},(_,i)=>i).filter(i=>i<3||i>=30||i%3!==1);
  function toolLayout(raw){
   const used=new Set(),out={};
   for(const id of tools){const n=raw?.[id];if(slots.includes(n)&&!used.has(n)){out[id]=n;used.add(n);}}
   for(const id of tools)if(out[id]===undefined){const n=used.has(defaults[id])?slots.find(v=>!used.has(v)):defaults[id];out[id]=n;used.add(n);}
   return out;
  }
- function grid(box){
+ function grid(box,bottomInset=24){
   const width=Math.min(110,Math.max(1,(box.width-32)/3)),height=44;
-  const left=8+width/2,right=box.width-left,top=22+height/2,bottom=box.height-top;
-  return {width,height,points:slots.map(i=>({i,x:left+(right-left)*(i%3)/2,y:top+(bottom-top)*Math.floor(i/3)/6}))};
+  const left=8+width/2,right=box.width-left,top=22+height/2,bottom=box.height-Math.max(22,bottomInset+4)-height/2;
+  return {width,height,points:slots.map(i=>({i,x:left+(right-left)*(i%3)/2,y:top+(bottom-top)*Math.floor(i/3)/10}))};
  }
  function snapTool(layout,id,slot){
   if(!tools.includes(id)||!slots.includes(slot))return layout;
-  const out={...layout},other=tools.find(k=>k!==id&&out[k]===slot);
-  if(other)out[other]=out[id];out[id]=slot;return out;
+  if(layout[id]===slot||tools.some(k=>k!==id&&layout[k]===slot))return layout;
+  return {...layout,[id]:slot};
  }
  function nearestSlot(points,x,y){return points.reduce((best,p)=>!best||Math.hypot(p.x-x,p.y-y)<Math.hypot(best.x-x,best.y-y)?p:best,null)?.i;}
  return {MAX,rect,profile,normalize,point,inside,compatible,draw,history,change,undo,redo,move,resize,corners,hit,preview,viewport,zoomView,tools,toolLayout,grid,snapTool,nearestSlot};

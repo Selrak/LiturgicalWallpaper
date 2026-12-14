@@ -131,3 +131,8 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 .guideEntry button{width:100%;flex:none}
 .guideVisibility{display:flex;justify-content:center;align-items:center;gap:4px;margin:0;padding:4px 2px;font-size:12px;line-height:1.1;border-radius:6px;background:var(--editor);color:var(--editorInk);pointer-events:auto}
 .guideVisibility input[type=checkbox]{display:inline-block;width:16px;height:16px;margin:0;accent-color:var(--accent)}
+
+/* Reserve only touch initiation at the system navigation edge, not image area. */
+.editorBottom{bottom:max(24px,calc(var(--editor-edge,24px) + 4px),env(safe-area-inset-bottom))}
+#guideTools .guideTool:not(.dragging){transition:left 180ms ease-out,top 180ms ease-out}
+@media (prefers-reduced-motion:reduce){#guideTools .guideTool:not(.dragging){transition:none}}

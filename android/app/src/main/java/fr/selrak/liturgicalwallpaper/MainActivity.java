@@ -48,6 +48,9 @@ public class MainActivity extends Activity {
     private int screenW, screenH;
     private boolean picking = false;
     private boolean fullEditor = false;
+    private int editorBottomPx;
+    private boolean editorEdgeSequence;
+    private final int[] editorRootLocation=new int[2];
     private FrameLayout root;
     private FrameLayout applyOverlay;
     private ProgressBar applySpinner;
@@ -76,6 +79,7 @@ public class MainActivity extends Activity {
         if (android.os.Build.VERSION.SDK_INT >= 30) {
             root.setOnApplyWindowInsetsListener((v, insets) -> {
                 android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                updateEditorEdge(insets);
                 if(fullEditor) v.setPadding(0,0,0,0); else v.setPadding(bars.left,bars.top,bars.right,bars.bottom);
                 return insets;
             });
@@ -186,8 +190,39 @@ public class MainActivity extends Activity {
                 c.setSystemBarsAppearance(lightPalette&&!fullEditor?mask:0,mask);}
         }
     }
+    // Do not exclude system gestures. Ignore only app touch sequences starting in the
+    // bottom system-gesture area while editing; the system still receives the swipe.
+    private void updateEditorEdge(WindowInsets insets){
+        float density=getResources().getDisplayMetrics().density;
+        int px=Math.round(24*density);
+        if(insets!=null&&android.os.Build.VERSION.SDK_INT>=30){
+            px=Math.max(px,insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom);
+            px=Math.max(px,insets.getInsets(WindowInsets.Type.mandatorySystemGestures()).bottom);
+        }else if(insets!=null&&android.os.Build.VERSION.SDK_INT>=29){
+            px=Math.max(px,insets.getMandatorySystemGestureInsets().bottom);
+        }
+        editorBottomPx=px;
+        if(fullEditor&&web!=null)web.evaluateJavascript("window.onEditorEdge && window.onEditorEdge("+Math.ceil(px/density)+")",null);
+    }
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
+        int action=event.getActionMasked();
+        if(action==android.view.MotionEvent.ACTION_DOWN){
+            editorEdgeSequence=false;
+            if(fullEditor&&root!=null&&root.getHeight()>0){
+                root.getLocationOnScreen(editorRootLocation);
+                float bottom=editorRootLocation[1]+root.getHeight();
+                editorEdgeSequence=event.getRawY()>=bottom-editorBottomPx;
+            }
+        }
+        if(editorEdgeSequence){
+            if(action==android.view.MotionEvent.ACTION_UP||action==android.view.MotionEvent.ACTION_CANCEL)editorEdgeSequence=false;
+            return true;
+        }
+        return super.dispatchTouchEvent(event);
+    }
     private void fullscreen(boolean full) {
         fullEditor=full;
+        if(root!=null)updateEditorEdge(root.getRootWindowInsets());
         if(android.os.Build.VERSION.SDK_INT>=30){
             WindowInsetsController c=getWindow().getInsetsController();
             if(c!=null){if(full){c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);c.hide(WindowInsets.Type.systemBars());}else c.show(WindowInsets.Type.systemBars());}
@@ -223,14 +258,26 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String screen(){return screenW+"x"+screenH;}
         // Separate editor-only state: no library write and no rescheduling.
-        @JavascriptInterface public String loadGuideTools(){return getSharedPreferences("framing_guides",MODE_PRIVATE).getString("tool_positions","{}");}
+        @JavascriptInterface public String loadGuideTools(){
+            android.content.SharedPreferences prefs=getSharedPreferences("framing_guides",MODE_PRIVATE);
+            String current=prefs.getString("tool_positions_v2",null);
+            if(current!=null)return current;
+            try{
+                JSONObject old=new JSONObject(prefs.getString("tool_positions","{}")),next=new JSONObject();
+                for(String id:new String[]{"guideImport","guideUndo","guideRedo","guideDelete","guideClear","guideCancel","guideSave"}){
+                    int n=old.optInt(id,-1);
+                    if(n>=0&&n<=20&&(n<3||n>=18||n%3!=1))next.put(id,Math.round((n/3)*10f/6f)*3+n%3);
+                }
+                return next.toString();
+            }catch(Exception e){return "{}";}
+        }
         @JavascriptInterface public boolean saveGuideTools(String json){
             if(json==null||json.length()>2000)return false;
             try{JSONObject q=new JSONObject(json);java.util.HashSet<Integer> used=new java.util.HashSet<>();
                 for(String id:new String[]{"guideImport","guideUndo","guideRedo","guideDelete","guideClear","guideCancel","guideSave"}){
-                    int n=q.getInt(id);if(n<0||n>20||(n>=3&&n<18&&n%3==1)||!used.add(n))return false;
+                    int n=q.getInt(id);if(n<0||n>32||(n>=3&&n<30&&n%3==1)||!used.add(n))return false;
                 }
-                return getSharedPreferences("framing_guides",MODE_PRIVATE).edit().putString("tool_positions",json).commit();
+                return getSharedPreferences("framing_guides",MODE_PRIVATE).edit().putString("tool_positions_v2",json).commit();
             }catch(Exception e){return false;}
         }
         @JavascriptInterface public String loadGuides(){return getSharedPreferences("framing_guides",MODE_PRIVATE).getString("v1","{}");}
