@@ -116,20 +116,18 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #guideOpen[aria-pressed=true]{border:2px solid #e6bc57}
 .editorBottom{gap:6px;left:10px;right:10px}
 .editorBottom button{flex:1;min-width:0;padding:10px 6px;font-size:14px}
-#guidePanel{position:absolute;inset:0;z-index:15;display:flex;flex-direction:column;gap:6px;background:var(--bg);color:var(--fg);padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));overflow:auto}
-.guideHeader h2{margin:0 0 3px}.guideHeader .note{margin:0}
-.guideStage{flex:1;min-height:110px;position:relative;background:#141414;overflow:hidden}
-#guideTrace{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;touch-action:none}
-#guideStatus{margin:0;min-height:1.4em}
-.guideActions{display:flex;gap:5px}.guideActions button{flex:1;min-width:0;min-height:42px;font-size:12px;padding:5px;margin:0;white-space:normal;overflow-wrap:anywhere}
-#guidePanel .prefToggle{margin:2px 0}
-
-#guideNew[aria-pressed=true]{background:var(--accent);color:var(--ink);font-weight:700}
-#guidePanel .guideHeader .note{font-size:12px}
-#guidePanel .guideActions button{min-height:38px}
-#guidePanel .guideStage{min-height:125px}
-
-#guideTrace{transform-origin:center center;will-change:transform}
-#guidePan[aria-pressed=true]{background:var(--accent);color:var(--ink);font-weight:700}
-.guideZoom button{min-height:36px}
-#guidePanel .guideStage{min-height:110px}
+/* Floating controls reserve no canvas area. */
+#guidePanel{display:block;position:absolute;inset:0;z-index:15;padding:0;overflow:hidden;background:#141414;touch-action:none}
+#guidePanel .guideStage{position:absolute;inset:0;min-height:0;overflow:hidden;touch-action:none}
+#guideTrace{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;touch-action:none;transform-origin:center center;will-change:transform}
+#guideTools{position:absolute;inset:0;z-index:2;pointer-events:none}
+#guideTools .guideTool{position:absolute;transform:translate(-50%,-50%);width:var(--guide-button-width,100px);height:44px;min-height:44px;margin:0;padding:4px 5px;font-size:12px;line-height:1.15;white-space:normal;overflow-wrap:anywhere;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;background:var(--editor);color:var(--editorInk);border:1px solid var(--accent);border-radius:9px;backdrop-filter:blur(4px)}
+#guideTools .guideTool[aria-disabled=true]{opacity:.42}
+#guideTools .guideTool.dragging{z-index:5;opacity:.95;border:2px solid #e6bc57}
+#guideTools #guideSave{font-weight:700}
+#guideStatus{position:absolute;left:12%;right:12%;top:45%;z-index:3;pointer-events:none;background:#000c;color:#fff;text-align:center;padding:8px;border-radius:8px;font-size:13px;margin:0}
+.editorBottom{align-items:flex-start}
+.guideEntry{flex:1;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:4px;pointer-events:none}
+.guideEntry button{width:100%;flex:none}
+.guideVisibility{display:flex;justify-content:center;align-items:center;gap:4px;margin:0;padding:4px 2px;font-size:12px;line-height:1.1;border-radius:6px;background:var(--editor);color:var(--editorInk);pointer-events:auto}
+.guideVisibility input[type=checkbox]{display:inline-block;width:16px;height:16px;margin:0;accent-color:var(--accent)}

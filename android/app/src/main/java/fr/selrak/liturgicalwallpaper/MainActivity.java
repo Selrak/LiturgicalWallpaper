@@ -223,6 +223,16 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String screen(){return screenW+"x"+screenH;}
         // Separate editor-only state: no library write and no rescheduling.
+        @JavascriptInterface public String loadGuideTools(){return getSharedPreferences("framing_guides",MODE_PRIVATE).getString("tool_positions","{}");}
+        @JavascriptInterface public boolean saveGuideTools(String json){
+            if(json==null||json.length()>2000)return false;
+            try{JSONObject q=new JSONObject(json);java.util.HashSet<Integer> used=new java.util.HashSet<>();
+                for(String id:new String[]{"guideImport","guideUndo","guideRedo","guideDelete","guideClear","guideCancel","guideSave"}){
+                    int n=q.getInt(id);if(n<0||n>20||(n>=3&&n<18&&n%3==1)||!used.add(n))return false;
+                }
+                return getSharedPreferences("framing_guides",MODE_PRIVATE).edit().putString("tool_positions",json).commit();
+            }catch(Exception e){return false;}
+        }
         @JavascriptInterface public String loadGuides(){return getSharedPreferences("framing_guides",MODE_PRIVATE).getString("v1","{}");}
         @JavascriptInterface public boolean saveGuides(String json){
             if(json==null||json.length()>40000)return false;
@@ -238,9 +248,6 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public boolean hasSavedGuideReference(String screen){
             try{return guideReferenceFile(screen).getBaseFile().exists();}catch(Exception e){return false;}
-        }
-        @JavascriptInterface public boolean removeSavedGuideReference(String screen){
-            try{android.util.AtomicFile f=guideReferenceFile(screen);f.delete();return !f.getBaseFile().exists();}catch(Exception e){return false;}
         }
         @JavascriptInterface public boolean saveGuideReference(String screen,String token){
             GuideReference ref=guideReference;

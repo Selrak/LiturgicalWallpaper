@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>Fond liturgique</title><link rel="stylesheet" href="flatpickr.css"><link rel="stylesheet" href="style.css"></head><body>
-<div id="mainView"><header><div class="heading"><div><h1>Fond liturgique</h1><p>Paris · Rite romain · V0.11.3</p></div><button id="preferences" aria-label="Préférences">⚙ Préférences</button></div></header>
+<div id="mainView"><header><div class="heading"><div><h1>Fond liturgique</h1><p>Paris · Rite romain · V0.11.4</p></div><button id="preferences" aria-label="Préférences">⚙ Préférences</button></div></header>
 <main><section><h2>Liturgie</h2><div class="modes" id="modes"><button data-mode="real">Aujourd’hui</button><button data-mode="date">Autre date</button><button data-mode="direct">Rechercher</button></div>
 <div id="dateBox" hidden><label for="openCalendar">Date</label><input type="date" id="date" hidden><button type="button" id="openCalendar" class="calendarOpenButton" aria-haspopup="dialog">Choisir une date</button><label>Heure <input type="time" id="time"></label></div>
 <div id="directBox" hidden><label>Rechercher une célébration, un temps ou une période<input id="search" type="search" placeholder="Sainte Geneviève, Avent…"></label><p id="noResults" role="status" hidden>Aucun résultat</p></div>
@@ -19,17 +19,19 @@
 <button id="adopt" class="secondary" hidden>Confirmer les fonds actuels comme personnels</button>
 <p class="note">Les fonds dynamiques, animés ou non lisibles peuvent nécessiter une intervention manuelle.</p></section>
 <p id="status" role="status"></p></main></div>
-<div id="editor" hidden><canvas id="editorCanvas"></canvas><canvas id="guideOverlay" aria-hidden="true"></canvas><div class="editorTop"><button id="replace">Remplacer</button><button id="reset">Recentrer</button><button id="fit">Ajuster</button><button id="fill">Remplir</button></div><div class="editorBottom"><button id="cancel">Annuler</button><button id="guideOpen">Repères</button><button id="validate">Valider</button></div><div id="editorMessage" role="status"></div>
-<div id="guidePanel" hidden role="dialog" aria-modal="true" aria-labelledby="guideTitle">
- <div class="guideHeader"><h2 id="guideTitle">Repères de cadrage</h2><p class="note">Pincer pour zoomer, glisser à deux doigts pour déplacer la vue. Toucher un repère pour le modifier, toucher le vide pour désélectionner. « Nouveau » permet de tracer.</p></div>
- <div class="guideStage"><canvas id="guideTrace" aria-label="Tracer les zones occupées"></canvas></div>
- <p id="guideStatus" role="status" class="note"></p>
- <div class="guideActions"><button id="guideImport">Capture de référence</button><button id="guideRemoveReference">Retirer la capture</button></div>
- <div class="guideActions guideZoom"><button id="guideZoomOut" aria-label="Dézoomer">−</button><button id="guideZoomReset">100 %</button><button id="guideZoomIn" aria-label="Zoomer">+</button><button id="guidePan" aria-pressed="false">Déplacer la vue</button></div>
- <div class="guideActions"><button id="guideNew" aria-pressed="false">+ Nouveau</button><button id="guideNext">Sélection suivante</button><button id="guideDelete">Supprimer</button></div>
- <div class="guideActions"><button id="guideUndo">↶ Annuler</button><button id="guideRedo">↷ Rétablir</button><button id="guideClear">Tout effacer</button></div>
- <label class="prefToggle"><input type="checkbox" id="guideVisible"> Afficher les repères pendant le cadrage (immédiat)</label>
- <div class="guideActions"><button id="guideCancel">Annuler</button><button id="guideSave" class="primary">Enregistrer les repères</button></div>
+<div id="editor" hidden><canvas id="editorCanvas"></canvas><canvas id="guideOverlay" aria-hidden="true"></canvas><div class="editorTop"><button id="replace">Remplacer</button><button id="reset">Recentrer</button><button id="fit">Ajuster</button><button id="fill">Remplir</button></div><div class="editorBottom"><button id="cancel">Annuler</button><div class="guideEntry"><button id="guideOpen">Repères</button><label class="guideVisibility"><input id="guideVisible" type="checkbox"> Afficher</label></div><button id="validate">Valider</button></div><div id="editorMessage" role="status"></div>
+<div id="guidePanel" hidden role="dialog" aria-modal="true" aria-label="Éditeur de repères">
+ <div class="guideStage"><canvas id="guideTrace" aria-label="Tracer et modifier les repères"></canvas></div>
+ <div id="guideTools">
+  <button id="guideImport" class="guideTool">Capture écran</button>
+  <button id="guideUndo" class="guideTool">↶ Annuler</button>
+  <button id="guideRedo" class="guideTool">↷ Rétablir</button>
+  <button id="guideDelete" class="guideTool">Supprimer</button>
+  <button id="guideClear" class="guideTool">Tout supprimer</button>
+  <button id="guideCancel" class="guideTool">Abandonner</button>
+  <button id="guideSave" class="guideTool">Valider</button>
+ </div>
+ <div id="guideStatus" role="status" hidden></div>
 </div></div>
 <div id="picker" hidden role="dialog" aria-modal="true"><div class="dialog"><h2>Choisir une image</h2><button data-picker="gallery">Galerie Samsung</button><button data-picker="photo">Photos Android</button><button data-picker="files">Fichiers</button><button id="cancelPicker">Annuler</button></div></div>
 <div id="editMenu" hidden role="dialog" aria-modal="true"><div class="dialog"><h2 id="editMenuTitle">Image associée</h2><button id="editExisting">Modifier le cadrage</button><button id="newImage">Remplacer l’image</button><button id="cancelMenu">Annuler</button></div></div>

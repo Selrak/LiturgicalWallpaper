@@ -451,51 +451,82 @@ $('newImage').addEventListener('click',()=>{const d=menu;$('editMenu').hidden=tr
 document.querySelectorAll('[data-picker]').forEach(b=>b.addEventListener('click',()=>{
  if(!picker||busy)return;pending=picker;closePicker();setBusy(true);Native.pick(b.dataset.picker);
 }));
-let guideHistory=null,guideSelected=-1,guideSelectionId=null,guideForceNew=false,guideView={z:1,x:0,y:0},guidePan=false,guidePinch=null,guideSkip=false,guideBeforeGesture=null;
+let guideHistory=null,guideSelected=-1,guideSelectionId=null,guideView={z:1,x:0,y:0},guidePinch=null,guideSkip=false,guideBeforeGesture=null;
 const guidePointers=new Map();
 const guideStage=guideTrace.parentElement;
+let guideToolLayout=G.toolLayout({}),guideToolDrag=null,guideToastTimer=null;
+try{guideToolLayout=G.toolLayout(JSON.parse(Native.loadGuideTools()));}catch{}
+function placeGuideTools(){
+ const g=G.grid(stageBox());$('guideTools').style.setProperty('--guide-button-width',g.width+'px');
+ for(const id of G.tools){const p=g.points.find(x=>x.i===guideToolLayout[id]);$(id).style.left=p.x+'px';$(id).style.top=p.y+'px';}
+}
+function guideToast(message){
+ clearTimeout(guideToastTimer);const el=$('guideStatus');el.textContent=message||'';el.hidden=!message;
+ if(message)guideToastTimer=setTimeout(()=>{el.hidden=true;},3500);
+}
+for(const id of G.tools){
+ const b=$(id);let suppress=false;
+ b.addEventListener('pointerdown',e=>{
+  if(guideToolDrag||guidePointers.size){suppress=true;return;}
+  suppress=false;b.setPointerCapture(e.pointerId);const r=b.getBoundingClientRect();
+  guideToolDrag={id,pointer:e.pointerId,x:e.clientX,y:e.clientY,dx:e.clientX-(r.left+r.width/2),dy:e.clientY-(r.top+r.height/2),moved:false};
+ });
+ b.addEventListener('pointermove',e=>{
+  const d=guideToolDrag;if(d?.id!==id||d.pointer!==e.pointerId)return;
+  d.moved||=Math.hypot(e.clientX-d.x,e.clientY-d.y)>8;if(!d.moved)return;
+  suppress=true;b.classList.add('dragging');const box=stageBox(),g=G.grid(box);
+  b.style.left=Math.max(g.width/2,Math.min(box.width-g.width/2,e.clientX-box.left-d.dx))+'px';
+  b.style.top=Math.max(22,Math.min(box.height-22,e.clientY-box.top-d.dy))+'px';
+ });
+ function finish(e,cancel){
+  const d=guideToolDrag;if(d?.id!==id||d.pointer!==e.pointerId)return;
+  guideToolDrag=null;b.classList.remove('dragging');
+  if(cancel)suppress=true;
+  if(d.moved){
+   suppress=true;
+   if(!cancel){
+    const box=stageBox(),slot=G.nearestSlot(G.grid(box).points,e.clientX-box.left-d.dx,e.clientY-box.top-d.dy),next=G.snapTool(guideToolLayout,id,slot);
+    try{if(Native.saveGuideTools(JSON.stringify(next)))guideToolLayout=next;else guideToast('Placement non enregistré.');}catch{guideToolLayout=next;}
+   }
+  }
+  placeGuideTools();
+ }
+ b.addEventListener('pointerup',e=>finish(e,false));
+ for(const type of ['pointercancel','lostpointercapture'])b.addEventListener(type,e=>finish(e,true));
+ b.addEventListener('click',e=>{if(suppress||b.getAttribute('aria-disabled')==='true'||guidePointers.size){e.preventDefault();e.stopImmediatePropagation();suppress=false;}},true);
+}
 function selectGuide(i){guideSelected=i;guideSelectionId=i>=0?guideHistory.ids[i]:null;}
 function stageBox(){return guideStage.getBoundingClientRect();}
-function renderGuideView(){guideView=G.viewport(stageBox(),sw,sh,guideView);guideTrace.style.transform='translate('+guideView.x+'px,'+guideView.y+'px) scale('+guideView.z+')';$('guideZoomReset').textContent=Math.round(guideView.z*100)+' %';drawGuideTrace();}
-function zoomGuide(factor){const b=stageBox(),p={x:b.left+b.width/2,y:b.top+b.height/2};guideView=G.zoomView(b,sw,sh,guideView,guideView.z*factor,p);renderGuideView();guideControls();}
+function renderGuideView(){guideView=G.viewport(stageBox(),sw,sh,guideView);guideTrace.style.transform='translate('+guideView.x+'px,'+guideView.y+'px) scale('+guideView.z+')';drawGuideTrace();}
 function resetGuideView(){guideView={z:1,x:0,y:0};renderGuideView();}
-window.addEventListener('resize',()=>{if(guideDraft)renderGuideView();});
+window.addEventListener('resize',()=>{if(guideDraft){renderGuideView();placeGuideTools();}});
 function showGuideOverlay(){
  const g=guideOverlay.getContext('2d');g.clearRect(0,0,sw,sh);
  const p=draft&&guides[draft.dest.screen];
  if(p?.visible)G.draw(g,sw,sh,p.regions);
  $('guideOpen').setAttribute('aria-pressed',String(!!(p?.visible&&p.regions.length)));
+ $('guideVisible').checked=!!p?.visible;
 }
 function guideControls(message){
  if(!guideDraft)return;
  const blocked=guideLoading||!!guideDrag||guidePointers.size>0;
- for(const id of ['guideZoomIn','guideZoomOut','guideZoomReset','guidePan','guideRemoveReference'])$(id).disabled=blocked;
- $('guideRemoveReference').disabled=blocked||!guideReference;
- $('guideZoomOut').disabled=blocked||guideView.z<=1;
- $('guideZoomIn').disabled=blocked||guideView.z>=8;
- $('guidePan').setAttribute('aria-pressed',String(guidePan));
- for(const id of ['guideImport','guideNew','guideNext','guideDelete','guideUndo','guideRedo','guideClear','guideSave'])$(id).disabled=blocked;
-
-
- $('guideNew').disabled=blocked||guideHistory.current.length>=G.MAX;
- $('guideNext').disabled=blocked||!guideHistory.current.length;
- $('guideDelete').disabled=blocked||guideSelected<0;
- $('guideUndo').disabled=blocked||!guideHistory.past.length;
- $('guideRedo').disabled=blocked||!guideHistory.future.length;
- $('guideClear').disabled=blocked||!guideHistory.current.length;
- $('guideNew').setAttribute('aria-pressed',String(guideForceNew));
- $('guideStatus').textContent=message||guideHistory.current.length+' zone(s)'+(guideSelected>=0?' · sélection '+(guideSelected+1):'')+(guideReference?' · capture chargée':'');
+ for(const id of G.tools)$(id).setAttribute('aria-disabled',String(id==='guideCancel'?false:blocked));
+ $('guideDelete').setAttribute('aria-disabled',String(blocked||guideSelected<0));
+ $('guideUndo').setAttribute('aria-disabled',String(blocked||!guideHistory.past.length));
+ $('guideRedo').setAttribute('aria-disabled',String(blocked||!guideHistory.future.length));
+ $('guideClear').setAttribute('aria-disabled',String(blocked||!guideHistory.current.length));
+ if(message&&!/^(Chargement|Choix de la capture|Capture enregistrée pour cet écran|Import annulé)/.test(message))guideToast(message);
 }
 function drawGuideTrace(){
  const c=guideTrace,g=c.getContext('2d');
  g.fillStyle='#242424';g.fillRect(0,0,c.width,c.height);
  if(guideReference)g.drawImage(guideReference,0,0,c.width,c.height);
  if(!guideDraft)return;
- const regions=G.preview(guideHistory.current,guideDrag?.kind==='pan'?null:guideDrag);
+ const regions=G.preview(guideHistory.current,guideDrag);
  G.draw(g,c.width,c.height,regions);
  const index=guideDrag?.kind==='new'?(regions.length>guideHistory.current.length?regions.length-1:-1):guideSelected,selected=regions[index];
  if(selected){
-  g.save();g.strokeStyle='#ffcb56';g.lineWidth=Math.max(3,sw/120);g.strokeRect(selected.x*sw,selected.y*sh,selected.w*sw,selected.h*sh);
+  g.save();g.strokeStyle='#ffcb56';g.lineWidth=2/Math.max(.001,Math.min(c.getBoundingClientRect().width/sw,c.getBoundingClientRect().height/sh));g.strokeRect(selected.x*sw,selected.y*sh,selected.w*sw,selected.h*sh);
   const box=c.getBoundingClientRect(),scale=Math.min(box.width/sw,box.height/sh),size=Math.max(4,5/Math.max(.05,scale));
   g.fillStyle='#ffcb56';g.setLineDash([]);
   for(const [,x,y] of G.corners(selected))g.fillRect(x*sw-size/2,y*sh-size/2,size,size);
@@ -503,23 +534,22 @@ function drawGuideTrace(){
  }
 }
 function guideEdit(regions,selection=-1,ids){
- guideHistory=G.change(guideHistory,regions,ids);selectGuide(selection>=0&&selection<guideHistory.current.length?selection:-1);guideForceNew=false;drawGuideTrace();guideControls();
+ guideHistory=G.change(guideHistory,regions,ids);selectGuide(selection>=0&&selection<guideHistory.current.length?selection:-1);drawGuideTrace();guideControls();
 }
 function guideTravel(direction){
  if(!guideDraft||guideLoading||guideDrag)return;
- guideHistory=G[direction](guideHistory);guideSelected=guideHistory.ids.indexOf(guideSelectionId);guideForceNew=false;drawGuideTrace();guideControls();
+ guideHistory=G[direction](guideHistory);guideSelected=guideHistory.ids.indexOf(guideSelectionId);drawGuideTrace();guideControls();
 }
 function openGuides(){
  if(!draft||busy||guideDraft)return;
- guideDraft=G.profile(guides[draft.dest.screen]);guideHistory=G.history(guideDraft.regions);guideSelected=-1;guideSelectionId=null;guideForceNew=false;guidePan=false;guidePinch=null;guideSkip=false;guidePointers.clear();guideReference=null;guideDrag=null;guideLoading=false;
- $('guideTitle').textContent='Repères — '+(draft.dest.screen==='home'?'Accueil':'Verrouillage');
- $('guideVisible').checked=guideDraft.visible;$('guidePanel').hidden=false;
+ guideDraft=G.profile(guides[draft.dest.screen]);guideHistory=G.history(guideDraft.regions);guideSelected=-1;guideSelectionId=null;guidePinch=null;guideSkip=false;guidePointers.clear();guideReference=null;guideDrag=null;guideLoading=false;
+ $('guidePanel').hidden=false;
  for(const el of document.querySelectorAll('#editor > .editorTop,#editor > .editorBottom'))el.inert=true;
- canvas.inert=true;resetGuideView();guideControls();loadSavedGuideReference();
+ canvas.inert=true;resetGuideView();placeGuideTools();guideToast('');guideControls();loadSavedGuideReference();
 }
 function closeGuides(){
- ++guideEpoch;guideRequest=0;guideDraft=null;guideHistory=null;guideSelected=-1;guideSelectionId=null;guideForceNew=false;guidePan=false;guidePinch=null;guideSkip=false;guidePointers.clear();guideReference=null;guideDrag=null;guideLoading=false;
- guideTrace.getContext('2d').clearRect(0,0,guideTrace.width,guideTrace.height);
+ ++guideEpoch;guideRequest=0;guideDraft=null;guideHistory=null;guideSelected=-1;guideSelectionId=null;guidePinch=null;guideSkip=false;guidePointers.clear();guideReference=null;guideDrag=null;guideLoading=false;
+ guideToolDrag=null;for(const id of G.tools)$(id).classList.remove('dragging');guideToast('');guideTrace.getContext('2d').clearRect(0,0,guideTrace.width,guideTrace.height);
  $('guidePanel').hidden=true;
  for(const el of document.querySelectorAll('#editor > .editorTop,#editor > .editorBottom'))el.inert=false;
  canvas.inert=false;try{Native.clearGuideReference();}catch{}showGuideOverlay();
@@ -527,19 +557,13 @@ function closeGuides(){
 $('guideOpen').addEventListener('click',openGuides);
 $('guideCancel').addEventListener('click',closeGuides);
 $('guideVisible').addEventListener('change',e=>{
- if(!guideDraft||!draft)return;
+ if(!draft||guideDraft)return;
  const screen=draft.dest.screen,visible=e.target.checked,next={...guides,[screen]:{...guides[screen],visible}};
- try{if(!Native.saveGuides(JSON.stringify(next)))throw Error('Échec de sauvegarde de la visibilité');guides=next;guideDraft.visible=visible;showGuideOverlay();guideControls('Visibilité enregistrée immédiatement.');}
- catch(error){e.target.checked=guides[screen].visible;guideControls(error.message);}
+ try{if(!Native.saveGuides(JSON.stringify(next)))throw Error('Échec de sauvegarde de la visibilité');guides=next;showGuideOverlay();}
+ catch(error){e.target.checked=guides[screen].visible;$('editorMessage').textContent=error.message;}
 });
-$('guideZoomIn').addEventListener('click',()=>zoomGuide(1.5));
-$('guideZoomOut').addEventListener('click',()=>zoomGuide(1/1.5));
-$('guideZoomReset').addEventListener('click',()=>{resetGuideView();guideControls();});
-$('guidePan').addEventListener('click',()=>{guidePan=!guidePan;guideForceNew=false;guideControls();});
 $('guideUndo').addEventListener('click',()=>guideTravel('undo'));
 $('guideRedo').addEventListener('click',()=>guideTravel('redo'));
-$('guideNew').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&!guideDrag){guideForceNew=!guideForceNew;guidePan=false;selectGuide(-1);drawGuideTrace();guideControls(guideForceNew?'Tracer un nouveau repère, même sur une zone existante.':'');}});
-$('guideNext').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&!guideDrag&&guideHistory.current.length){guideForceNew=false;guidePan=false;selectGuide((guideSelected+1)%guideHistory.current.length);drawGuideTrace();guideControls();}});
 $('guideDelete').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&!guideDrag&&guideSelected>=0){const id=guideSelectionId;guideEdit(guideHistory.current.filter((_,i)=>i!==guideSelected),-1,guideHistory.ids.filter(x=>x!==id));guideSelectionId=id;}});
 $('guideClear').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&!guideDrag&&confirm('Effacer tous les repères de cet écran ?')){const id=guideSelectionId;guideEdit([],-1,[]);guideSelectionId=id;}});
 $('guideSave').addEventListener('click',()=>{
@@ -556,11 +580,6 @@ function loadSavedGuideReference(){
  i.onerror=()=>{if(guideDraft&&epoch===guideEpoch){guideLoading=false;guideControls('Capture enregistrée illisible.');}};
  i.src='/saved-guide-reference/'+screen+'?v='+epoch;
 }
-$('guideRemoveReference').addEventListener('click',()=>{
- if(!guideDraft||!draft||guideLoading||guideDrag||!confirm('Retirer la capture enregistrée de cet écran ? Les repères restent conservés.'))return;
- try{if(!Native.removeSavedGuideReference(draft.dest.screen))throw Error('Suppression impossible');guideReference=null;drawGuideTrace();guideControls();}
- catch(e){guideControls(e.message);}
-});
 $('guideImport').addEventListener('click',()=>{
  if(!guideDraft||guideLoading||guideDrag)return;guideLoading=true;guideRequest=++guideEpoch;guideControls('Choix de la capture…');
  try{Native.pickGuideReference(guideRequest);}catch(e){guideLoading=false;guideControls(e.message);}
@@ -584,18 +603,15 @@ window.onGuideReference=payload=>{
 window.onGuideReferenceError=payload=>{let data;try{data=JSON.parse(payload);}catch{return;}if(guideDraft&&data.request===guideRequest){guideLoading=false;guideControls(data.message||'Import annulé.');}};
 function guidePoint(e){return G.point(guideTrace.getBoundingClientRect(),sw,sh,e.clientX,e.clientY);}
 function guidePair(){const [a,b]=[...guidePointers.values()];return b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}:null;}
-guideTrace.addEventListener('pointerdown',e=>{
- if(!guideDraft||guideLoading)return;
+guideStage.addEventListener('pointerdown',e=>{
+ if(!guideDraft||guideLoading||guideToolDrag)return;
  if(!guidePointers.size)guideBeforeGesture=guideSelectionId;
- guideTrace.setPointerCapture(e.pointerId);guidePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ guideStage.setPointerCapture(e.pointerId);guidePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(guidePointers.size>=2){guideSelectionId=guideBeforeGesture;guideSelected=guideHistory.ids.indexOf(guideSelectionId);guideDrag=null;guideSkip=true;guidePinch=guidePair();drawGuideTrace();guideControls();return;}
  if(guideSkip)return;
  const p=guidePoint(e);if(!p)return;
  const box=guideTrace.getBoundingClientRect(),scale=Math.min(box.width/sw,box.height/sh);
- const hit=G.inside(p)?G.hit(guideHistory.current,p,guideSelected,12/(sw*scale),12/(sh*scale),guideForceNew):{kind:'empty'};
- if(guidePan||(!guideForceNew&&guideView.z>1&&(hit.kind==='new'||hit.kind==='empty'))){
-  guideDrag={kind:'pan',id:e.pointerId,x:e.clientX,y:e.clientY,startView:{...guideView},moved:false};guideControls();return;
- }
+ const hit=G.inside(p)?G.hit(guideHistory.current,p,guideSelected,12/(sw*scale),12/(sh*scale)):{kind:'empty'};
  if(hit.kind==='new'||hit.kind==='empty'){
   selectGuide(-1);
   if(hit.kind==='empty'||guideHistory.current.length>=G.MAX){drawGuideTrace();guideControls();return;}
@@ -603,15 +619,10 @@ guideTrace.addEventListener('pointerdown',e=>{
  guideDrag={...hit,id:e.pointerId,start:p,end:p,original:hit.index===undefined?null:{...guideHistory.current[hit.index]},sx:e.clientX,sy:e.clientY,moved:false};
  drawGuideTrace();guideControls();
 });
-guideTrace.addEventListener('pointermove',e=>{
+guideStage.addEventListener('pointermove',e=>{
  if(!guidePointers.has(e.pointerId))return;guidePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(guidePointers.size>=2){const g=guidePair();if(guidePinch){guideView=G.zoomView(stageBox(),sw,sh,guideView,guideView.z*g.d/guidePinch.d,guidePinch,g);renderGuideView();}guidePinch=g;return;}
  if(guideSkip||guideDrag?.id!==e.pointerId)return;
- if(guideDrag.kind==='pan'){
-  const dx=e.clientX-guideDrag.x,dy=e.clientY-guideDrag.y;
-  guideDrag.moved||=Math.hypot(dx,dy)>5;
-  if(guideDrag.moved){guideView={...guideDrag.startView,x:guideDrag.startView.x+dx,y:guideDrag.startView.y+dy};renderGuideView();}return;
- }
  guideDrag.moved||=Math.hypot(e.clientX-guideDrag.sx,e.clientY-guideDrag.sy)>5;
  if(guideDrag.moved){guideDrag.end=guidePoint(e)||guideDrag.end;drawGuideTrace();}
 });
@@ -622,14 +633,13 @@ function endGuidePointer(e,cancelled){
  if(guideDrag?.id!==e.pointerId){guideControls();return;}
  const drag=guideDrag;guideDrag=null;
  if(cancelled){drawGuideTrace();guideControls();return;}
- if(drag.kind==='pan'){if(!drag.moved)selectGuide(-1);drawGuideTrace();guideControls();return;}
- if(!drag.moved){const p=guidePoint(e),hit=p&&G.inside(p)&&!guideForceNew?G.hit(guideHistory.current,p,guideSelected,0,0):null;selectGuide(hit?.index??-1);drawGuideTrace();guideControls();return;}
+ if(!drag.moved){const p=guidePoint(e),hit=p&&G.inside(p)?G.hit(guideHistory.current,p,guideSelected,0,0):null;selectGuide(hit?.index??-1);drawGuideTrace();guideControls();return;}
  drag.end=guidePoint(e)||drag.end;
  const changed=G.preview(guideHistory.current,drag),selected=drag.kind==='new'?(changed.length>guideHistory.current.length?changed.length-1:-1):drag.index;
  guideEdit(changed,selected);
 }
-guideTrace.addEventListener('pointerup',e=>endGuidePointer(e,false));
-for(const event of ['pointercancel','lostpointercapture'])guideTrace.addEventListener(event,e=>endGuidePointer(e,true));
+guideStage.addEventListener('pointerup',e=>endGuidePointer(e,false));
+for(const event of ['pointercancel','lostpointercapture'])guideStage.addEventListener(event,e=>endGuidePointer(e,true));
 function openEditor(dest,r){
  draft={dest,record:{id:r.id,x:r.x,y:r.y,z:r.z}};editorImage=null;showGuideOverlay();
  $('mainView').hidden=true;$('editor').hidden=false;$('editorMessage').textContent='Chargement…';Native.fullscreen(true);
