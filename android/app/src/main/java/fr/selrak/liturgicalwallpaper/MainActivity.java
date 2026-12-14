@@ -106,6 +106,10 @@ public class MainActivity extends Activity {
                         java.util.Map<String,String> headers=java.util.Collections.singletonMap("Cache-Control","no-store");
                         return new WebResourceResponse("image/jpeg",null,200,"OK",headers,new ByteArrayInputStream(guide.bytes));
                     }
+                    if ("/saved-guide-reference/home".equals(p)||"/saved-guide-reference/lock".equals(p)) {
+                        android.util.AtomicFile saved=guideReferenceFile(p.endsWith("/home")?"home":"lock");
+                        return new WebResourceResponse("image/jpeg",null,200,"OK",java.util.Collections.singletonMap("Cache-Control","no-store"),saved.openRead());
+                    }
                     if (p!=null && p.startsWith("/image/")) {
                         File f=imageFile(p.substring(7));
                         Bitmap preview=decode(f,2048);
@@ -167,6 +171,10 @@ public class MainActivity extends Activity {
     private void emit(String method, String value) {
         runOnUiThread(() -> { if (!isFinishing() && !isDestroyed() && web!=null) web.evaluateJavascript("window."+method+"("+JSONObject.quote(value)+")",null); });
     }
+    private android.util.AtomicFile guideReferenceFile(String screen){
+        if(!"home".equals(screen)&&!"lock".equals(screen))throw new IllegalArgumentException("Invalid screen");
+        return new android.util.AtomicFile(new File(getFilesDir(),"guide-reference-"+screen+".jpg"));
+    }
     private void emitGuide(String method,int request,String key,String value){
         try{emit(method,new JSONObject().put("request",request).put(key,value).toString());}catch(Exception ignored){}
     }
@@ -227,6 +235,21 @@ public class MainActivity extends Activity {
                 }
             }}catch(Exception e){return false;}
             return getSharedPreferences("framing_guides",MODE_PRIVATE).edit().putString("v1",json).commit();
+        }
+        @JavascriptInterface public boolean hasSavedGuideReference(String screen){
+            try{return guideReferenceFile(screen).getBaseFile().exists();}catch(Exception e){return false;}
+        }
+        @JavascriptInterface public boolean removeSavedGuideReference(String screen){
+            try{android.util.AtomicFile f=guideReferenceFile(screen);f.delete();return !f.getBaseFile().exists();}catch(Exception e){return false;}
+        }
+        @JavascriptInterface public boolean saveGuideReference(String screen,String token){
+            GuideReference ref=guideReference;
+            if(ref==null||!ref.token.equals(token))return false;
+            android.util.AtomicFile file;
+            try{file=guideReferenceFile(screen);}catch(Exception e){return false;}
+            FileOutputStream out=null;
+            try{out=file.startWrite();out.write(ref.bytes);file.finishWrite(out);return true;}
+            catch(Exception e){if(out!=null)file.failWrite(out);return false;}
         }
         @JavascriptInterface public void clearGuideReference(){activeGuideRequest=0;guideReference=null;}
         @JavascriptInterface public void pickGuideReference(int request){
@@ -327,7 +350,7 @@ public class MainActivity extends Activity {
                 try{
                     Bitmap bitmap=ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(),uri),(decoder,info,source)->{
                         int w=info.getSize().getWidth(),h=info.getSize().getHeight();
-                        double scale=Math.min(1.0,2048.0/Math.max(w,h));
+                        double scale=Math.min(1.0,4096.0/Math.max(w,h));
                         decoder.setTargetSize(Math.max(1,(int)Math.round(w*scale)),Math.max(1,(int)Math.round(h*scale)));
                         decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
                     });

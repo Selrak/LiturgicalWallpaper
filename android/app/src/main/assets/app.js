@@ -451,7 +451,15 @@ $('newImage').addEventListener('click',()=>{const d=menu;$('editMenu').hidden=tr
 document.querySelectorAll('[data-picker]').forEach(b=>b.addEventListener('click',()=>{
  if(!picker||busy)return;pending=picker;closePicker();setBusy(true);Native.pick(b.dataset.picker);
 }));
-let guideHistory=null,guideSelected=-1,guideForceNew=false;
+let guideHistory=null,guideSelected=-1,guideSelectionId=null,guideForceNew=false,guideView={z:1,x:0,y:0},guidePan=false,guidePinch=null,guideSkip=false;
+const guidePointers=new Map();
+const guideStage=guideTrace.parentElement;
+function selectGuide(i){guideSelected=i;guideSelectionId=i>=0?guideHistory.ids[i]:null;}
+function stageBox(){return guideStage.getBoundingClientRect();}
+function renderGuideView(){guideView=G.viewport(stageBox(),sw,sh,guideView);guideTrace.style.transform='translate('+guideView.x+'px,'+guideView.y+'px) scale('+guideView.z+')';$('guideZoomReset').textContent=Math.round(guideView.z*100)+' %';drawGuideTrace();}
+function zoomGuide(factor){const b=stageBox(),p={x:b.left+b.width/2,y:b.top+b.height/2};guideView=G.zoomView(b,sw,sh,guideView,guideView.z*factor,p);renderGuideView();guideControls();}
+function resetGuideView(){guideView={z:1,x:0,y:0};renderGuideView();}
+window.addEventListener('resize',()=>{if(guideDraft)renderGuideView();});
 function showGuideOverlay(){
  const g=guideOverlay.getContext('2d');g.clearRect(0,0,sw,sh);
  const p=draft&&guides[draft.dest.screen];
@@ -460,7 +468,12 @@ function showGuideOverlay(){
 }
 function guideControls(message){
  if(!guideDraft)return;
- const blocked=guideLoading||!!guideDrag;
+ const blocked=guideLoading||!!guideDrag||guidePointers.size>0;
+ for(const id of ['guideZoomIn','guideZoomOut','guideZoomReset','guidePan','guideRemoveReference'])$(id).disabled=blocked;
+ $('guideRemoveReference').disabled=blocked||!guideReference;
+ $('guideZoomOut').disabled=blocked||guideView.z<=1;
+ $('guideZoomIn').disabled=blocked||guideView.z>=8;
+ $('guidePan').setAttribute('aria-pressed',String(guidePan));
  for(const id of ['guideImport','guideNew','guideNext','guideDelete','guideUndo','guideRedo','guideClear','guideSave'])$(id).disabled=blocked;
 
 
@@ -478,9 +491,9 @@ function drawGuideTrace(){
  g.fillStyle='#242424';g.fillRect(0,0,c.width,c.height);
  if(guideReference)g.drawImage(guideReference,0,0,c.width,c.height);
  if(!guideDraft)return;
- const regions=G.preview(guideHistory.current,guideDrag);
+ const regions=G.preview(guideHistory.current,guideDrag?.kind==='pan'?null:guideDrag);
  G.draw(g,c.width,c.height,regions);
- const index=guideDrag?.kind==='new'?regions.length-1:guideSelected,selected=regions[index];
+ const index=guideDrag?.kind==='new'?(regions.length>guideHistory.current.length?regions.length-1:-1):guideSelected,selected=regions[index];
  if(selected){
   g.save();g.strokeStyle='#ffcb56';g.lineWidth=Math.max(3,sw/120);g.strokeRect(selected.x*sw,selected.y*sh,selected.w*sw,selected.h*sh);
   const box=c.getBoundingClientRect(),scale=Math.min(box.width/sw,box.height/sh),size=Math.max(4,5/Math.max(.05,scale));
@@ -489,23 +502,23 @@ function drawGuideTrace(){
   g.restore();
  }
 }
-function guideEdit(regions,selection=-1){
- guideHistory=G.change(guideHistory,regions);guideSelected=selection>=0&&selection<guideHistory.current.length?selection:-1;guideForceNew=false;drawGuideTrace();guideControls();
+function guideEdit(regions,selection=-1,ids){
+ guideHistory=G.change(guideHistory,regions,ids);selectGuide(selection>=0&&selection<guideHistory.current.length?selection:-1);guideForceNew=false;drawGuideTrace();guideControls();
 }
 function guideTravel(direction){
  if(!guideDraft||guideLoading||guideDrag)return;
- guideHistory=G[direction](guideHistory);guideSelected=-1;guideForceNew=false;drawGuideTrace();guideControls();
+ guideHistory=G[direction](guideHistory);guideSelected=guideHistory.ids.indexOf(guideSelectionId);guideForceNew=false;drawGuideTrace();guideControls();
 }
 function openGuides(){
  if(!draft||busy||guideDraft)return;
- guideDraft=G.profile(guides[draft.dest.screen]);guideHistory=G.history(guideDraft.regions);guideSelected=-1;guideForceNew=false;guideReference=null;guideDrag=null;guideLoading=false;
+ guideDraft=G.profile(guides[draft.dest.screen]);guideHistory=G.history(guideDraft.regions);guideSelected=-1;guideSelectionId=null;guideForceNew=false;guidePan=false;guidePinch=null;guideSkip=false;guidePointers.clear();guideReference=null;guideDrag=null;guideLoading=false;
  $('guideTitle').textContent='Repères — '+(draft.dest.screen==='home'?'Accueil':'Verrouillage');
  $('guideVisible').checked=guideDraft.visible;$('guidePanel').hidden=false;
  for(const el of document.querySelectorAll('#editor > .editorTop,#editor > .editorBottom'))el.inert=true;
- canvas.inert=true;drawGuideTrace();guideControls();
+ canvas.inert=true;resetGuideView();guideControls();loadSavedGuideReference();
 }
 function closeGuides(){
- ++guideEpoch;guideRequest=0;guideDraft=null;guideHistory=null;guideSelected=-1;guideForceNew=false;guideReference=null;guideDrag=null;guideLoading=false;
+ ++guideEpoch;guideRequest=0;guideDraft=null;guideHistory=null;guideSelected=-1;guideSelectionId=null;guideForceNew=false;guidePan=false;guidePinch=null;guideSkip=false;guidePointers.clear();guideReference=null;guideDrag=null;guideLoading=false;
  guideTrace.getContext('2d').clearRect(0,0,guideTrace.width,guideTrace.height);
  $('guidePanel').hidden=true;
  for(const el of document.querySelectorAll('#editor > .editorTop,#editor > .editorBottom'))el.inert=false;
@@ -519,16 +532,33 @@ $('guideVisible').addEventListener('change',e=>{
  try{if(!Native.saveGuides(JSON.stringify(next)))throw Error('Échec de sauvegarde de la visibilité');guides=next;guideDraft.visible=visible;showGuideOverlay();guideControls('Visibilité enregistrée immédiatement.');}
  catch(error){e.target.checked=guides[screen].visible;guideControls(error.message);}
 });
+$('guideZoomIn').addEventListener('click',()=>zoomGuide(1.5));
+$('guideZoomOut').addEventListener('click',()=>zoomGuide(1/1.5));
+$('guideZoomReset').addEventListener('click',()=>{resetGuideView();guideControls();});
+$('guidePan').addEventListener('click',()=>{guidePan=!guidePan;guideForceNew=false;guideControls();});
 $('guideUndo').addEventListener('click',()=>guideTravel('undo'));
 $('guideRedo').addEventListener('click',()=>guideTravel('redo'));
-$('guideNew').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&!guideDrag){guideForceNew=!guideForceNew;guideSelected=-1;drawGuideTrace();guideControls(guideForceNew?'Tracer un nouveau repère, même sur une zone existante.':'');}});
-$('guideNext').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&!guideDrag&&guideHistory.current.length){guideForceNew=false;guideSelected=(guideSelected+1)%guideHistory.current.length;drawGuideTrace();guideControls();}});
-$('guideDelete').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&!guideDrag&&guideSelected>=0)guideEdit(guideHistory.current.filter((_,i)=>i!==guideSelected));});
-$('guideClear').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&!guideDrag&&confirm('Effacer tous les repères de cet écran ?'))guideEdit([]);});
+$('guideNew').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&!guideDrag){guideForceNew=!guideForceNew;guidePan=false;selectGuide(-1);drawGuideTrace();guideControls(guideForceNew?'Tracer un nouveau repère, même sur une zone existante.':'');}});
+$('guideNext').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&!guideDrag&&guideHistory.current.length){guideForceNew=false;guidePan=false;selectGuide((guideSelected+1)%guideHistory.current.length);drawGuideTrace();guideControls();}});
+$('guideDelete').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&!guideDrag&&guideSelected>=0){const id=guideSelectionId;guideEdit(guideHistory.current.filter((_,i)=>i!==guideSelected),-1,guideHistory.ids.filter(x=>x!==id));guideSelectionId=id;}});
+$('guideClear').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&!guideDrag&&confirm('Effacer tous les repères de cet écran ?')){const id=guideSelectionId;guideEdit([],-1,[]);guideSelectionId=id;}});
 $('guideSave').addEventListener('click',()=>{
  if(!draft||!guideDraft||guideLoading||guideDrag)return;
  const screen=draft.dest.screen,next={...guides,[screen]:G.profile({visible:guides[screen].visible,regions:guideHistory.current})};
  try{if(!Native.saveGuides(JSON.stringify(next)))throw Error('Échec de sauvegarde des repères');guides=next;closeGuides();}
+ catch(e){guideControls(e.message);}
+});
+function loadSavedGuideReference(){
+ const screen=draft.dest.screen;
+ try{if(!Native.hasSavedGuideReference(screen))return;}catch{return;}
+ const epoch=++guideEpoch,i=new Image();guideLoading=true;guideControls('Chargement de la capture enregistrée…');
+ i.onload=()=>{if(!guideDraft||epoch!==guideEpoch)return;guideLoading=false;if(G.compatible(i.naturalWidth,i.naturalHeight,sw,sh)){guideReference=i;drawGuideTrace();guideControls();}else guideControls('Capture enregistrée incompatible avec la résolution actuelle.');};
+ i.onerror=()=>{if(guideDraft&&epoch===guideEpoch){guideLoading=false;guideControls('Capture enregistrée illisible.');}};
+ i.src='/saved-guide-reference/'+screen+'?v='+epoch;
+}
+$('guideRemoveReference').addEventListener('click',()=>{
+ if(!guideDraft||!draft||guideLoading||guideDrag||!confirm('Retirer la capture enregistrée de cet écran ? Les repères restent conservés.'))return;
+ try{if(!Native.removeSavedGuideReference(draft.dest.screen))throw Error('Suppression impossible');guideReference=null;drawGuideTrace();guideControls();}
  catch(e){guideControls(e.message);}
 });
 $('guideImport').addEventListener('click',()=>{
@@ -541,33 +571,64 @@ window.onGuideReference=payload=>{
  const epoch=guideEpoch,i=new Image();
  i.onload=()=>{
   if(!guideDraft||epoch!==guideEpoch)return;
-  guideLoading=false;try{Native.clearGuideReference();}catch{}
-  if(!G.compatible(i.naturalWidth,i.naturalHeight,sw,sh)){guideControls('Capture incompatible : choisir une capture complète, non recadrée, en portrait.');return;}
-  guideReference=i;drawGuideTrace();guideControls();
+  guideLoading=false;
+  try{
+   if(!G.compatible(i.naturalWidth,i.naturalHeight,sw,sh))throw Error('Capture incompatible : choisir une capture complète, non recadrée, en portrait.');
+   if(!Native.saveGuideReference(draft.dest.screen,data.token))throw Error('Échec de sauvegarde de la capture');
+   guideReference=i;drawGuideTrace();guideControls('Capture enregistrée pour cet écran.');
+  }catch(e){guideControls(e.message);}finally{try{Native.clearGuideReference();}catch{}}
  };
  i.onerror=()=>{if(guideDraft&&epoch===guideEpoch){guideLoading=false;try{Native.clearGuideReference();}catch{}guideControls('Capture non décodable.');}};
  i.src='/guide-reference/'+data.token;
 };
 window.onGuideReferenceError=payload=>{let data;try{data=JSON.parse(payload);}catch{return;}if(guideDraft&&data.request===guideRequest){guideLoading=false;guideControls(data.message||'Import annulé.');}};
 function guidePoint(e){return G.point(guideTrace.getBoundingClientRect(),sw,sh,e.clientX,e.clientY);}
+function guidePair(){const [a,b]=[...guidePointers.values()];return b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}:null;}
 guideTrace.addEventListener('pointerdown',e=>{
- if(!guideDraft||guideLoading||guideDrag)return;
- const p=guidePoint(e);if(!G.inside(p))return;
+ if(!guideDraft||guideLoading)return;
+ guideTrace.setPointerCapture(e.pointerId);guidePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(guidePointers.size>=2){guideDrag=null;guideSkip=true;guidePinch=guidePair();drawGuideTrace();guideControls();return;}
+ if(guideSkip)return;
+ const p=guidePoint(e);if(!p)return;
  const box=guideTrace.getBoundingClientRect(),scale=Math.min(box.width/sw,box.height/sh);
- const hit=G.hit(guideHistory.current,p,guideSelected,16/(sw*scale),16/(sh*scale),guideForceNew);
- if(hit.kind==='new'&&guideHistory.current.length>=G.MAX)return;
- guideSelected=hit.index??-1;guideTrace.setPointerCapture(e.pointerId);
- guideDrag={...hit,id:e.pointerId,start:p,end:p,original:hit.index===undefined?null:{...guideHistory.current[hit.index]}};
+ const hit=G.inside(p)?G.hit(guideHistory.current,p,guideSelected,12/(sw*scale),12/(sh*scale),guideForceNew):{kind:'empty'};
+ if(guidePan||(!guideForceNew&&guideView.z>1&&(hit.kind==='new'||hit.kind==='empty'))){
+  guideDrag={kind:'pan',id:e.pointerId,x:e.clientX,y:e.clientY,startView:{...guideView},moved:false};guideControls();return;
+ }
+ if(hit.kind==='new'||hit.kind==='empty'){
+  selectGuide(-1);
+  if(hit.kind==='empty'||guideHistory.current.length>=G.MAX){drawGuideTrace();guideControls();return;}
+ }else selectGuide(hit.index);
+ guideDrag={...hit,id:e.pointerId,start:p,end:p,original:hit.index===undefined?null:{...guideHistory.current[hit.index]},sx:e.clientX,sy:e.clientY,moved:false};
  drawGuideTrace();guideControls();
 });
-guideTrace.addEventListener('pointermove',e=>{if(guideDrag?.id===e.pointerId){guideDrag.end=guidePoint(e)||guideDrag.end;drawGuideTrace();}});
-guideTrace.addEventListener('pointerup',e=>{
- if(!guideDraft||guideDrag?.id!==e.pointerId)return;
- guideDrag.end=guidePoint(e)||guideDrag.end;
- const changed=G.preview(guideHistory.current,guideDrag),selected=guideDrag.kind==='new'?(changed.length>guideHistory.current.length?changed.length-1:-1):guideDrag.index;
- guideDrag=null;guideEdit(changed,selected);
+guideTrace.addEventListener('pointermove',e=>{
+ if(!guidePointers.has(e.pointerId))return;guidePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(guidePointers.size>=2){const g=guidePair();if(guidePinch){guideView=G.zoomView(stageBox(),sw,sh,guideView,guideView.z*g.d/guidePinch.d,guidePinch,g);renderGuideView();}guidePinch=g;return;}
+ if(guideSkip||guideDrag?.id!==e.pointerId)return;
+ if(guideDrag.kind==='pan'){
+  const dx=e.clientX-guideDrag.x,dy=e.clientY-guideDrag.y;
+  guideDrag.moved||=Math.hypot(dx,dy)>5;
+  if(guideDrag.moved){guideView={...guideDrag.startView,x:guideDrag.startView.x+dx,y:guideDrag.startView.y+dy};renderGuideView();}return;
+ }
+ guideDrag.moved||=Math.hypot(e.clientX-guideDrag.sx,e.clientY-guideDrag.sy)>5;
+ if(guideDrag.moved){guideDrag.end=guidePoint(e)||guideDrag.end;drawGuideTrace();}
 });
-for(const event of ['pointercancel','lostpointercapture'])guideTrace.addEventListener(event,e=>{if(guideDrag?.id===e.pointerId){guideDrag=null;drawGuideTrace();guideControls();}});
+function endGuidePointer(e,cancelled){
+ if(!guidePointers.has(e.pointerId))return;
+ guidePointers.delete(e.pointerId);
+ if(guideSkip){guidePinch=guidePair();if(!guidePointers.size){guideSkip=false;guidePinch=null;}guideDrag=null;drawGuideTrace();guideControls();return;}
+ if(guideDrag?.id!==e.pointerId){guideControls();return;}
+ const drag=guideDrag;guideDrag=null;
+ if(cancelled){drawGuideTrace();guideControls();return;}
+ if(drag.kind==='pan'){if(!drag.moved)selectGuide(-1);drawGuideTrace();guideControls();return;}
+ if(!drag.moved){if(drag.kind==='new')selectGuide(-1);drawGuideTrace();guideControls();return;}
+ drag.end=guidePoint(e)||drag.end;
+ const changed=G.preview(guideHistory.current,drag),selected=drag.kind==='new'?(changed.length>guideHistory.current.length?changed.length-1:-1):drag.index;
+ guideEdit(changed,selected);
+}
+guideTrace.addEventListener('pointerup',e=>endGuidePointer(e,false));
+for(const event of ['pointercancel','lostpointercapture'])guideTrace.addEventListener(event,e=>endGuidePointer(e,true));
 function openEditor(dest,r){
  draft={dest,record:{id:r.id,x:r.x,y:r.y,z:r.z}};editorImage=null;showGuideOverlay();
  $('mainView').hidden=true;$('editor').hidden=false;$('editorMessage').textContent='Chargement…';Native.fullscreen(true);

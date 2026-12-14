@@ -128,3 +128,8 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #guidePanel .guideHeader .note{font-size:12px}
 #guidePanel .guideActions button{min-height:38px}
 #guidePanel .guideStage{min-height:125px}
+
+#guideTrace{transform-origin:center center;will-change:transform}
+#guidePan[aria-pressed=true]{background:var(--accent);color:var(--ink);font-weight:700}
+.guideZoom button{min-height:36px}
+#guidePanel .guideStage{min-height:110px}

@@ -27,3 +27,7 @@ test('distributed build does not declare or wire accessibility detection',()=>{
  }
  assert.equal(fs.existsSync(path.join(main,'java/fr/selrak/liturgicalwallpaper/GuideScanService.java')),false);
 });
+
+test('identity survives undo redo and deletion of a preceding region',()=>{const r={x:.1,y:.1,w:.2,h:.2},s={x:.4,y:.4,w:.2,h:.2};let h=G.history([r,s]);const selected=h.ids[1];h=G.change(h,[s],[selected]);assert.equal(h.ids.indexOf(selected),0);h=G.undo(h);assert.equal(h.ids.indexOf(selected),1);h=G.redo(h);assert.equal(h.ids.indexOf(selected),0);h=G.change(h,[],[]);assert.equal(h.ids.indexOf(selected),-1);h=G.undo(h);assert.equal(h.ids.indexOf(selected),0);});
+test('new branch never reuses a discarded region identity',()=>{let h=G.history([]);const r={x:0,y:0,w:.2,h:.2};h=G.change(h,[r]);const old=h.ids[0];h=G.undo(h);h=G.change(h,[r]);assert.notEqual(h.ids[0],old);});
+test('view zoom clamps and resets, focus stays under fingers when not clipped',()=>{const b={left:0,top:0,width:300,height:500},p={x:170,y:260};const v=G.zoomView(b,300,500,{z:1,x:0,y:0},3,p);assert.deepEqual(v,{z:3,x:-40,y:-20});assert.deepEqual(G.viewport(b,300,500,{z:1,x:90,y:90}),{z:1,x:0,y:0});assert.equal(G.viewport(b,300,500,{z:99,x:0,y:0}).z,8);});

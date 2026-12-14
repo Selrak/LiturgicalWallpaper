@@ -35,14 +35,28 @@
  }
  // Geometry history excludes visibility; one entry per completed edit.
  const copy=rs=>rs.map(r=>({...r}));
- function history(regions=[]){return {past:[],current:copy(regions),future:[]};}
- function change(h,regions){
+ function history(regions=[]){return {past:[],current:copy(regions),ids:regions.map((_,i)=>i+1),serial:regions.length,future:[]};}
+ const snapshot=h=>({regions:copy(h.current),ids:[...h.ids]});
+ function change(h,regions,ids){
   const next=profile({regions}).regions;
-  if(next.length===h.current.length&&next.every((r,i)=>['x','y','w','h'].every(k=>Math.abs(r[k]-h.current[i][k])<1e-9)))return h;
-  return {past:[...h.past.slice(-49),copy(h.current)],current:copy(next),future:[]};
+  if(next.length===h.current.length&&next.every((r,i)=>['x','y','w','h'].every(k=>Math.abs(r[k]-h.current[i][k])<1e-9))&&(!ids||ids.every((id,i)=>id===h.ids[i])))return h;
+  let serial=h.serial;
+  const nextIds=next.map((_,i)=>(ids?ids[i]:h.ids[i])??++serial);
+  return {past:[...h.past.slice(-49),snapshot(h)],current:copy(next),ids:nextIds,serial,future:[]};
  }
- function undo(h){return h.past.length?{past:h.past.slice(0,-1),current:copy(h.past.at(-1)),future:[copy(h.current),...h.future]}:h;}
- function redo(h){return h.future.length?{past:[...h.past,copy(h.current)],current:copy(h.future[0]),future:h.future.slice(1)}:h;}
+ function undo(h){if(!h.past.length)return h;const s=h.past.at(-1);return {...h,past:h.past.slice(0,-1),current:copy(s.regions),ids:[...s.ids],future:[snapshot(h),...h.future]};}
+ function redo(h){if(!h.future.length)return h;const s=h.future[0];return {...h,past:[...h.past,snapshot(h)],current:copy(s.regions),ids:[...s.ids],future:h.future.slice(1)};}
+ // Translation in CSS pixels, zoom relative to the fitted portrait.
+ function viewport(box,w,h,v){
+  const z=Math.max(1,Math.min(8,v.z)),fit=Math.min(box.width/w,box.height/h);
+  const mx=Math.max(0,(w*fit*z-box.width)/2),my=Math.max(0,(h*fit*z-box.height)/2);
+  return {z,x:Math.max(-mx,Math.min(mx,v.x)),y:Math.max(-my,Math.min(my,v.y))};
+ }
+ function zoomView(box,w,h,v,z,from,to=from){
+  z=Math.max(1,Math.min(8,z));const k=z/v.z;
+  const cx=box.left+box.width/2,cy=box.top+box.height/2;
+  return viewport(box,w,h,{z,x:to.x-cx-(from.x-cx-v.x)*k,y:to.y-cy-(from.y-cy-v.y)*k});
+ }
  function move(r,dx,dy){return {...r,x:Math.max(0,Math.min(1-r.w,r.x+dx)),y:Math.max(0,Math.min(1-r.h,r.y+dy))};}
  function resize(r,corner,p){
   const left=corner.includes('w'),top=corner.includes('n'),min=.008;
@@ -70,5 +84,5 @@
   else if(drag.kind==='resize'){const [,x,y]=corners(drag.original).find(c=>c[0]===drag.corner);a[drag.index]=resize(drag.original,drag.corner,{x:x+p.x-drag.start.x,y:y+p.y-drag.start.y});}
   return a;
  }
- return {MAX,rect,profile,normalize,point,inside,compatible,draw,history,change,undo,redo,move,resize,corners,hit,preview};
+ return {MAX,rect,profile,normalize,point,inside,compatible,draw,history,change,undo,redo,move,resize,corners,hit,preview,viewport,zoomView};
 });
