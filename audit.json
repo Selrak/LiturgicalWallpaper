@@ -164,7 +164,7 @@
     "warning": "tslib missing during declaration generation; non-blocking"
   },
   "follow_up_2026_12_14": {
-    "status": "implemented_pending_ci",
+    "status": "ci_passed_physical_pending",
     "paris_data_correction": {
       "key": "louise_de_marillac_religious",
       "operation": "remove_paris_date_override",
@@ -188,6 +188,17 @@
       "Geneviève",
       "Notre-Dame"
     ],
-    "tests": "Exact legacy SHA-256 reconstructed; compare all 14976 dates/definitions/impediments and hourly phases with two intended differences only."
+    "tests": "Exact legacy SHA-256 reconstructed; compare all 14976 dates/definitions/impediments and hourly phases with two intended differences only.",
+    "result": {
+      "run": 49343716178,
+      "dates_compared": 14976,
+      "dates_changed": 123,
+      "old_dedication_selectable": 36,
+      "old_dedication_blocked": 5,
+      "unrelated_differences": 0,
+      "first_vespers_evenings": 2468,
+      "exact_legacy_digest_verified": true,
+      "apk_to_apk_comparison_passed": true
+    }
   }
 }
