@@ -110,3 +110,16 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #calendarError:empty{display:none}
 .calendarActions{flex-shrink:0}
 #calendarDialog .calendarActions button{width:auto;margin:0;padding:8px}
+
+/* Screen guides are a separate layer, never part of the rendered wallpaper. */
+#guideOverlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;touch-action:none}
+#guideOpen[aria-pressed=true]{border:2px solid #e6bc57}
+.editorBottom{gap:6px;left:10px;right:10px}
+.editorBottom button{flex:1;min-width:0;padding:10px 6px;font-size:14px}
+#guidePanel{position:absolute;inset:0;z-index:15;display:flex;flex-direction:column;gap:6px;background:var(--bg);color:var(--fg);padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));overflow:auto}
+.guideHeader h2{margin:0 0 3px}.guideHeader .note{margin:0}
+.guideStage{flex:1;min-height:110px;position:relative;background:#141414;overflow:hidden}
+#guideTrace{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;touch-action:none}
+#guideStatus{margin:0;min-height:1.4em}
+.guideActions{display:flex;gap:5px}.guideActions button{flex:1;min-width:0;min-height:42px;font-size:12px;padding:5px;margin:0;white-space:normal;overflow-wrap:anywhere}
+#guidePanel .prefToggle{margin:2px 0}

@@ -36,7 +36,9 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
     private static final String ORIGIN = "https://liturgical.local";
-    private static final int PICK = 42;
+    private static final int PICK = 42, PICK_GUIDE = 43;
+    private static final class GuideReference {final String token;final byte[] bytes;GuideReference(String token,byte[] bytes){this.token=token;this.bytes=bytes;}}
+    private volatile GuideReference guideReference;
     private static final long MAX_BYTES = 60L * 1024 * 1024;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private WebView web;
@@ -94,9 +96,14 @@ public class MainActivity extends Activity {
                 String p=u.getPath();
                 try {
                     if ("/index.html".equals(p)) return new WebResourceResponse("text/html","UTF-8",getAssets().open("index.html"));
-                    if ("/app.js".equals(p) || "/engine.js".equals(p) || "/model.js".equals(p) || "/flatpickr.js".equals(p) || "/flatpickr-fr.js".equals(p) || "/calendar-model.js".equals(p)) return new WebResourceResponse("application/javascript","UTF-8",getAssets().open(p.substring(1)));
+                    if ("/app.js".equals(p) || "/engine.js".equals(p) || "/model.js".equals(p) || "/flatpickr.js".equals(p) || "/flatpickr-fr.js".equals(p) || "/calendar-model.js".equals(p) || "/guide-model.js".equals(p)) return new WebResourceResponse("application/javascript","UTF-8",getAssets().open(p.substring(1)));
                     if ("/style.css".equals(p) || "/flatpickr.css".equals(p)) return new WebResourceResponse("text/css","UTF-8",getAssets().open(p.substring(1)));
                     if ("/gold-theme.webp".equals(p)) return new WebResourceResponse("image/webp",null,getAssets().open("gold-theme.webp"));
+                    GuideReference guide=guideReference;
+                    if(guide!=null && ("/guide-reference/"+guide.token).equals(p)) {
+                        java.util.Map<String,String> headers=java.util.Collections.singletonMap("Cache-Control","no-store");
+                        return new WebResourceResponse("image/jpeg",null,200,"OK",headers,new ByteArrayInputStream(guide.bytes));
+                    }
                     if (p!=null && p.startsWith("/image/")) {
                         File f=imageFile(p.substring(7));
                         Bitmap preview=decode(f,2048);
@@ -202,6 +209,34 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public String screen(){return screenW+"x"+screenH;}
+        // Separate editor-only state: no library write and no rescheduling.
+        @JavascriptInterface public String loadGuides(){return getSharedPreferences("framing_guides",MODE_PRIVATE).getString("v1","{}");}
+        @JavascriptInterface public boolean saveGuides(String json){
+            if(json==null||json.length()>40000)return false;
+            try{JSONObject q=new JSONObject(json);for(String screen:new String[]{"home","lock"}){
+                JSONObject profile=q.getJSONObject(screen);org.json.JSONArray regions=profile.getJSONArray("regions");
+                if(regions.length()>80)return false;
+                for(int i=0;i<regions.length();i++){JSONObject r=regions.getJSONObject(i);
+                    double x=r.getDouble("x"),y=r.getDouble("y"),w=r.getDouble("w"),h=r.getDouble("h");
+                    if(!Double.isFinite(x)||!Double.isFinite(y)||!Double.isFinite(w)||!Double.isFinite(h)||x<0||y<0||w<=0||h<=0||x+w>1.000001||y+h>1.000001)return false;
+                }
+            }}catch(Exception e){return false;}
+            return getSharedPreferences("framing_guides",MODE_PRIVATE).edit().putString("v1",json).commit();
+        }
+        @JavascriptInterface public void clearGuideReference(){guideReference=null;}
+        @JavascriptInterface public void pickGuideReference(){
+            runOnUiThread(()->{
+                if(picking){emit("onGuideReferenceError","Sélecteur déjà ouvert.");return;}
+                picking=true;
+                try{
+                    Intent i=android.os.Build.VERSION.SDK_INT>=33?new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*"):new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+                    startActivityForResult(i,PICK_GUIDE);
+                }catch(Exception e){
+                    try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),PICK_GUIDE);}
+                    catch(Exception ex){picking=false;emit("onGuideReferenceError","Sélecteur indisponible.");}
+                }
+            });
+        }
         @JavascriptInterface public String load(){
             android.content.SharedPreferences p=getSharedPreferences("library",MODE_PRIVATE);
             return p.getString("v2",p.getString("v1","{}"));
@@ -277,6 +312,28 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==PICK_GUIDE){
+            picking=false;
+            if(result!=RESULT_OK||data==null||data.getData()==null){emit("onGuideReferenceError","Import annulé.");return;}
+            Uri uri=data.getData();
+            worker.execute(()->{
+                try{
+                    Bitmap bitmap=ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(),uri),(decoder,info,source)->{
+                        int w=info.getSize().getWidth(),h=info.getSize().getHeight();
+                        double scale=Math.min(1.0,2048.0/Math.max(w,h));
+                        decoder.setTargetSize(Math.max(1,(int)Math.round(w*scale)),Math.max(1,(int)Math.round(h*scale)));
+                        decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                    });
+                    ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+                    try{if(!bitmap.compress(Bitmap.CompressFormat.JPEG,90,bytes))throw new IOException("Capture illisible");}finally{bitmap.recycle();}
+                    String token=UUID.randomUUID().toString();
+                    if(isDestroyed()||isFinishing())return;
+                    guideReference=new GuideReference(token,bytes.toByteArray());
+                    emit("onGuideReference",token);
+                }catch(Exception|OutOfMemoryError e){guideReference=null;emit("onGuideReferenceError","Capture inaccessible ou non décodable.");}
+            });
+            return;
+        }
         if(request!=PICK)return;
         picking=false;
         if(result!=RESULT_OK||data==null||data.getData()==null){emit("onNativeCancelled","");return;}
@@ -298,5 +355,5 @@ public class MainActivity extends Activity {
     }
     @Override protected void onResume(){super.onResume();AutomationSchedule.foreground=true;AutomationSchedule.ensure(this,false);if(web!=null)web.evaluateJavascript("window.refreshReal && window.refreshReal()",null);}
     @Override protected void onPause(){AutomationSchedule.foreground=false;super.onPause();}
-    @Override protected void onDestroy(){worker.shutdown();if(web!=null){web.removeJavascriptInterface("Native");web.destroy();web=null;}super.onDestroy();}
+    @Override protected void onDestroy(){guideReference=null;worker.shutdown();if(web!=null){web.removeJavascriptInterface("Native");web.destroy();web=null;}super.onDestroy();}
 }
