@@ -33,5 +33,42 @@
   }
   ctx.restore();
  }
- return {MAX,rect,profile,normalize,point,inside,compatible,draw};
+ // Geometry history excludes visibility; one entry per completed edit.
+ const copy=rs=>rs.map(r=>({...r}));
+ function history(regions=[]){return {past:[],current:copy(regions),future:[]};}
+ function change(h,regions){
+  const next=profile({regions}).regions;
+  if(JSON.stringify(next)===JSON.stringify(h.current))return h;
+  return {past:[...h.past.slice(-49),copy(h.current)],current:copy(next),future:[]};
+ }
+ function undo(h){return h.past.length?{past:h.past.slice(0,-1),current:copy(h.past.at(-1)),future:[copy(h.current),...h.future]}:h;}
+ function redo(h){return h.future.length?{past:[...h.past,copy(h.current)],current:copy(h.future[0]),future:h.future.slice(1)}:h;}
+ function move(r,dx,dy){return {...r,x:Math.max(0,Math.min(1-r.w,r.x+dx)),y:Math.max(0,Math.min(1-r.h,r.y+dy))};}
+ function resize(r,corner,p){
+  const left=corner.includes('w'),top=corner.includes('n'),min=.008;
+  const x=left?Math.max(0,Math.min(r.x+r.w-min,p.x)):r.x;
+  const y=top?Math.max(0,Math.min(r.y+r.h-min,p.y)):r.y;
+  const right=left?r.x+r.w:Math.min(1,Math.max(r.x+min,p.x));
+  const bottom=top?r.y+r.h:Math.min(1,Math.max(r.y+min,p.y));
+  return {x,y,w:right-x,h:bottom-y};
+ }
+ function corners(r){return [['nw',r.x,r.y],['ne',r.x+r.w,r.y],['sw',r.x,r.y+r.h],['se',r.x+r.w,r.y+r.h]];}
+ function hit(regions,p,selected,tx,ty,forceNew=false){
+  if(forceNew)return {kind:'new'};
+  const s=regions[selected];
+  if(s)for(const [corner,x,y] of corners(s))if(Math.abs(p.x-x)<=Math.min(tx,s.w*.30)&&Math.abs(p.y-y)<=Math.min(ty,s.h*.30))return {kind:'resize',index:selected,corner};
+  // Give the selected region priority, then the topmost region at the point.
+  const indexes=[selected,...regions.map((_,i)=>i).reverse().filter(i=>i!==selected)];
+  for(const i of indexes){const r=regions[i];if(r&&p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=r.y+r.h)return {kind:'move',index:i};}
+  return {kind:'new'};
+ }
+ function preview(regions,drag){
+  if(!drag)return copy(regions);
+  const a=copy(regions),p=drag.end;
+  if(drag.kind==='new'){const q=rect(drag.start,p);if(q&&a.length<MAX)a.push(q);}
+  else if(drag.kind==='move')a[drag.index]=move(drag.original,p.x-drag.start.x,p.y-drag.start.y);
+  else if(drag.kind==='resize')a[drag.index]=resize(drag.original,drag.corner,p);
+  return a;
+ }
+ return {MAX,rect,profile,normalize,point,inside,compatible,draw,history,change,undo,redo,move,resize,corners,hit,preview};
 });

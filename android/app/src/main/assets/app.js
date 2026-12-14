@@ -451,6 +451,7 @@ $('newImage').addEventListener('click',()=>{const d=menu;$('editMenu').hidden=tr
 document.querySelectorAll('[data-picker]').forEach(b=>b.addEventListener('click',()=>{
  if(!picker||busy)return;pending=picker;closePicker();setBusy(true);Native.pick(b.dataset.picker);
 }));
+let guideHistory=null,guideSelected=-1,guideForceNew=false,guideScanTimer=null,guideScanRequest=0;
 function showGuideOverlay(){
  const g=guideOverlay.getContext('2d');g.clearRect(0,0,sw,sh);
  const p=draft&&guides[draft.dest.screen];
@@ -459,31 +460,58 @@ function showGuideOverlay(){
 }
 function guideControls(message){
  if(!guideDraft)return;
- $('guideImport').disabled=guideLoading||!!guideDrag;
- $('guideUndo').disabled=guideLoading||!guideDraft.regions.length;
- $('guideClear').disabled=guideLoading||!guideDraft.regions.length;
- $('guideSave').disabled=guideLoading||!!guideDrag;
- $('guideStatus').textContent=message||guideDraft.regions.length+' zone(s) · '+(guideReference?'capture chargée':'aucune capture');
+ const blocked=guideLoading||!!guideDrag||!!guideScanRequest;
+ for(const id of ['guideImport','guideNew','guideNext','guideDelete','guideUndo','guideRedo','guideClear','guideSave'])$(id).disabled=blocked;
+ $('guideDetect').disabled=guideLoading||!!guideDrag;
+ $('guideDetect').textContent=guideScanRequest?'Arrêter la détection':'Détecter via Android';
+ $('guideNew').disabled=blocked||guideHistory.current.length>=G.MAX;
+ $('guideNext').disabled=blocked||!guideHistory.current.length;
+ $('guideDelete').disabled=blocked||guideSelected<0;
+ $('guideUndo').disabled=blocked||!guideHistory.past.length;
+ $('guideRedo').disabled=blocked||!guideHistory.future.length;
+ $('guideClear').disabled=blocked||!guideHistory.current.length;
+ $('guideNew').setAttribute('aria-pressed',String(guideForceNew));
+ $('guideStatus').textContent=message||guideHistory.current.length+' zone(s)'+(guideSelected>=0?' · sélection '+(guideSelected+1):'')+(guideReference?' · capture chargée':'');
 }
 function drawGuideTrace(){
  const c=guideTrace,g=c.getContext('2d');
  g.fillStyle='#242424';g.fillRect(0,0,c.width,c.height);
  if(guideReference)g.drawImage(guideReference,0,0,c.width,c.height);
  if(!guideDraft)return;
- const q=guideDrag&&G.rect(guideDrag.start,guideDrag.end);
- G.draw(g,c.width,c.height,q?[...guideDraft.regions,q]:guideDraft.regions);
+ const regions=G.preview(guideHistory.current,guideDrag);
+ G.draw(g,c.width,c.height,regions);
+ const index=guideDrag?.kind==='new'?regions.length-1:guideSelected,selected=regions[index];
+ if(selected){
+  g.save();g.strokeStyle='#ffcb56';g.lineWidth=Math.max(3,sw/120);g.strokeRect(selected.x*sw,selected.y*sh,selected.w*sw,selected.h*sh);
+  const box=c.getBoundingClientRect(),scale=Math.min(box.width/sw,box.height/sh),size=Math.max(4,5/Math.max(.05,scale));
+  g.fillStyle='#ffcb56';g.setLineDash([]);
+  for(const [,x,y] of G.corners(selected))g.fillRect(x*sw-size/2,y*sh-size/2,size,size);
+  g.restore();
+ }
+}
+function guideEdit(regions,selection=-1){
+ guideHistory=G.change(guideHistory,regions);guideSelected=selection>=0&&selection<guideHistory.current.length?selection:-1;guideForceNew=false;drawGuideTrace();guideControls();
+}
+function guideTravel(direction){
+ if(!guideDraft||guideLoading||guideDrag||guideScanRequest)return;
+ guideHistory=G[direction](guideHistory);guideSelected=-1;guideForceNew=false;drawGuideTrace();guideControls();
 }
 function openGuides(){
  if(!draft||busy||guideDraft)return;
- guideDraft=G.profile(guides[draft.dest.screen]);guideReference=null;guideDrag=null;guideLoading=false;
+ guideDraft=G.profile(guides[draft.dest.screen]);guideHistory=G.history(guideDraft.regions);guideSelected=-1;guideForceNew=false;guideReference=null;guideDrag=null;guideLoading=false;
  $('guideTitle').textContent='Repères — '+(draft.dest.screen==='home'?'Accueil':'Verrouillage');
  $('guideVisible').checked=guideDraft.visible;$('guidePanel').hidden=false;
- // Do not change the wallpaper draft or call the library save/plan.
  for(const el of document.querySelectorAll('#editor > .editorTop,#editor > .editorBottom'))el.inert=true;
  canvas.inert=true;drawGuideTrace();guideControls();
 }
+function stopGuideScan(){
+ if(guideScanTimer!==null){clearInterval(guideScanTimer);guideScanTimer=null;}
+ const request=guideScanRequest;guideScanRequest=0;
+ if(request)try{Native.cancelGuideScan(request);}catch{}
+}
 function closeGuides(){
- ++guideEpoch;guideRequest=0;guideDraft=null;guideReference=null;guideDrag=null;guideLoading=false;
+ stopGuideScan();
+ ++guideEpoch;guideRequest=0;guideDraft=null;guideHistory=null;guideSelected=-1;guideForceNew=false;guideReference=null;guideDrag=null;guideLoading=false;
  guideTrace.getContext('2d').clearRect(0,0,guideTrace.width,guideTrace.height);
  $('guidePanel').hidden=true;
  for(const el of document.querySelectorAll('#editor > .editorTop,#editor > .editorBottom'))el.inert=false;
@@ -491,17 +519,26 @@ function closeGuides(){
 }
 $('guideOpen').addEventListener('click',openGuides);
 $('guideCancel').addEventListener('click',closeGuides);
-$('guideVisible').addEventListener('change',e=>{if(guideDraft)guideDraft.visible=e.target.checked;});
-$('guideUndo').addEventListener('click',()=>{if(guideDraft&&!guideLoading){guideDraft.regions.pop();drawGuideTrace();guideControls();}});
-$('guideClear').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&confirm('Effacer tous les repères de cet écran ?')){guideDraft.regions=[];drawGuideTrace();guideControls();}});
+$('guideVisible').addEventListener('change',e=>{
+ if(!guideDraft||!draft)return;
+ const screen=draft.dest.screen,visible=e.target.checked,next={...guides,[screen]:{...guides[screen],visible}};
+ try{if(!Native.saveGuides(JSON.stringify(next)))throw Error('Échec de sauvegarde de la visibilité');guides=next;guideDraft.visible=visible;showGuideOverlay();guideControls('Visibilité enregistrée immédiatement.');}
+ catch(error){e.target.checked=guides[screen].visible;guideControls(error.message);}
+});
+$('guideUndo').addEventListener('click',()=>guideTravel('undo'));
+$('guideRedo').addEventListener('click',()=>guideTravel('redo'));
+$('guideNew').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&!guideDrag&&!guideScanRequest){guideForceNew=!guideForceNew;guideSelected=-1;drawGuideTrace();guideControls(guideForceNew?'Tracer un nouveau repère, même sur une zone existante.':'');}});
+$('guideNext').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&!guideDrag&&!guideScanRequest&&guideHistory.current.length){guideForceNew=false;guideSelected=(guideSelected+1)%guideHistory.current.length;drawGuideTrace();guideControls();}});
+$('guideDelete').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&!guideDrag&&!guideScanRequest&&guideSelected>=0)guideEdit(guideHistory.current.filter((_,i)=>i!==guideSelected));});
+$('guideClear').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&!guideDrag&&!guideScanRequest&&confirm('Effacer tous les repères de cet écran ?'))guideEdit([]);});
 $('guideSave').addEventListener('click',()=>{
- if(!draft||!guideDraft||guideLoading||guideDrag)return;
- const next={...guides,[draft.dest.screen]:G.profile(guideDraft)};
+ if(!draft||!guideDraft||guideLoading||guideDrag||guideScanRequest)return;
+ const screen=draft.dest.screen,next={...guides,[screen]:G.profile({visible:guides[screen].visible,regions:guideHistory.current})};
  try{if(!Native.saveGuides(JSON.stringify(next)))throw Error('Échec de sauvegarde des repères');guides=next;closeGuides();}
  catch(e){guideControls(e.message);}
 });
 $('guideImport').addEventListener('click',()=>{
- if(!guideDraft||guideLoading||guideDrag)return;guideLoading=true;guideRequest=++guideEpoch;guideControls('Choix de la capture…');
+ if(!guideDraft||guideLoading||guideDrag||guideScanRequest)return;guideLoading=true;guideRequest=++guideEpoch;guideControls('Choix de la capture…');
  try{Native.pickGuideReference(guideRequest);}catch(e){guideLoading=false;guideControls(e.message);}
 });
 window.onGuideReference=payload=>{
@@ -518,20 +555,51 @@ window.onGuideReference=payload=>{
  i.src='/guide-reference/'+data.token;
 };
 window.onGuideReferenceError=payload=>{let data;try{data=JSON.parse(payload);}catch{return;}if(guideDraft&&data.request===guideRequest){guideLoading=false;guideControls(data.message||'Import annulé.');}};
+function pollGuideScan(){
+ if(!guideDraft||!guideScanRequest){stopGuideScan();return;}
+ try{
+  const result=JSON.parse(Native.guideScanResult(guideScanRequest));
+  if(result.status==='pending')return;
+  stopGuideScan();
+  if(result.status==='done'&&Array.isArray(result.regions)&&result.regions.length){
+   guideEdit(result.regions);guideControls('Proposition Android : '+guideHistory.current.length+' zone(s), à vérifier et corriger. Annulable.');
+  }else guideControls(result.message||'Aucune zone détectée ; repères conservés.');
+ }catch(e){stopGuideScan();guideControls('Détection indisponible : '+e.message);}
+}
+$('guideDetect').addEventListener('click',()=>{
+ if(!draft||!guideDraft||guideLoading||guideDrag)return;
+ if(guideScanRequest){stopGuideScan();guideControls('Détection arrêtée ; repères conservés.');return;}
+ try{
+  if(!Native.guideScanAvailable()){
+   if(confirm('La détection utilise un service d’accessibilité facultatif, uniquement sur demande. Activer « Fond liturgique — Repères » dans les réglages, puis revenir ici et relancer. Aucune capture ni lecture du contenu des textes. Ouvrir les réglages ?'))Native.openGuideAccessibility();
+   return;
+  }
+  const screen=draft.dest.screen,help=screen==='home'?'Android va afficher l’accueil. Attendre quelques secondes puis revenir à Fond liturgique via les applications récentes.':'Dans les 40 secondes, verrouiller le téléphone, rallumer l’écran sans le déverrouiller, attendre quelques secondes, puis déverrouiller et revenir ici. Ne pas afficher le clavier du code avant la lecture.';
+  if(!confirm(help+' Les positions proposées remplaceront uniquement le brouillon des repères et pourront être annulées.'))return;
+  guideScanRequest=++guideEpoch;
+  if(!Native.startGuideScan(screen,guideScanRequest)){stopGuideScan();guideControls('Service d’accessibilité indisponible.');return;}
+  guideControls('Détection en cours · '+help);guideScanTimer=setInterval(pollGuideScan,500);
+ }catch(e){stopGuideScan();guideControls(e.message);}
+});
 function guidePoint(e){return G.point(guideTrace.getBoundingClientRect(),sw,sh,e.clientX,e.clientY);}
 guideTrace.addEventListener('pointerdown',e=>{
- if(!guideDraft||guideLoading||guideDrag||guideDraft.regions.length>=G.MAX)return;
+ if(!guideDraft||guideLoading||guideDrag||guideScanRequest)return;
  const p=guidePoint(e);if(!G.inside(p))return;
- guideTrace.setPointerCapture(e.pointerId);guideDrag={id:e.pointerId,start:p,end:p};guideControls();
+ const box=guideTrace.getBoundingClientRect(),scale=Math.min(box.width/sw,box.height/sh);
+ const hit=G.hit(guideHistory.current,p,guideSelected,16/(sw*scale),16/(sh*scale),guideForceNew);
+ if(hit.kind==='new'&&guideHistory.current.length>=G.MAX)return;
+ guideSelected=hit.index??-1;guideTrace.setPointerCapture(e.pointerId);
+ guideDrag={...hit,id:e.pointerId,start:p,end:p,original:hit.index===undefined?null:{...guideHistory.current[hit.index]}};
+ drawGuideTrace();guideControls();
 });
 guideTrace.addEventListener('pointermove',e=>{if(guideDrag?.id===e.pointerId){guideDrag.end=guidePoint(e)||guideDrag.end;drawGuideTrace();}});
 guideTrace.addEventListener('pointerup',e=>{
  if(!guideDraft||guideDrag?.id!==e.pointerId)return;
- const q=G.rect(guideDrag.start,guidePoint(e)||guideDrag.end);guideDrag=null;
- if(q)guideDraft.regions.push(q);drawGuideTrace();guideControls();
+ guideDrag.end=guidePoint(e)||guideDrag.end;
+ const changed=G.preview(guideHistory.current,guideDrag),selected=guideDrag.kind==='new'?(changed.length>guideHistory.current.length?changed.length-1:-1):guideDrag.index;
+ guideDrag=null;guideEdit(changed,selected);
 });
 for(const event of ['pointercancel','lostpointercapture'])guideTrace.addEventListener(event,e=>{if(guideDrag?.id===e.pointerId){guideDrag=null;drawGuideTrace();guideControls();}});
-
 function openEditor(dest,r){
  draft={dest,record:{id:r.id,x:r.x,y:r.y,z:r.z}};editorImage=null;showGuideOverlay();
  $('mainView').hidden=true;$('editor').hidden=false;$('editorMessage').textContent='Chargement…';Native.fullscreen(true);
