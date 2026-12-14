@@ -84,10 +84,11 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #calendarHost .flatpickr-calendar.inline{top:0}
 #calendarHost .flatpickr-months .flatpickr-month{color:var(--fg);fill:var(--fg);background:transparent;height:36px}
 #calendarHost .flatpickr-current-month{font-size:100%;height:36px;padding:4px 0 0}
-#calendarHost .flatpickr-current-month .flatpickr-monthDropdown-months{display:inline-block;width:auto;max-width:62%;margin:0;padding:2px;color:var(--fg);background:var(--control);font-size:15px}
-#calendarHost .flatpickr-current-month .numInputWrapper{width:5.5ch}
-#calendarHost .flatpickr-current-month input.cur-year{display:inline-block;width:100%;margin:0;padding:0;border:0;color:var(--fg);background:transparent;font-size:16px}
+#calendarHost .flatpickr-current-month .flatpickr-monthDropdown-months{display:inline-block;width:auto;max-width:62%;margin:0;padding:2px;color:var(--fg);background:var(--control);font-size:16px;font-weight:600}
+#calendarHost .flatpickr-current-month .numInputWrapper{width:6ch}
+#calendarHost .flatpickr-current-month input.cur-year{display:inline-block;width:100%;margin:0;padding:0;border:0;color:var(--fg);background:transparent;font-size:17px;font-weight:600}
 #calendarHost .flatpickr-prev-month,#calendarHost .flatpickr-next-month{fill:var(--fg);color:var(--fg)}
+#calendarHost .flatpickr-prev-month svg,#calendarHost .flatpickr-next-month svg{width:16px;height:16px;stroke:currentColor;stroke-width:.7;stroke-linejoin:round}
 #calendarHost .flatpickr-weekday{color:var(--muted);background:transparent;font-size:12px}
 #calendarHost .flatpickr-innerContainer,#calendarHost .flatpickr-rContainer,#calendarHost .flatpickr-days,#calendarHost .dayContainer{width:100%;max-width:none;min-width:0}
 #calendarHost .flatpickr-day{flex:0 0 14.285714%;max-width:none;height:clamp(34px,5.25dvh,43px);line-height:24px;color:var(--fg);border-radius:7px;position:relative;padding-top:1px}
@@ -100,8 +101,11 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 .calendarTimeRow label{margin:0;min-width:105px;font-size:12px}
 .calendarTimeRow input{margin:2px 0 0;padding:4px;min-height:32px}
 #calendarDayTitle{font-size:15px;text-transform:capitalize;margin:0;flex-shrink:0}
-#calendarResults{margin:0;max-height:min(28dvh,240px);min-height:80px;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;display:grid;flex:1 1 auto}
-#calendarResults button{display:flex;width:100%;margin:0;min-height:44px;text-align:left}
+#calendarResults{margin:0;max-height:min(28dvh,240px);min-height:80px;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;display:flex;flex-direction:column;flex:1 1 auto}
+/* The viewport may shrink, never a celebration row: even long transfer/omission details must fit. */
+#calendarResults button{display:flex;flex:0 0 auto;width:100%;margin:0;height:auto;min-height:44px;max-height:none;text-align:left;white-space:normal;overflow:visible}
+#calendarResults .resultContent{grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;white-space:normal;overflow-wrap:anywhere;min-width:0}
+#calendarResults .entryText,#calendarResults .genericDate,#calendarResults .dateLine{white-space:normal;overflow-wrap:anywhere;min-width:0}
 #calendarError{margin:0;color:var(--muted)}
 #calendarError:empty{display:none}
 .calendarActions{flex-shrink:0}

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>Fond liturgique</title><link rel="stylesheet" href="flatpickr.css"><link rel="stylesheet" href="style.css"></head><body>
-<div id="mainView"><header><div class="heading"><div><h1>Fond liturgique</h1><p>Paris · Rite romain · V0.10.0</p></div><button id="preferences" aria-label="Préférences">⚙ Préférences</button></div></header>
+<div id="mainView"><header><div class="heading"><div><h1>Fond liturgique</h1><p>Paris · Rite romain · V0.10.1</p></div><button id="preferences" aria-label="Préférences">⚙ Préférences</button></div></header>
 <main><section><h2>Liturgie</h2><div class="modes" id="modes"><button data-mode="real">Aujourd’hui</button><button data-mode="date">Autre date</button><button data-mode="direct">Rechercher</button></div>
 <div id="dateBox" hidden><label for="openCalendar">Date</label><input type="date" id="date" hidden><button type="button" id="openCalendar" class="calendarOpenButton" aria-haspopup="dialog">Choisir une date</button><label>Heure <input type="time" id="time"></label></div>
 <div id="directBox" hidden><label>Rechercher une célébration, un temps ou une période<input id="search" type="search" placeholder="Sainte Geneviève, Avent…"></label><p id="noResults" role="status" hidden>Aucun résultat</p></div>
@@ -27,7 +27,7 @@
  <div class="calendarHeading"><h2 id="calendarTitle">Calendrier liturgique</h2><button type="button" id="calendarToday" class="secondary">Aujourd’hui</button></div>
  <div id="calendarHost"><input type="text" id="calendarPickerInput" hidden aria-label="Date du calendrier"></div>
  <label id="calendarFallback" hidden>Date (sélecteur de secours)<input type="date" id="calendarNativeDate"></label>
- <div class="calendarTimeRow"><p class="note">Couleur de la célébration principale à l’heure choisie.</p><label>Heure <input type="time" id="calendarTime"></label></div>
+ <div class="calendarTimeRow"><p class="note">Couleur et célébrations à l’heure simulée, sans modifier l’horloge du téléphone.</p><label>Heure simulée <input type="time" id="calendarTime"></label></div>
  <h3 id="calendarDayTitle" aria-live="polite"></h3>
  <div id="calendarResults" class="resultList" role="group" aria-label="Célébrations, temps et périodes du jour"></div>
  <p id="calendarError" class="note" role="status"></p>
