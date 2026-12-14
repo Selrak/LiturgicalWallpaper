@@ -451,7 +451,7 @@ $('newImage').addEventListener('click',()=>{const d=menu;$('editMenu').hidden=tr
 document.querySelectorAll('[data-picker]').forEach(b=>b.addEventListener('click',()=>{
  if(!picker||busy)return;pending=picker;closePicker();setBusy(true);Native.pick(b.dataset.picker);
 }));
-let guideHistory=null,guideSelected=-1,guideSelectionId=null,guideForceNew=false,guideView={z:1,x:0,y:0},guidePan=false,guidePinch=null,guideSkip=false;
+let guideHistory=null,guideSelected=-1,guideSelectionId=null,guideForceNew=false,guideView={z:1,x:0,y:0},guidePan=false,guidePinch=null,guideSkip=false,guideBeforeGesture=null;
 const guidePointers=new Map();
 const guideStage=guideTrace.parentElement;
 function selectGuide(i){guideSelected=i;guideSelectionId=i>=0?guideHistory.ids[i]:null;}
@@ -586,8 +586,9 @@ function guidePoint(e){return G.point(guideTrace.getBoundingClientRect(),sw,sh,e
 function guidePair(){const [a,b]=[...guidePointers.values()];return b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}:null;}
 guideTrace.addEventListener('pointerdown',e=>{
  if(!guideDraft||guideLoading)return;
+ if(!guidePointers.size)guideBeforeGesture=guideSelectionId;
  guideTrace.setPointerCapture(e.pointerId);guidePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(guidePointers.size>=2){guideDrag=null;guideSkip=true;guidePinch=guidePair();drawGuideTrace();guideControls();return;}
+ if(guidePointers.size>=2){guideSelectionId=guideBeforeGesture;guideSelected=guideHistory.ids.indexOf(guideSelectionId);guideDrag=null;guideSkip=true;guidePinch=guidePair();drawGuideTrace();guideControls();return;}
  if(guideSkip)return;
  const p=guidePoint(e);if(!p)return;
  const box=guideTrace.getBoundingClientRect(),scale=Math.min(box.width/sw,box.height/sh);
@@ -622,7 +623,7 @@ function endGuidePointer(e,cancelled){
  const drag=guideDrag;guideDrag=null;
  if(cancelled){drawGuideTrace();guideControls();return;}
  if(drag.kind==='pan'){if(!drag.moved)selectGuide(-1);drawGuideTrace();guideControls();return;}
- if(!drag.moved){if(drag.kind==='new')selectGuide(-1);drawGuideTrace();guideControls();return;}
+ if(!drag.moved){const p=guidePoint(e),hit=p&&G.inside(p)&&!guideForceNew?G.hit(guideHistory.current,p,guideSelected,0,0):null;selectGuide(hit?.index??-1);drawGuideTrace();guideControls();return;}
  drag.end=guidePoint(e)||drag.end;
  const changed=G.preview(guideHistory.current,drag),selected=drag.kind==='new'?(changed.length>guideHistory.current.length?changed.length-1:-1):drag.index;
  guideEdit(changed,selected);
