@@ -9,6 +9,10 @@ if ! $COMPILE_ONLY && [[ -z "$SIGNING_CONFIG" ]]; then echo "Configure LW_SIGNIN
 COMMIT=$(tr -d '[:space:]' < "$HERE/romcal-revision.txt")
 ROOT=$(mkdir -p "$(dirname "${1:-"$HERE/work/romcal-$COMMIT"}")" && cd "$(dirname "${1:-"$HERE/work/romcal-$COMMIT"}")" && pwd)/$(basename "${1:-"$HERE/work/romcal-$COMMIT"}")
 bash "$HERE/build.sh" "$ROOT"
+TIMING_TEST_DIR=$(mktemp -d)
+trap 'rm -rf "$TIMING_TEST_DIR"' EXIT
+javac -d "$TIMING_TEST_DIR" "$HERE/android/app/src/main/java/fr/selrak/liturgicalwallpaper/AutomationTiming.java" "$HERE/android/AutomationTimingTest.java"
+java -cp "$TIMING_TEST_DIR" fr.selrak.liturgicalwallpaper.AutomationTimingTest
 node --check "$HERE/android/app/src/main/assets/app.js"
 node --test "$HERE/android/model.test.cjs" "$HERE/romcal-extensions/vespers.test.mjs"
 node "$HERE/android/build-engine.mjs" "$ROOT"
@@ -18,5 +22,5 @@ mkdir -p "$HERE/out"
 if $COMPILE_ONLY; then
   cp "$HERE/android/app/build/outputs/apk/debug/app-debug.apk" "$HERE/out/internal-build.apk"
 else
-  LW_SIGNING_CONFIG="$SIGNING_CONFIG" bash "$HERE/android/sign-apk.sh" "$HERE/android/app/build/outputs/apk/debug/app-debug.apk" "$HERE/out/LiturgicalWallpaper-v0.9.0.apk"
+  LW_SIGNING_CONFIG="$SIGNING_CONFIG" bash "$HERE/android/sign-apk.sh" "$HERE/android/app/build/outputs/apk/debug/app-debug.apk" "$HERE/out/LiturgicalWallpaper-v0.9.1.apk"
 fi

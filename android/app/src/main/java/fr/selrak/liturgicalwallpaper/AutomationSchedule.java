@@ -31,8 +31,11 @@ public final class AutomationSchedule {
     static JobScheduler scheduler(Context c){return c.getSystemService(JobScheduler.class);}
     static boolean schedule(Context c,int id,long due,String kind,String date){
         PersistableBundle b=new PersistableBundle();b.putLong("due",due);b.putString("kind",kind);b.putString("date",date);
+        long latency=AutomationTiming.latency(due,System.currentTimeMillis());
+        long deadline=AutomationTiming.deadline(latency,id==TEST);
+        b.putLong("deadline",due+AutomationTiming.margin(id==TEST));
         JobInfo j=new JobInfo.Builder(id,new ComponentName(c,AutomationJob.class))
-            .setPersisted(true).setMinimumLatency(Math.max(0,due-System.currentTimeMillis())).setOverrideDeadline(Math.max(0,due-System.currentTimeMillis())+15*60*1000L).setExtras(b).build();
+            .setPersisted(true).setMinimumLatency(latency).setOverrideDeadline(deadline).setExtras(b).build();
         return scheduler(c).schedule(j)==JobScheduler.RESULT_SUCCESS;
     }
     static void ensure(Context c,boolean catchup){
@@ -65,7 +68,7 @@ public final class AutomationSchedule {
         long due=System.currentTimeMillis()+minutes*60000L;
         synchronized(SCHEDULE_LOCK){
             boolean ok=schedule(c,TEST,due,kind,date);
-            if(ok)log(c,due,"test "+kind,"Programmé : "+date+" "+(kind.equals("midnight")?"00:00":time(c)));
+            if(ok)log(c,due,"test "+kind,"Programmé : "+date+" "+(kind.equals("midnight")?"00:00":time(c))+" ; échéance "+format(due+AutomationTiming.margin(true)));
             return ok;
         }
     }
@@ -80,6 +83,26 @@ public final class AutomationSchedule {
             p.edit().putString("log",value).commit();
         }
     }
+    @android.annotation.TargetApi(34)
+    static String pendingReason(Context c,int id){
+        try{
+            int reason=scheduler(c).getPendingJobReason(id);
+            switch(reason){
+                case JobScheduler.PENDING_JOB_REASON_EXECUTING:return "en cours";
+                case JobScheduler.PENDING_JOB_REASON_INVALID_JOB_ID:return "aucun job";
+                case JobScheduler.PENDING_JOB_REASON_APP:return "état de l’application";
+                case JobScheduler.PENDING_JOB_REASON_APP_STANDBY:return "veille de l’application";
+                case JobScheduler.PENDING_JOB_REASON_BACKGROUND_RESTRICTION:return "restriction d’arrière-plan";
+                case JobScheduler.PENDING_JOB_REASON_CONSTRAINT_MINIMUM_LATENCY:return "heure prévue non atteinte";
+                case JobScheduler.PENDING_JOB_REASON_CONSTRAINT_DEADLINE:return "échéance non atteinte";
+                case JobScheduler.PENDING_JOB_REASON_DEVICE_STATE:return "état de l’appareil (veille, batterie ou autre)";
+                case JobScheduler.PENDING_JOB_REASON_JOB_SCHEDULER_OPTIMIZATION:return "optimisation Android";
+                case JobScheduler.PENDING_JOB_REASON_QUOTA:return "quota Android";
+                case JobScheduler.PENDING_JOB_REASON_USER:return "action utilisateur";
+                default:return "motif Android "+reason;
+            }
+        }catch(Exception e){return "motif indisponible";}
+    }
     static String status(Context c){
         synchronized(SCHEDULE_LOCK){
             try{
@@ -87,6 +110,13 @@ public final class AutomationSchedule {
                 for(int id:new int[]{REAL,TEST}){
                     JobInfo j=scheduler(c).getPendingJob(id);
                     s.append(id==REAL?"Prochain changement : ":"Test : ").append(j==null?"aucun":format(j.getExtras().getLong("due"))).append("\n");
+                    if(j!=null){
+                        long due=j.getExtras().getLong("due"),deadline=j.getExtras().getLong("deadline",due+15*60*1000L);
+                        s.append("  Échéance : ").append(format(deadline));
+                        if(System.currentTimeMillis()>deadline)s.append(" (dépassée)");
+                        s.append("\n");
+                        if(android.os.Build.VERSION.SDK_INT>=34)s.append("  État Android : ").append(pendingReason(c,id)).append("\n");
+                    }
                 }
                 s.append("\n").append(c.getSharedPreferences("automation",Context.MODE_PRIVATE).getString("log","Aucune exécution enregistrée."));
                 return new JSONObject().put("text",s.toString()).toString();

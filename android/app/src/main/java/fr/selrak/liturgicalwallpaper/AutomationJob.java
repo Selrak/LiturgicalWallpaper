@@ -32,6 +32,7 @@ public final class AutomationJob extends JobService {
     @Override public boolean onStartJob(JobParameters p){
         if(p.getJobId()==AutomationSchedule.REAL)AutomationSchedule.realRunning=true;
         Run r=new Run(p);runs.put(p.getJobId(),r);
+        AutomationSchedule.log(this,r.due,r.test?"test "+r.kind:"réel "+r.kind,"Démarrage du job Android ; "+r.nowDate+" "+r.nowTime);
         if(!r.test&&AutomationSchedule.foreground){
             // The foreground Activity already owns the real refresh or an explicit simulation.
             handler.post(()->finish(r,"Interface active ; actualisation laissée à l’interface",false));return true;
@@ -64,6 +65,7 @@ public final class AutomationJob extends JobService {
             handler.post(()->{
                 if(r.stopped||r.submitted||runs.get(r.p.getJobId())!=r)return;
                 r.submitted=true;r.close();
+                AutomationSchedule.log(AutomationJob.this,r.due,r.test?"test "+r.kind:"réel "+r.kind,"Plan calculé ; "+detail);
                 worker.execute(()->{
                     String message;boolean retry=false;
                     try{synchronized(WallpaperStore.LOCK){
@@ -89,7 +91,7 @@ public final class AutomationJob extends JobService {
         if(!r.test&&!retry)handler.post(()->AutomationSchedule.nextAfterRun(this));
     }
     @Override public boolean onStopJob(JobParameters p){
-        Run r=runs.remove(p.getJobId());if(r!=null){r.stopped=true;r.close();AutomationSchedule.log(this,r.due,r.test?"test "+r.kind:"réel "+r.kind,"Interrompu par Android");}
+        Run r=runs.remove(p.getJobId());if(r!=null){r.stopped=true;r.close();AutomationSchedule.log(this,r.due,r.test?"test "+r.kind:"réel "+r.kind,"Interrompu par Android"+(Build.VERSION.SDK_INT>=31?" ; motif "+p.getStopReason():""));}
         if(p.getJobId()==AutomationSchedule.REAL)AutomationSchedule.realRunning=false;
         return true;
     }
