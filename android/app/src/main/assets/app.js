@@ -49,7 +49,7 @@ function appendReason(parent,id,fragments){
  }
  parent.append(reason);
 }
-function appendEntry(list,entry,idFragments=[],direct=false){
+function appendEntry(list,entry,idFragments=[],direct=false,options=null){
  const button=document.createElement('button');button.type='button';button.dataset.entryColor=M.colorFor(entry,state);
  if(entry.blocked){button.disabled=true;button.classList.add('impeded');}
  const disc=badge(entry);if(disc)button.append(disc);
@@ -68,8 +68,10 @@ function appendEntry(list,entry,idFragments=[],direct=false){
  }
  if(idFragments.length)appendReason(content,entry.id,idFragments);
  button.append(content);
- if(!entry.blocked){button.addEventListener('click',()=>direct?chooseDirect(entry.key):chooseDated(entry.key));
- resultButtons.set(entry.key,{button,content});}
+ if(!entry.blocked){
+  button.addEventListener('click',()=>options?options.choose(entry.key):direct?chooseDirect(entry.key):chooseDated(entry.key));
+  (options?.buttons||resultButtons).set(entry.key,{button,content});
+ }
  list.append(button);
 }
 function setDirect(){
@@ -178,15 +180,33 @@ function contextualEntries(days){
  }
  return output;
 }
+function buildDatedContext(date,time,showBlocked){
+ const view=instant(date,time),days=view.days;
+ return {date:view.contextKey,civilDate:date,effectiveDate:view.date,phase:view.phase,reason:view.reason,days,entries:contextualEntries(days),
+  blocked:showBlocked?Liturgical.impeded(view.date).map(d=>({...d,key:'day:'+d.id})):[]};
+}
+function renderDatedEntries(context,container,buttons,choice,choose){
+ const list=document.createDocumentFragment(),options={buttons,choose};
+ for(const entry of context.entries.filter(e=>!e.kind))appendEntry(list,entry,[],false,options);
+ for(const entry of context.blocked||[])appendEntry(list,entry,[],false,options);
+ for(const entry of context.entries.filter(e=>e.kind))appendEntry(list,entry,[],false,options);
+ container.replaceChildren(list);
+ markDatedChoice(buttons,choice);
+}
+function markDatedChoice(buttons,choice){
+ for(const [key,{button}] of buttons){button.classList.toggle('active',key===choice);button.setAttribute('aria-pressed',String(key===choice));}
+}
+function describeDatedContext(container,context){
+ container.textContent=formatDate(context.civilDate);
+ const message=context.phase==='first-vespers'?'Premières vêpres · '+formatDate(context.effectiveDate):
+  context.phase==='lords-supper'?'Entrée dans le Triduum · heure conventionnelle':
+  M.pref(state,'vespers')&&['equal-precedence','current-precedence'].includes(context.reason)?'Vêpres du jour conservées · préséance':'';
+ if(message)container.append(Object.assign(document.createElement('span'),{className:'eveningNote',textContent:message}));
+}
 function renderDated(){
  if(!datedContext)return;
  resultButtons=new Map();
- const list=document.createDocumentFragment();
- for(const entry of datedContext.entries.filter(e=>!e.kind))appendEntry(list,entry);
- for(const entry of datedContext.blocked||[])appendEntry(list,entry);
- for(const entry of datedContext.entries.filter(e=>e.kind))appendEntry(list,entry);
- $('searchResults').replaceChildren(list);
- for(const [key,{button}] of resultButtons){button.classList.toggle('active',key===slotKey());button.setAttribute('aria-pressed',String(key===slotKey()));}
+ renderDatedEntries(datedContext,$('searchResults'),resultButtons,slotKey(),chooseDated);
 }
 function present(d,apply=false){
  selected=d;choices=d?daySlots(d):[];
@@ -220,21 +240,106 @@ async function update(apply=false){
   }
   const date=mode==='real'?dateNow():$('date').value;if(!date)return;
   const time=mode==='real'?timeNow():$('time').value;
-  const view=instant(date,time);if(turn!==epoch)return;
-  const result=view.days,entries=contextualEntries(result);
-  datedContext={date:view.contextKey,civilDate:date,effectiveDate:view.date,phase:view.phase,days:result,entries,blocked:mode==='date'?Liturgical.impeded(view.date).map(d=>({...d,key:'day:'+d.id})):[]};
+  const context=buildDatedContext(date,time,mode==='date');if(turn!==epoch)return;
+  datedContext=context;
   const saved=state.ui[mode==='real'?'realChoice':'dateChoice'];
-  const legacy=view.phase==='day'&&state.ui.mode===mode&&!saved&&state.ui.optional?'day:'+state.ui.optional:null;
-  const preferred=saved?.date===view.contextKey?saved.key:legacy;
-  const d=mode==='real'?M.todayChoice(entries,state.ui,view.contextKey):M.contextChoice(entries,preferred);
-  $('today').textContent=formatDate(date);
-  if(view.phase==='first-vespers')$('today').append(Object.assign(document.createElement('span'),{className:'eveningNote',textContent:'Premières vêpres · '+formatDate(view.date)}));
-  else if(view.phase==='lords-supper')$('today').append(Object.assign(document.createElement('span'),{className:'eveningNote',textContent:'Entrée dans le Triduum · heure conventionnelle'}));
-  else if(M.pref(state,'vespers')&&['equal-precedence','current-precedence'].includes(view.reason))$('today').append(Object.assign(document.createElement('span'),{className:'eveningNote',textContent:'Vêpres du jour conservées · préséance'}));
+  const legacy=context.phase==='day'&&state.ui.mode===mode&&!saved&&state.ui.optional?'day:'+state.ui.optional:null;
+  const preferred=saved?.date===context.date?saved.key:legacy;
+  const d=mode==='real'?M.todayChoice(context.entries,state.ui,context.date):M.contextChoice(context.entries,preferred);
+  describeDatedContext($('today'),context);
+  syncCalendarDateLabel();
   present(d,apply);
  }catch(e){if(turn===epoch){selected=null;choices=[];datedContext=null;applyTheme();$('today').textContent='Erreur du moteur : '+e.message;$('searchResults').replaceChildren();renderPreviews();status(e.message);}}
 }
 $('date').addEventListener('change',()=>update(true));$('time').addEventListener('change',()=>update(true));
+// Calendar consultation: no persistence, selection or wallpaper writes until validation.
+let calendarDraft=null,calendarPicker=null,calendarButtons=new Map(),calendarMarkers=new Map();
+function syncCalendarDateLabel(){
+ const date=$('date').value;$('openCalendar').textContent=date?formatDate(date):'Choisir une date';
+}
+function calendarOpen(){return calendarDraft!==null;}
+function calendarDayMarker(day){
+ if(!calendarDraft)return;
+ const date=CalendarModel.localDate(day.dateObj),time=calendarDraft.time,key=date+'T'+time;
+ try{
+  let marker=calendarMarkers.get(key);
+  if(!marker){marker=CalendarModel.marker(state,Liturgical,date,time,M);if(calendarMarkers.size>=1024)calendarMarkers.clear();calendarMarkers.set(key,marker);}
+  const dot=document.createElement('span');dot.className='calendarDot';dot.style.backgroundColor=marker.color;
+  dot.setAttribute('aria-hidden','true');day.append(dot);
+  day.title=marker.label;day.setAttribute('aria-label',formatDate(date)+' · '+marker.label);
+ }catch(e){day.title='Date indisponible';}
+}
+function refreshCalendar(){
+ if(!calendarDraft)return;
+ const d=calendarDraft;
+ try{
+  const context=buildDatedContext(d.date,d.time,true);
+  const preferred=d.context?.date===context.date?d.choice:state.ui.dateChoice?.date===context.date?state.ui.dateChoice.key:null;
+  d.context=context;d.choice=M.contextChoice(context.entries,preferred)?.key||null;
+  describeDatedContext($('calendarDayTitle'),context);$('calendarError').textContent='';
+  calendarButtons=new Map();
+  renderDatedEntries(context,$('calendarResults'),calendarButtons,d.choice,key=>{
+   if(!calendarDraft||calendarDraft.context!==context||!context.entries.some(e=>e.key===key&&!e.blocked))return;
+   calendarDraft.choice=key;markDatedChoice(calendarButtons,key);
+  });
+  $('calendarResults').scrollTop=0;$('calendarConfirm').disabled=!d.choice;
+ }catch(e){
+  d.context=null;d.choice=null;$('calendarDayTitle').textContent='';$('calendarResults').replaceChildren();
+  $('calendarError').textContent='Date indisponible : '+e.message;$('calendarConfirm').disabled=true;
+ }
+}
+function selectCalendarDate(date){
+ if(!calendarDraft||!date)return;
+ calendarDraft.date=date;$('calendarNativeDate').value=date;refreshCalendar();
+}
+function openCalendar(){
+ if(!ready||busy||calendarOpen())return;
+ calendarDraft={date:$('date').value||dateNow(),time:$('time').value||timeNow(),context:null,choice:null};
+ calendarMarkers=new Map();$('calendarTime').value=calendarDraft.time;$('calendarNativeDate').value=calendarDraft.date;
+ $('calendarDialog').hidden=false;$('mainView').inert=true;
+ $('calendarFallback').hidden=true;$('calendarHost').hidden=false;
+ try{
+  if(typeof flatpickr!=='function'||!flatpickr.l10ns.fr)throw Error('Calendrier indisponible');
+  calendarPicker=flatpickr($('calendarPickerInput'),{
+   inline:true,disableMobile:true,clickOpens:false,allowInput:false,monthSelectorType:'dropdown',
+   locale:{...flatpickr.l10ns.fr,firstDayOfWeek:0},dateFormat:'Y-m-d',defaultDate:calendarDraft.date,
+   appendTo:$('calendarHost'),
+   onDayCreate:(_dates,_text,_fp,day)=>calendarDayMarker(day),
+   onChange:(_dates,date)=>selectCalendarDate(date)
+  });
+ }catch(e){
+  if(calendarPicker)calendarPicker.destroy();calendarPicker=null;
+  $('calendarHost').hidden=true;$('calendarFallback').hidden=false;
+ }
+ refreshCalendar();
+}
+function closeCalendar(){
+ if(!calendarDraft)return;
+ if(calendarPicker){calendarPicker.destroy();calendarPicker=null;}
+ calendarDraft=null;calendarMarkers.clear();calendarButtons.clear();
+ $('calendarResults').replaceChildren();$('calendarDialog').hidden=true;$('mainView').inert=false;
+ $('openCalendar').focus({preventScroll:true});
+}
+function confirmCalendar(){
+ if(!calendarDraft||!calendarDraft.context||!calendarDraft.choice||busy)return;
+ const d=calendarDraft;
+ if(!commit({...state,ui:{...state.ui,date:d.date,time:d.time,dateChoice:{date:d.context.date,key:d.choice}}})){
+  $('calendarError').textContent='Sauvegarde refusée ; choix non appliqué.';return;
+ }
+ $('date').value=d.date;$('time').value=d.time;
+ closeCalendar();syncCalendarDateLabel();update(true);
+}
+$('openCalendar').addEventListener('click',openCalendar);
+$('calendarCancel').addEventListener('click',closeCalendar);
+$('calendarConfirm').addEventListener('click',confirmCalendar);
+$('calendarToday').addEventListener('click',()=>{if(calendarDraft){const date=dateNow();if(calendarPicker)calendarPicker.setDate(date,false);selectCalendarDate(date);}});
+$('calendarNativeDate').addEventListener('change',()=>selectCalendarDate($('calendarNativeDate').value));
+$('calendarTime').addEventListener('change',()=>{
+ if(!calendarDraft||!$('calendarTime').value)return;
+ calendarDraft.time=$('calendarTime').value;calendarMarkers.clear();
+ if(calendarPicker)calendarPicker.redraw();refreshCalendar();
+});
+syncCalendarDateLabel();
 $('search').addEventListener('input',()=>{setDirect();remember()});
 function chain(){return choices.map(a=>a.key);}
 // The list is the only manually routed touch zone. Elsewhere the WebView pans normally.
@@ -327,7 +432,7 @@ function renderPreviews(){
   $('use'+cap).checked=M.enabled(state,screen);
  }
 }
-function setBusy(v){busy=v;$('mainView').classList.toggle('busy',v);for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','search','preferences','prefMissing','prefTraditional','prefSubdivisions','prefGold','prefThemeSelection','prefVespers','vespersTime','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;$('vespersTime').disabled=v||!M.pref(state,'vespers');}
+function setBusy(v){busy=v;$('mainView').classList.toggle('busy',v);for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','openCalendar','search','preferences','prefMissing','prefTraditional','prefSubdivisions','prefGold','prefThemeSelection','prefVespers','vespersTime','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;$('vespersTime').disabled=v||!M.pref(state,'vespers');}
 function openFor(screen,slot=slotKey()){
  if(busy||!slot)return;
  const r=state.associations[M.key(screen,slot)];
@@ -409,7 +514,7 @@ function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
 canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});previous=gesture()});
 canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const g=gesture(),b=canvas.getBoundingClientRect();if(previous&&g&&g.n===previous.n&&draft&&editorImage&&!busy){const r=draft.record,ratio=g.n===2&&previous.d>1?clamp(r.z*g.d/previous.d,M.MIN_ZOOM,4)/r.z:1;const px=(previous.x-b.left)/b.width-.5,py=(previous.y-b.top)/b.height-.5;r.x=clamp(px+(r.x-px)*ratio+(g.x-previous.x)/b.width,-10,10);r.y=clamp(py+(r.y-py)*ratio+(g.y-previous.y)/b.height,-10,10);r.z=clamp(r.z*ratio,M.MIN_ZOOM,4);paint(canvas,editorImage,r);}previous=g;});
 for(const evt of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>{pointers.delete(e.pointerId);previous=gesture()});
-window.onSystemBack=()=>{if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(menu){$('editMenu').hidden=true;menu=null;return true;}if(draft){closeEditor();return true;}return false;};
+window.onSystemBack=()=>{if(calendarOpen()){closeCalendar();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(menu){$('editMenu').hidden=true;menu=null;return true;}if(draft){closeEditor();return true;}return false;};
 const prefControls={prefMissing:'missing',prefTraditional:'traditional',prefSubdivisions:'subdivisions',prefGold:'gold',prefThemeSelection:'themeSelection',prefVespers:'vespers'};
 function showAutomation(){try{const a=JSON.parse(Native.automationStatus());$('automationLog').textContent=a.text||'Aucune exécution enregistrée.';}catch(e){$('automationLog').textContent=e.message;}}
 function showPrefs(){showAutomation();if(!$('automationDate').dataset.initialized){try{suggestTestDate();$('automationDate').dataset.initialized='true';}catch{}}for(const [id,p] of Object.entries(prefControls))$(id).checked=M.pref(state,p);$('vespersTime').value=M.vespersTime(state);$('vespersTime').disabled=busy||!M.pref(state,'vespers');}
@@ -457,7 +562,7 @@ for(const [id,p] of Object.entries(prefControls))$(id).addEventListener('change'
  await update(true);
 });
 $('vespersTime').addEventListener('change',()=>{try{if(commit(M.setVespersTime(state,$('vespersTime').value)))update(true);else showPrefs();}catch(e){showPrefs();status(e.message);}});
-window.refreshReal=()=>{if(!ready)return;Native.syncPersonal();if(!draft&&!pending&&!busy&&!menu&&!picker){if(mode==='real')update(true);else{try{refreshTheme();}catch(e){status(e.message);}if(mode==='direct'&&dateDetails)setNextDate();else if(mode==='date')applyEffective();}}};
+window.refreshReal=()=>{if(!ready)return;Native.syncPersonal();if(!calendarOpen()&&!draft&&!pending&&!busy&&!menu&&!picker){if(mode==='real')update(true);else{try{refreshTheme();}catch(e){status(e.message);}if(mode==='direct'&&dateDetails)setNextDate();else if(mode==='date')applyEffective();}}};
 async function init(){try{
  const definitions=await Liturgical.definitions();
  all=[...Liturgical.seasons.map(id=>({id,key:'season:'+id,kind:'season',name:label(id,seasonLabels)})),...Liturgical.periods.map(id=>({id,key:'period:'+id,kind:'period',name:label(id,periodLabels)})),...definitions.map(d=>({...d,key:'day:'+d.id})).sort((a,b)=>a.name.localeCompare(b.name,'fr'))];
@@ -467,4 +572,4 @@ async function init(){try{
 }catch(e){$('today').textContent='Moteur non chargé : '+e.message;status(e.message);}}
 init();
 // Foreground refresh complements the durable Android scheduler; do not touch simulations.
-setInterval(()=>{if(!ready||document.hidden||mode!=='real'||busy||draft||pending||menu||picker||!$('preferencesDialog').hidden||listDrag)return;try{const now=instant(dateNow(),timeNow());if(datedContext?.date!==now.contextKey||datedContext?.phase!==now.phase)update(true);}catch(e){status(e.message);}},15000);
+setInterval(()=>{if(!ready||calendarOpen()||document.hidden||mode!=='real'||busy||draft||pending||menu||picker||!$('preferencesDialog').hidden||listDrag)return;try{const now=instant(dateNow(),timeNow());if(datedContext?.date!==now.contextKey||datedContext?.phase!==now.phase)update(true);}catch(e){status(e.message);}},15000);

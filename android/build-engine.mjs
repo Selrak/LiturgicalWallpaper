@@ -114,6 +114,25 @@ for(let t=Date.UTC(2027,2,29);t<=Date.UTC(2027,3,3);t+=864e5){
 assert.equal(model.decoration(e.at('2027-03-25','17:59').days[0]).letter,'f');
 assert.equal(model.decoration(e.at('2027-03-25','18:00').days[0]).letter,'S');
 console.log('Triduum and Easter octave presentation: catalogue, actual dates and hourly views verified.');
+const {default:calendarModel}=await import('./app/src/main/assets/calendar-model.js');
+const calendarState=model.migrate({});
+for(const [date,time,id,phase] of [
+ ['2026-12-24','17:59',null,'day'],
+ ['2026-12-24','18:00','nativity_of_the_lord','first-vespers'],
+ ['2027-03-25','17:59','holy_thursday','day'],
+ ['2027-03-25','18:00','thursday_of_the_lords_supper','lords-supper'],
+ ['2027-03-27','12:00','holy_saturday','day'],
+ ['2027-03-28','12:00','easter_sunday','day']
+]){
+ const actual=e.at(date,time),mark=calendarModel.marker(calendarState,e,date,time,model);
+ assert.equal(mark.id,actual.days[0].id,date+' '+time);
+ if(id)assert.equal(mark.id,id,date+' '+time);
+ assert.equal(mark.phase,phase,date+' '+time);
+ assert.equal(mark.color,model.decoration(actual.days[0],calendarState).bg);
+}
+assert.equal(calendarModel.marker(calendarState,e,'2026-12-24','18:00',model).color,model.decoration(e.day('2026-12-25')[0],calendarState).bg);
+assert.equal(calendarModel.marker(model.preference(calendarState,'vespers',false),e,'2026-12-24','18:00',model).phase,'day');
+console.log('Calendar markers: actual date/time, Vespers, Triduum and preference verified.');
 const goldDays=defs.filter(d=>model.isGreatSolemnity(d));
 assert.equal(goldDays.length,5,'great solemnities in catalogue: '+goldDays.map(d=>d.id).join(','));
 const goldState=model.migrate({});
