@@ -3,6 +3,7 @@ import {resolve,dirname} from 'node:path';
 import {mkdirSync,copyFileSync,existsSync,readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import vm from 'node:vm';
 const here=dirname(fileURLToPath(import.meta.url));
 const root=resolve(process.argv[2]||'work/romcal');
@@ -155,6 +156,44 @@ assert.equal(fixture.impeded('2022-01-01').find(d=>d.id==='sylvester_i_pope').bl
 console.log('Dates de Paris, omissions, reports, cache et changement d’année civile vérifiés.');
 console.log('Paris/France origin smoke tests OK.');
 console.log('Bundle browser smoke tests OK; '+defs.length+' definitions.');
+// Differential test against the exact V0.7.2 distributed APK.
+const baseline=createHash('sha256');baseline.update(JSON.stringify(e.definitions()));
+let compared=0,evenings=0;
+for(let t=Date.UTC(2000,0,1);t<Date.UTC(2041,0,1);t+=864e5){
+ const date=new Date(t).toISOString().slice(0,10),days=e.day(date);
+ baseline.update(JSON.stringify([date,days,e.impeded(date)]));compared++;
+ const disabled=e.at(date,'23:59',{enabled:false});
+ assert.strictEqual(disabled.days,days,date);assert.equal(disabled.date,date);
+ const view=e.at(date,'18:00',{enabled:true});
+ assert.ok(view.days.length,date);
+ if(view.phase==='first-vespers'){evenings++;assert.strictEqual(view.days,e.day(view.date));assert.notEqual(view.date,date);}
+ assert.strictEqual(e.day(date),days,date+' immutable day cache');
+}
+assert.equal(compared,14976);
+assert.equal(baseline.digest('hex'),'f0d67bd6c354d08dbc7b5204f9b9db3c6b106eedc5bcabb7e536290cdc7b2599','V0.7.2 full definitions, days, impediments');
+console.log('V0.7.2 differential: '+compared+' civil dates, definitions and impediments identical; '+evenings+' first-vespers evenings.');
+const eveningCases=[
+ ['2026-12-24','nativity_of_the_lord','first-vespers'],
+ ['2026-12-26','holy_family_of_jesus_mary_and_joseph','first-vespers'],
+ ['2027-01-02','epiphany_of_the_lord','first-vespers'],
+ ['2027-01-03','epiphany_of_the_lord','day'],
+ ['2027-03-25','thursday_of_the_lords_supper','lords-supper'],
+ ['2027-03-26','friday_of_the_passion_of_the_lord','day'],
+ ['2027-03-27','holy_saturday','day'],
+ ['2027-03-28','easter_sunday','day'],
+ ['2027-04-03',e.day('2027-04-04')[0].id,'first-vespers'],
+ ['2027-04-04',e.day('2027-04-04')[0].id,'day'],
+ ['2027-05-05','ascension_of_the_lord','first-vespers'],
+ ['2027-05-15','pentecost_sunday','first-vespers'],
+ ['2024-11-02','commemoration_of_all_the_faithful_departed','day'],
+ ['2025-11-01','all_saints','day'],
+ ['2031-09-13','exaltation_of_the_holy_cross','first-vespers']
+];
+for(const [date,id,phase] of eveningCases){const result=e.at(date,'18:00');assert.equal(result.days[0].id,id,date);assert.equal(result.phase,phase,date);assert.strictEqual(e.at(date,'17:59',{enabled:false}).days,e.day(date));}
+assert.equal(e.at('2026-12-24','17:59').days[0].id,'advent_december_24');
+assert.equal(e.at('2026-12-24','19:29',{vespersTime:'19:30'}).phase,'day');
+assert.equal(e.at('2026-12-24','19:30',{vespersTime:'19:30'}).phase,'first-vespers');
+console.log('Evening reference cases: '+eveningCases.length+' passed (AELF and source-reviewed rubrics).');
 // Keep the upstream license with the distributed code.
 const license=['LICENSE','LICENSE.md','LICENSE.txt'].map(n=>resolve(root,n)).find(existsSync);
 if(!license)throw Error('Romcal license file not found');

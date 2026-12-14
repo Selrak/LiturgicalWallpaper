@@ -161,3 +161,5 @@ test('blocked entries cannot become a context selection or wallpaper fallback',(
  assert.equal(M.contextChoice([blocked],blocked.key),null);
  assert.deepEqual(M.fallbackSlots(blocked,[{key:blocked.key},{key:advent}]),[]);
 });
+
+test('vespers preference defaults on and its local time survives migration',()=>{let s=M.migrate({});assert.equal(M.pref(s,'vespers'),true);assert.equal(M.vespersTime(s),'18:00');s=M.setVespersTime(s,'19:15');s=M.preference(s,'vespers',false);s=M.migrate(JSON.parse(JSON.stringify(s)));assert.equal(M.pref(s,'vespers'),false);assert.equal(M.vespersTime(s),'19:15');assert.throws(()=>M.setVespersTime(s,'25:00'));assert.equal(M.vespersTime({ui:{prefs:{vespersTime:'oops'}}}),'18:00');assert.deepEqual(M.plan(s,[advent]),M.plan(M.preference(s,'vespers',true),[advent]));});

@@ -1,6 +1,7 @@
 // Paths resolved by build-engine.mjs through esbuild's alias map.
 import { Calendar, LiturgicalDayConfig, Romcal, RomcalConfig } from 'romcal-core';
 import { France_Paris_Fr } from 'romcal-paris';
+import { resolveAt } from '../romcal-extensions/vespers.mjs';
 
 const config = new RomcalConfig({localizedCalendar: France_Paris_Fr, scope: 'liturgical'});
 for (const calendar of config.calendarsDef) calendar.buildAllDefinitions();
@@ -172,6 +173,9 @@ export function day(date) {
   if (!items?.length) throw Error('Date hors calendrier : ' + date);
   return items;
 }
+
+// Separate hour-aware view. day(), definitions(), impeded(), upcoming() stay unchanged.
+export function at(date,time,options){return resolveAt(day,date,time,options);}
 
 // The UI only requests this supplementary information in the simulated-date mode.
 export function impeded(date) {

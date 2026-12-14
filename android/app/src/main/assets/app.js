@@ -162,9 +162,12 @@ function applyTheme(){
  if(typeof Native.theme==='function')Native.theme(p[0],p[1],p[2]);
  lastTheme=color;
 }
+function instant(date,time){
+ return Liturgical.at(date,time,{enabled:M.pref(state,'vespers'),vespersTime:M.vespersTime(state)});
+}
 function refreshTheme(apply=true){
- const date=dateNow(),days=Liturgical.day(date);
- realDay=M.todayChoice(contextualEntries(days),state.ui,date);
+ const now=instant(dateNow(),timeNow());
+ realDay=M.todayChoice(contextualEntries(now.days),state.ui,now.contextKey);
  if(apply)applyTheme();
 }
 function contextualEntries(days){
@@ -220,14 +223,18 @@ async function update(apply=false){
    setDirect();present(d||null,apply);revealDirect();return;
   }
   const date=mode==='real'?dateNow():$('date').value;if(!date)return;
-  const result=await Liturgical.day(date);if(turn!==epoch)return;
-  const entries=contextualEntries(result);
-  datedContext={date,days:result,entries,blocked:mode==='date'?Liturgical.impeded(date).map(d=>({...d,key:'day:'+d.id})):[]};
+  const time=mode==='real'?timeNow():$('time').value;
+  const view=instant(date,time);if(turn!==epoch)return;
+  const result=view.days,entries=contextualEntries(result);
+  datedContext={date:view.contextKey,civilDate:date,effectiveDate:view.date,phase:view.phase,days:result,entries,blocked:mode==='date'?Liturgical.impeded(view.date).map(d=>({...d,key:'day:'+d.id})):[]};
   const saved=state.ui[mode==='real'?'realChoice':'dateChoice'];
-  const legacy=state.ui.mode===mode&&!saved&&state.ui.optional?'day:'+state.ui.optional:null;
-  const preferred=saved?.date===date?saved.key:legacy;
-  const d=mode==='real'?M.todayChoice(entries,state.ui,date):M.contextChoice(entries,preferred);
+  const legacy=view.phase==='day'&&state.ui.mode===mode&&!saved&&state.ui.optional?'day:'+state.ui.optional:null;
+  const preferred=saved?.date===view.contextKey?saved.key:legacy;
+  const d=mode==='real'?M.todayChoice(entries,state.ui,view.contextKey):M.contextChoice(entries,preferred);
   $('today').textContent=formatDate(date);
+  if(view.phase==='first-vespers')$('today').append(Object.assign(document.createElement('span'),{className:'eveningNote',textContent:'Premières vêpres · '+formatDate(view.date)}));
+  else if(view.phase==='lords-supper')$('today').append(Object.assign(document.createElement('span'),{className:'eveningNote',textContent:'Entrée dans le Triduum · heure conventionnelle'}));
+  else if(M.pref(state,'vespers')&&['equal-precedence','current-precedence'].includes(view.reason))$('today').append(Object.assign(document.createElement('span'),{className:'eveningNote',textContent:'Vêpres du jour conservées · préséance'}));
   present(d,apply);
  }catch(e){if(turn===epoch){selected=null;choices=[];datedContext=null;applyTheme();$('today').textContent='Erreur du moteur : '+e.message;$('searchResults').replaceChildren();renderPreviews();status(e.message);}}
 }
@@ -324,7 +331,7 @@ function renderPreviews(){
   $('use'+cap).checked=M.enabled(state,screen);
  }
 }
-function setBusy(v){busy=v;$('mainView').classList.toggle('busy',v);for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','search','preferences','prefMissing','prefTraditional','prefSubdivisions','prefGold','prefThemeSelection','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;}
+function setBusy(v){busy=v;$('mainView').classList.toggle('busy',v);for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','search','preferences','prefMissing','prefTraditional','prefSubdivisions','prefGold','prefThemeSelection','prefVespers','vespersTime','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;$('vespersTime').disabled=v||!M.pref(state,'vespers');}
 function openFor(screen,slot=slotKey()){
  if(busy||!slot)return;
  const r=state.associations[M.key(screen,slot)];
@@ -407,8 +414,8 @@ canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);
 canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const g=gesture(),b=canvas.getBoundingClientRect();if(previous&&g&&g.n===previous.n&&draft&&editorImage&&!busy){const r=draft.record,ratio=g.n===2&&previous.d>1?clamp(r.z*g.d/previous.d,M.MIN_ZOOM,4)/r.z:1;const px=(previous.x-b.left)/b.width-.5,py=(previous.y-b.top)/b.height-.5;r.x=clamp(px+(r.x-px)*ratio+(g.x-previous.x)/b.width,-10,10);r.y=clamp(py+(r.y-py)*ratio+(g.y-previous.y)/b.height,-10,10);r.z=clamp(r.z*ratio,M.MIN_ZOOM,4);paint(canvas,editorImage,r);}previous=g;});
 for(const evt of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>{pointers.delete(e.pointerId);previous=gesture()});
 window.onSystemBack=()=>{if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(menu){$('editMenu').hidden=true;menu=null;return true;}if(draft){closeEditor();return true;}return false;};
-const prefControls={prefMissing:'missing',prefTraditional:'traditional',prefSubdivisions:'subdivisions',prefGold:'gold',prefThemeSelection:'themeSelection'};
-function showPrefs(){for(const [id,p] of Object.entries(prefControls))$(id).checked=M.pref(state,p);}
+const prefControls={prefMissing:'missing',prefTraditional:'traditional',prefSubdivisions:'subdivisions',prefGold:'gold',prefThemeSelection:'themeSelection',prefVespers:'vespers'};
+function showPrefs(){for(const [id,p] of Object.entries(prefControls))$(id).checked=M.pref(state,p);$('vespersTime').value=M.vespersTime(state);$('vespersTime').disabled=busy||!M.pref(state,'vespers');}
 $('preferences').addEventListener('click',()=>{if(!busy){showPrefs();$('preferencesDialog').hidden=false;}});
 $('closePreferences').addEventListener('click',()=>{$('preferencesDialog').hidden=true;});
 for(const [id,p] of Object.entries(prefControls))$(id).addEventListener('change',async e=>{
@@ -417,9 +424,11 @@ for(const [id,p] of Object.entries(prefControls))$(id).addEventListener('change'
   confirmedDirect=null;setMode('real');status('Catégorie désactivée ; retour à Aujourd’hui.');return;
  }
  if(p==='themeSelection'){refreshTheme();return;}
+ if(p==='vespers')showPrefs();
  if(p==='gold'){refreshTheme();if(mode==='direct')setDirect();else renderDated();return;}
  await update(true);
 });
+$('vespersTime').addEventListener('change',()=>{try{if(commit(M.setVespersTime(state,$('vespersTime').value)))update(true);else showPrefs();}catch(e){showPrefs();status(e.message);}});
 window.refreshReal=()=>{if(!ready)return;Native.syncPersonal();if(!draft&&!pending&&!busy&&!menu&&!picker){if(mode==='real')update(true);else{try{refreshTheme();}catch(e){status(e.message);}if(mode==='direct'&&dateDetails)setNextDate();else if(mode==='date')applyEffective();}}};
 async function init(){try{
  const definitions=await Liturgical.definitions();
@@ -429,3 +438,5 @@ async function init(){try{
  confirmedDirect=all.some(a=>a.key===state.ui.direct&&M.available(state,a.key))?state.ui.direct:null;ready=true;showPrefs();showPersonal();setMode(mode);
 }catch(e){$('today').textContent='Moteur non chargé : '+e.message;status(e.message);}}
 init();
+// Foreground only; V0.9 will own durable Android scheduling. Do not touch simulations.
+setInterval(()=>{if(!ready||document.hidden||mode!=='real'||busy||draft||pending||menu||picker||!$('preferencesDialog').hidden||listDrag)return;try{const now=instant(dateNow(),timeNow());if(datedContext?.date!==now.contextKey||datedContext?.phase!==now.phase)update(true);}catch(e){status(e.message);}},15000);

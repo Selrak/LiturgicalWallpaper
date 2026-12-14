@@ -10,7 +10,7 @@ COMMIT=$(tr -d '[:space:]' < "$HERE/romcal-revision.txt")
 ROOT=$(mkdir -p "$(dirname "${1:-"$HERE/work/romcal-$COMMIT"}")" && cd "$(dirname "${1:-"$HERE/work/romcal-$COMMIT"}")" && pwd)/$(basename "${1:-"$HERE/work/romcal-$COMMIT"}")
 bash "$HERE/build.sh" "$ROOT"
 node --check "$HERE/android/app/src/main/assets/app.js"
-node --test "$HERE/android/model.test.cjs"
+node --test "$HERE/android/model.test.cjs" "$HERE/romcal-extensions/vespers.test.mjs"
 node "$HERE/android/build-engine.mjs" "$ROOT"
 gradle --version
 gradle -p "$HERE/android" --no-daemon :app:assembleDebug :app:lintDebug
@@ -18,5 +18,5 @@ mkdir -p "$HERE/out"
 if $COMPILE_ONLY; then
   cp "$HERE/android/app/build/outputs/apk/debug/app-debug.apk" "$HERE/out/internal-build.apk"
 else
-  LW_SIGNING_CONFIG="$SIGNING_CONFIG" bash "$HERE/android/sign-apk.sh" "$HERE/android/app/build/outputs/apk/debug/app-debug.apk" "$HERE/out/LiturgicalWallpaper-v0.7.2.apk"
+  LW_SIGNING_CONFIG="$SIGNING_CONFIG" bash "$HERE/android/sign-apk.sh" "$HERE/android/app/build/outputs/apk/debug/app-debug.apk" "$HERE/out/LiturgicalWallpaper-v0.8.0.apk"
 fi

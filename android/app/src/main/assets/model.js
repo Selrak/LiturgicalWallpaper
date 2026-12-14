@@ -102,6 +102,8 @@
  const subdivisions=new Set(['DAYS_BEFORE_EPIPHANY','DAYS_FROM_EPIPHANY','EARLY_ORDINARY_TIME','LATE_ORDINARY_TIME']);
  function category(slot){const id=String(slot).replace(/^period:/,'');return traditional.has(id)?'traditional':subdivisions.has(id)?'subdivisions':null;}
  function pref(state,name){return state?.ui?.prefs?.[name]!==false;}
+ function vespersTime(state){const value=state?.ui?.prefs?.vespersTime;return typeof value==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)?value:'18:00';}
+ function setVespersTime(state,value){if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value))throw Error('Heure invalide');return {...state,ui:{...state.ui,prefs:{...state.ui?.prefs,vespersTime:value}}};}
  function preference(state,name,value){return {...state,ui:{...state.ui,prefs:{...state.ui?.prefs,[name]:!!value}}};}
  function available(state,slot){const c=category(slot);return !c||pref(state,c);}
  function eligible(state,slots){return slots.filter(s=>available(state,s));}
@@ -189,5 +191,5 @@
   const id=norm(d.sourceCalendar);
   return id==='franceparis'?'Paris':id==='france'?'France':'';
  }
- return {screens,valid,key,migrate,put,remove,find,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor,isTemporal,fallbackSlots,listScrollTarget,beginDrag,moveDrag,effectiveImage,inheritedImage};
+ return {screens,valid,key,migrate,put,remove,find,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor,isTemporal,fallbackSlots,listScrollTarget,beginDrag,moveDrag,effectiveImage,inheritedImage,vespersTime,setVespersTime};
 });

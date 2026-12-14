@@ -66,3 +66,7 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 .resultList::-webkit-scrollbar-track{background:transparent}
 .resultList::-webkit-scrollbar-thumb{background:#8888;border-radius:4px}
 .resultList button.impeded,#mainView.busy .resultList button.impeded{filter:grayscale(1);opacity:.62;cursor:default;pointer-events:none}
+
+.resultList button.active .rankDisc{font-weight:900;border:2px solid #e6bc57}
+.eveningNote{display:block;font-size:13px;font-weight:650;margin-top:3px;color:var(--fg)}
+#preferencesDialog .dialog{max-height:90dvh;overflow-y:auto}
