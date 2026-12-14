@@ -39,6 +39,8 @@ public class MainActivity extends Activity {
     private static final int PICK = 42, PICK_GUIDE = 43;
     private static final class GuideReference {final String token;final byte[] bytes;GuideReference(String token,byte[] bytes){this.token=token;this.bytes=bytes;}}
     private volatile GuideReference guideReference;
+    private volatile int activeGuideRequest;
+    private int pickedGuideRequest;
     private static final long MAX_BYTES = 60L * 1024 * 1024;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private WebView web;
@@ -165,6 +167,9 @@ public class MainActivity extends Activity {
     private void emit(String method, String value) {
         runOnUiThread(() -> { if (!isFinishing() && !isDestroyed() && web!=null) web.evaluateJavascript("window."+method+"("+JSONObject.quote(value)+")",null); });
     }
+    private void emitGuide(String method,int request,String key,String value){
+        try{emit(method,new JSONObject().put("request",request).put(key,value).toString());}catch(Exception ignored){}
+    }
     private Bitmap decode(File f,int limit) throws IOException {return store.decode(f,limit);}
     private void updateSystemBarAppearance(){
         if(android.os.Build.VERSION.SDK_INT>=30){
@@ -223,17 +228,18 @@ public class MainActivity extends Activity {
             }}catch(Exception e){return false;}
             return getSharedPreferences("framing_guides",MODE_PRIVATE).edit().putString("v1",json).commit();
         }
-        @JavascriptInterface public void clearGuideReference(){guideReference=null;}
-        @JavascriptInterface public void pickGuideReference(){
+        @JavascriptInterface public void clearGuideReference(){activeGuideRequest=0;guideReference=null;}
+        @JavascriptInterface public void pickGuideReference(int request){
             runOnUiThread(()->{
-                if(picking){emit("onGuideReferenceError","Sélecteur déjà ouvert.");return;}
-                picking=true;
+                if(request<=0)return;
+                if(picking){emitGuide("onGuideReferenceError",request,"message","Sélecteur déjà ouvert.");return;}
+                activeGuideRequest=request;pickedGuideRequest=request;picking=true;
                 try{
                     Intent i=android.os.Build.VERSION.SDK_INT>=33?new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*"):new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
                     startActivityForResult(i,PICK_GUIDE);
                 }catch(Exception e){
                     try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),PICK_GUIDE);}
-                    catch(Exception ex){picking=false;emit("onGuideReferenceError","Sélecteur indisponible.");}
+                    catch(Exception ex){picking=false;activeGuideRequest=0;emitGuide("onGuideReferenceError",request,"message","Sélecteur indisponible.");}
                 }
             });
         }
@@ -313,8 +319,9 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
         if(request==PICK_GUIDE){
-            picking=false;
-            if(result!=RESULT_OK||data==null||data.getData()==null){emit("onGuideReferenceError","Import annulé.");return;}
+            picking=false;final int requestId=pickedGuideRequest;
+            if(activeGuideRequest!=requestId||requestId<=0)return;
+            if(result!=RESULT_OK||data==null||data.getData()==null){activeGuideRequest=0;emitGuide("onGuideReferenceError",requestId,"message","Import annulé.");return;}
             Uri uri=data.getData();
             worker.execute(()->{
                 try{
@@ -327,10 +334,10 @@ public class MainActivity extends Activity {
                     ByteArrayOutputStream bytes=new ByteArrayOutputStream();
                     try{if(!bitmap.compress(Bitmap.CompressFormat.JPEG,90,bytes))throw new IOException("Capture illisible");}finally{bitmap.recycle();}
                     String token=UUID.randomUUID().toString();
-                    if(isDestroyed()||isFinishing())return;
+                    if(isDestroyed()||isFinishing()||activeGuideRequest!=requestId)return;
                     guideReference=new GuideReference(token,bytes.toByteArray());
-                    emit("onGuideReference",token);
-                }catch(Exception|OutOfMemoryError e){guideReference=null;emit("onGuideReferenceError","Capture inaccessible ou non décodable.");}
+                    emitGuide("onGuideReference",requestId,"token",token);
+                }catch(Exception|OutOfMemoryError e){if(activeGuideRequest==requestId){guideReference=null;activeGuideRequest=0;emitGuide("onGuideReferenceError",requestId,"message","Capture inaccessible ou non décodable.");}}
             });
             return;
         }
@@ -355,5 +362,5 @@ public class MainActivity extends Activity {
     }
     @Override protected void onResume(){super.onResume();AutomationSchedule.foreground=true;AutomationSchedule.ensure(this,false);if(web!=null)web.evaluateJavascript("window.refreshReal && window.refreshReal()",null);}
     @Override protected void onPause(){AutomationSchedule.foreground=false;super.onPause();}
-    @Override protected void onDestroy(){guideReference=null;worker.shutdown();if(web!=null){web.removeJavascriptInterface("Native");web.destroy();web=null;}super.onDestroy();}
+    @Override protected void onDestroy(){activeGuideRequest=0;guideReference=null;worker.shutdown();if(web!=null){web.removeJavascriptInterface("Native");web.destroy();web=null;}super.onDestroy();}
 }

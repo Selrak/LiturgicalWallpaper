@@ -11,7 +11,7 @@ let mode=['real','date','direct'].includes(state.ui.mode)?state.ui.mode:'real',a
 const [sw,sh]=Native.screen().split('x').map(Number);
 const canvas=$('editorCanvas'),ctx=canvas.getContext('2d');canvas.width=sw;canvas.height=sh;
 const G=GuideModel,guideOverlay=$('guideOverlay'),guideTrace=$('guideTrace');guideOverlay.width=sw;guideOverlay.height=sh;guideTrace.width=sw;guideTrace.height=sh;
-let guides=G.normalize({}),guideDraft=null,guideReference=null,guideDrag=null,guideLoading=false,guideEpoch=0;
+let guides=G.normalize({}),guideDraft=null,guideReference=null,guideDrag=null,guideLoading=false,guideEpoch=0,guideRequest=0;
 try{guides=G.normalize(JSON.parse(Native.loadGuides()));}catch{}
 const status=s=>{$('status').textContent=s};
 const label=(v,map)=>map[v]||v;
@@ -459,7 +459,7 @@ function showGuideOverlay(){
 }
 function guideControls(message){
  if(!guideDraft)return;
- $('guideImport').disabled=guideLoading;
+ $('guideImport').disabled=guideLoading||!!guideDrag;
  $('guideUndo').disabled=guideLoading||!guideDraft.regions.length;
  $('guideClear').disabled=guideLoading||!guideDraft.regions.length;
  $('guideSave').disabled=guideLoading||!!guideDrag;
@@ -483,7 +483,8 @@ function openGuides(){
  canvas.inert=true;drawGuideTrace();guideControls();
 }
 function closeGuides(){
- ++guideEpoch;guideDraft=null;guideReference=null;guideDrag=null;guideLoading=false;
+ ++guideEpoch;guideRequest=0;guideDraft=null;guideReference=null;guideDrag=null;guideLoading=false;
+ guideTrace.getContext('2d').clearRect(0,0,guideTrace.width,guideTrace.height);
  $('guidePanel').hidden=true;
  for(const el of document.querySelectorAll('#editor > .editorTop,#editor > .editorBottom'))el.inert=false;
  canvas.inert=false;try{Native.clearGuideReference();}catch{}showGuideOverlay();
@@ -500,12 +501,13 @@ $('guideSave').addEventListener('click',()=>{
  catch(e){guideControls(e.message);}
 });
 $('guideImport').addEventListener('click',()=>{
- if(!guideDraft||guideLoading)return;guideLoading=true;guideControls('Choix de la capture…');
- try{Native.pickGuideReference();}catch(e){guideLoading=false;guideControls(e.message);}
+ if(!guideDraft||guideLoading||guideDrag)return;guideLoading=true;guideRequest=++guideEpoch;guideControls('Choix de la capture…');
+ try{Native.pickGuideReference(guideRequest);}catch(e){guideLoading=false;guideControls(e.message);}
 });
-window.onGuideReference=token=>{
- if(!guideDraft||!guideLoading){try{Native.clearGuideReference();}catch{}return;}
- const epoch=++guideEpoch,i=new Image();
+window.onGuideReference=payload=>{
+ let data;try{data=JSON.parse(payload);}catch{return;}
+ if(!guideDraft||!guideLoading||data.request!==guideRequest)return;
+ const epoch=guideEpoch,i=new Image();
  i.onload=()=>{
   if(!guideDraft||epoch!==guideEpoch)return;
   guideLoading=false;try{Native.clearGuideReference();}catch{}
@@ -513,9 +515,9 @@ window.onGuideReference=token=>{
   guideReference=i;drawGuideTrace();guideControls();
  };
  i.onerror=()=>{if(guideDraft&&epoch===guideEpoch){guideLoading=false;try{Native.clearGuideReference();}catch{}guideControls('Capture non décodable.');}};
- i.src='/guide-reference/'+token;
+ i.src='/guide-reference/'+data.token;
 };
-window.onGuideReferenceError=message=>{if(guideDraft){guideLoading=false;guideControls(message||'Import annulé.');}};
+window.onGuideReferenceError=payload=>{let data;try{data=JSON.parse(payload);}catch{return;}if(guideDraft&&data.request===guideRequest){guideLoading=false;guideControls(data.message||'Import annulé.');}};
 function guidePoint(e){return G.point(guideTrace.getBoundingClientRect(),sw,sh,e.clientX,e.clientY);}
 guideTrace.addEventListener('pointerdown',e=>{
  if(!guideDraft||guideLoading||guideDrag||guideDraft.regions.length>=G.MAX)return;
