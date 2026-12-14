@@ -55,7 +55,7 @@ public final class GuideScanService extends AccessibilityService {
     @Override public boolean onUnbind(android.content.Intent intent){stop();if(instance==this)instance=null;return super.onUnbind(intent);}
     @Override public void onDestroy(){stop();if(instance==this)instance=null;super.onDestroy();}
     private void begin(String target,int request,int width,int height){
-        stop();active=request;w=width;h=height;screen=target;started=SystemClock.uptimeMillis();stable=0;last="";
+        stop();active=request;w=width;h=height;screen=target;started=SystemClock.elapsedRealtime();stable=0;last="";
         response="{\"status\":\"pending\"}";responseRequest=request;
         if("home".equals(screen)&&!performGlobalAction(GLOBAL_ACTION_HOME)){finish("error",null,"Impossible d’afficher l’accueil.");return;}
         handler.postDelayed(tick,1000);
@@ -71,7 +71,7 @@ public final class GuideScanService extends AccessibilityService {
     }
     private void sample(){
         if(active==0)return;
-        if(SystemClock.uptimeMillis()-started>=LIMIT_MS){finish("error",null,"Aucune position exploitable exposée par Android. Conserver les repères existants ou utiliser une capture.");return;}
+        if(SystemClock.elapsedRealtime()-started>=LIMIT_MS){finish("error",null,"Aucune position exploitable exposée par Android. Conserver les repères existants ou utiliser une capture.");return;}
         try{
             PowerManager power=getSystemService(PowerManager.class);
             KeyguardManager keyguard=getSystemService(KeyguardManager.class);
@@ -99,7 +99,7 @@ public final class GuideScanService extends AccessibilityService {
             if(!pkg.equals(locked?SYSTEM:HOME))return new JSONArray();
             Budget budget=new Budget();
             collect(root,locked,false,rectangles,budget,0);
-            if(budget.sensitive||budget.wrongPage)return new JSONArray();
+            if(budget.sensitive||budget.wrongPage||rectangles.isEmpty())return new JSONArray();
         }finally{if(root!=null)root.recycle();}
         // On home only, supplement with the small visible SystemUI status-bar regions.
         if(!locked){

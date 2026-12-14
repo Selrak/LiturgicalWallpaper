@@ -451,7 +451,7 @@ $('newImage').addEventListener('click',()=>{const d=menu;$('editMenu').hidden=tr
 document.querySelectorAll('[data-picker]').forEach(b=>b.addEventListener('click',()=>{
  if(!picker||busy)return;pending=picker;closePicker();setBusy(true);Native.pick(b.dataset.picker);
 }));
-let guideHistory=null,guideSelected=-1,guideForceNew=false,guideScanTimer=null,guideScanRequest=0;
+let guideHistory=null,guideSelected=-1,guideForceNew=false,guideScanTimer=null,guideScanRequest=0,guideScanDeadline=0;
 function showGuideOverlay(){
  const g=guideOverlay.getContext('2d');g.clearRect(0,0,sw,sh);
  const p=draft&&guides[draft.dest.screen];
@@ -506,7 +506,7 @@ function openGuides(){
 }
 function stopGuideScan(){
  if(guideScanTimer!==null){clearInterval(guideScanTimer);guideScanTimer=null;}
- const request=guideScanRequest;guideScanRequest=0;
+ const request=guideScanRequest;guideScanRequest=0;guideScanDeadline=0;
  if(request)try{Native.cancelGuideScan(request);}catch{}
 }
 function closeGuides(){
@@ -559,7 +559,7 @@ function pollGuideScan(){
  if(!guideDraft||!guideScanRequest){stopGuideScan();return;}
  try{
   const result=JSON.parse(Native.guideScanResult(guideScanRequest));
-  if(result.status==='pending')return;
+  if(result.status==='pending'){if(Date.now()>guideScanDeadline){stopGuideScan();guideControls('Délai de détection dépassé ; repères conservés.');}return;}
   stopGuideScan();
   if(result.status==='done'&&Array.isArray(result.regions)&&result.regions.length){
    guideEdit(result.regions);guideControls('Proposition Android : '+guideHistory.current.length+' zone(s), à vérifier et corriger. Annulable.');
@@ -576,7 +576,7 @@ $('guideDetect').addEventListener('click',()=>{
   }
   const screen=draft.dest.screen,help=screen==='home'?'Android va afficher l’accueil. Attendre quelques secondes puis revenir à Fond liturgique via les applications récentes.':'Dans les 40 secondes, verrouiller le téléphone, rallumer l’écran sans le déverrouiller, attendre quelques secondes, puis déverrouiller et revenir ici. Ne pas afficher le clavier du code avant la lecture.';
   if(!confirm(help+' Les positions proposées remplaceront uniquement le brouillon des repères et pourront être annulées.'))return;
-  guideScanRequest=++guideEpoch;
+  guideScanRequest=++guideEpoch;guideScanDeadline=Date.now()+45000;
   if(!Native.startGuideScan(screen,guideScanRequest)){stopGuideScan();guideControls('Service d’accessibilité indisponible.');return;}
   guideControls('Détection en cours · '+help);guideScanTimer=setInterval(pollGuideScan,500);
  }catch(e){stopGuideScan();guideControls(e.message);}

@@ -5,7 +5,7 @@
   if(!a||!b||![a.x,a.y,b.x,b.y].every(finite))return null;
   const x=clamp(Math.min(a.x,b.x)),y=clamp(Math.min(a.y,b.y));
   const w=clamp(Math.max(a.x,b.x))-x,h=clamp(Math.max(a.y,b.y))-y;
-  return w>=.008&&h>=.008?{x,y,w,h}:null;
+  return w>=.008-1e-10&&h>=.008-1e-10?{x,y,w,h}:null;
  }
  function profile(raw){
   const regions=Array.isArray(raw?.regions)?raw.regions.slice(0,MAX).flatMap(r=>{
@@ -38,7 +38,7 @@
  function history(regions=[]){return {past:[],current:copy(regions),future:[]};}
  function change(h,regions){
   const next=profile({regions}).regions;
-  if(JSON.stringify(next)===JSON.stringify(h.current))return h;
+  if(next.length===h.current.length&&next.every((r,i)=>['x','y','w','h'].every(k=>Math.abs(r[k]-h.current[i][k])<1e-9)))return h;
   return {past:[...h.past.slice(-49),copy(h.current)],current:copy(next),future:[]};
  }
  function undo(h){return h.past.length?{past:h.past.slice(0,-1),current:copy(h.past.at(-1)),future:[copy(h.current),...h.future]}:h;}
@@ -67,7 +67,7 @@
   const a=copy(regions),p=drag.end;
   if(drag.kind==='new'){const q=rect(drag.start,p);if(q&&a.length<MAX)a.push(q);}
   else if(drag.kind==='move')a[drag.index]=move(drag.original,p.x-drag.start.x,p.y-drag.start.y);
-  else if(drag.kind==='resize')a[drag.index]=resize(drag.original,drag.corner,p);
+  else if(drag.kind==='resize'){const [,x,y]=corners(drag.original).find(c=>c[0]===drag.corner);a[drag.index]=resize(drag.original,drag.corner,{x:x+p.x-drag.start.x,y:y+p.y-drag.start.y});}
   return a;
  }
  return {MAX,rect,profile,normalize,point,inside,compatible,draw,history,change,undo,redo,move,resize,corners,hit,preview};
