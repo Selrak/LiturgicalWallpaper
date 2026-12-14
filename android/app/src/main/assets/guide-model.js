@@ -106,5 +106,8 @@
   return {...layout,[id]:slot};
  }
  function nearestSlot(points,x,y){return points.reduce((best,p)=>!best||Math.hypot(p.x-x,p.y-y)<Math.hypot(best.x-x,best.y-y)?p:best,null)?.i;}
- return {MAX,rect,profile,normalize,point,inside,compatible,draw,history,change,undo,redo,move,resize,corners,hit,preview,viewport,zoomView,tools,toolLayout,grid,snapTool,nearestSlot};
+ const RETURN_MS=100;
+ function returnProgress(elapsed){const t=Math.max(0,Math.min(1,elapsed/RETURN_MS));return 1-(1-t)**3;}
+ function interpolate(from,to,t,keys=['x','y','z']){const out={...to};for(const k of keys)out[k]=from[k]+(to[k]-from[k])*t;return out;}
+ return {MAX,rect,profile,normalize,point,inside,compatible,draw,history,change,undo,redo,move,resize,corners,hit,preview,viewport,zoomView,tools,toolLayout,grid,snapTool,nearestSlot,RETURN_MS,returnProgress,interpolate};
 });

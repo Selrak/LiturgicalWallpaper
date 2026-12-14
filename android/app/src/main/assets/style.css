@@ -134,5 +134,5 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 
 /* Reserve only touch initiation at the system navigation edge, not image area. */
 .editorBottom{bottom:max(24px,calc(var(--editor-edge,24px) + 4px),env(safe-area-inset-bottom))}
-#guideTools .guideTool:not(.dragging){transition:left 180ms ease-out,top 180ms ease-out}
+#guideTools .guideTool:not(.dragging){transition:left 100ms ease-out,top 100ms ease-out}
 @media (prefers-reduced-motion:reduce){#guideTools .guideTool:not(.dragging){transition:none}}
