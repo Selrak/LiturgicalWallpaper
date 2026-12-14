@@ -162,5 +162,32 @@
     "paris": "28/28",
     "typecheck": "success",
     "warning": "tslib missing during declaration generation; non-blocking"
+  },
+  "follow_up_2026_12_14": {
+    "status": "implemented_pending_ci",
+    "paris_data_correction": {
+      "key": "louise_de_marillac_religious",
+      "operation": "remove_paris_date_override",
+      "old_date": "03-15",
+      "inherited_date": "05-09",
+      "rank": "OPTIONAL_MEMORIAL_12",
+      "sources": [
+        "https://www.aelf.org/2026-05-09/france/messe",
+        "https://dioceseparis.fr/parcours-even-fondation-notre-dame.html"
+      ],
+      "caveat": "Décret particulier parisien non retrouvé ; adoption approuvée par l'utilisateur sur les sources concordantes."
+    },
+    "application_scope": {
+      "key": "dedication_of_consecrated_churches",
+      "operation": "exclude_from_diocesan_bundle_before_resolution",
+      "source": "https://dioceseparis.fr/sans-eglise-vivante-pas-besoin-d.html",
+      "note": "Ne pas modifier France ou le propre Romcal Paris pour cette condition liée à une église particulière ; ne pas supprimer les associations sauvegardées."
+    },
+    "unchanged": [
+      "Newman",
+      "Geneviève",
+      "Notre-Dame"
+    ],
+    "tests": "Exact legacy SHA-256 reconstructed; compare all 14976 dates/definitions/impediments and hourly phases with two intended differences only."
   }
 }

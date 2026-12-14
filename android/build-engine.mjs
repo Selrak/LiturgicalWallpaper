@@ -25,7 +25,9 @@ function loadBundle(source){
  vm.runInContext(source,ctx);
  return ctx.Liturgical;
 }
-await esbuild.build({...bundleOptions,outfile});
+await esbuild.build({...bundleOptions,define:{__LEGACY_PARIS_AUDIT__:'false'},outfile});
+const legacyBuild=await esbuild.build({...bundleOptions,define:{__LEGACY_PARIS_AUDIT__:'true'},write:false});
+const legacy=loadBundle(legacyBuild.outputFiles[0].text);
 const e=loadBundle(readFileSync(outfile,'utf8'));
 assert.equal((await e.day('2027-01-03'))[0].id,'epiphany_of_the_lord');
 assert.equal((await e.day('2027-01-04'))[0].id,'genevieve_of_paris_virgin');
@@ -199,22 +201,47 @@ assert.equal(fixture.impeded('2022-01-01').find(d=>d.id==='sylvester_i_pope').bl
 console.log('Dates de Paris, omissions, reports, cache et changement d’année civile vérifiés.');
 console.log('Paris/France origin smoke tests OK.');
 console.log('Bundle browser smoke tests OK; '+defs.length+' definitions.');
-// Differential test against the exact V0.7.2 distributed APK.
-const baseline=createHash('sha256');baseline.update(JSON.stringify(e.definitions()));
-let compared=0,evenings=0;
+// Compare the exact historical calendar (digest checked independently) against
+// the two approved changes. No other definition, resolved day or impediment may differ.
+const louise='louise_de_marillac_religious',dedication='dedication_of_consecrated_churches';
+const exclude=new Set([louise,dedication]);
+const unchanged=items=>items.filter(d=>!exclude.has(d.id));
+const same=(a,b,message)=>assert.equal(JSON.stringify(a),JSON.stringify(b),message);
+const oldDefs=legacy.definitions();
+assert.ok(oldDefs.some(d=>d.id===dedication),'Legacy conditional church dedication absent');
+assert.ok(defs.every(d=>d.id!==dedication),'Conditional church dedication leaked into catalogue');
+const oldLouise=oldDefs.find(d=>d.id===louise),newLouise=defs.find(d=>d.id===louise);
+assert.equal(oldLouise.dateDef.month,3);assert.equal(oldLouise.dateDef.date,15);
+assert.equal(newLouise.dateDef.month,5);assert.equal(newLouise.dateDef.date,9);
+assert.equal(newLouise.precedence,oldLouise.precedence);assert.equal(newLouise.name,oldLouise.name);
+same(unchanged(defs),unchanged(oldDefs),'Unrelated definitions changed');
+const baseline=createHash('sha256');baseline.update(JSON.stringify(oldDefs));
+let compared=0,evenings=0,changedDates=0,legacyDedicationDays=0,legacyDedicationBlocked=0;
 for(let t=Date.UTC(2000,0,1);t<Date.UTC(2041,0,1);t+=864e5){
- const date=new Date(t).toISOString().slice(0,10),days=e.day(date);
- baseline.update(JSON.stringify([date,days,e.impeded(date)]));compared++;
+ const date=new Date(t).toISOString().slice(0,10),days=e.day(date),oldDays=legacy.day(date);
+ const blocked=e.impeded(date),oldBlocked=legacy.impeded(date);
+ baseline.update(JSON.stringify([date,oldDays,oldBlocked]));compared++;
+ same(unchanged(days),unchanged(oldDays),date+' unrelated resolved celebrations');
+ same(unchanged(blocked),unchanged(oldBlocked),date+' unrelated impediments');
+ assert.ok(days.every(d=>d.id!==dedication)&&blocked.every(d=>d.id!==dedication),date+' conditional dedication leaked');
+ if(oldDays.some(d=>d.id===dedication))legacyDedicationDays++;
+ if(oldBlocked.some(d=>d.id===dedication))legacyDedicationBlocked++;
+ for(const d of [...days,...blocked])if(d.id===louise)assert.ok(date.endsWith('-05-09'),date+' Louise wrong date');
+ if(JSON.stringify([days,blocked])!==JSON.stringify([oldDays,oldBlocked])){changedDates++;assert.ok(/-(03-15|05-09|10-\d\d)$/.test(date),date+' unexpected changed date');}
  const disabled=e.at(date,'23:59',{enabled:false});
  assert.strictEqual(disabled.days,days,date);assert.equal(disabled.date,date);
- const view=e.at(date,'18:00',{enabled:true});
+ const view=e.at(date,'18:00',{enabled:true}),oldView=legacy.at(date,'18:00',{enabled:true});
+ same([view.date,view.phase,view.reason,unchanged(view.days)],[oldView.date,oldView.phase,oldView.reason,unchanged(oldView.days)],date+' hourly resolution changed');
  assert.ok(view.days.length,date);
  if(view.phase==='first-vespers'){evenings++;assert.strictEqual(view.days,e.day(view.date));assert.notEqual(view.date,date);}
  assert.strictEqual(e.day(date),days,date+' immutable day cache');
 }
 assert.equal(compared,14976);
-assert.equal(baseline.digest('hex'),'f0d67bd6c354d08dbc7b5204f9b9db3c6b106eedc5bcabb7e536290cdc7b2599','V0.7.2 full definitions, days, impediments');
-console.log('V0.7.2 differential: '+compared+' civil dates, definitions and impediments identical; '+evenings+' first-vespers evenings.');
+assert.equal(baseline.digest('hex'),'f0d67bd6c354d08dbc7b5204f9b9db3c6b106eedc5bcabb7e536290cdc7b2599','Exact V0.7.2 baseline reconstructed');
+assert.equal((await e.upcoming('day:'+louise,'2026-01-01')).occurrence.date,'2026-05-09');
+assert.equal((await e.upcoming('day:'+dedication,'2026-01-01')).occurrence,null);
+assert.ok(e.day('2027-06-01').some(d=>d.id==='dedication_of_the_notre_dame_de_paris_cathedral_paris_france'));
+console.log('Paris audit differential: '+compared+' dates; '+changedDates+' changed dates; '+legacyDedicationDays+' legacy selectable dedication days; '+legacyDedicationBlocked+' legacy blocked dedication dates; '+evenings+' first-vespers evenings. Exact historical digest verified, no unrelated differences.');
 const eveningCases=[
  ['2026-12-24','nativity_of_the_lord','first-vespers'],
  ['2023-12-24','nativity_of_the_lord','first-vespers'],

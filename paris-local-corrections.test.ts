@@ -14,6 +14,7 @@ const den = 'denis_of_paris_bishop';
 const leo = 'john_leonardi_priest';
 const por = 'martin_de_porres_religious';
 const newman = 'john_henry_newman_priest';
+const louise = 'louise_de_marillac_religious';
 const cache = new Map<number, Promise<LiturgicalDay[]>>();
 async function days(date: string): Promise<LiturgicalDay[]> {
   const year = Number(date.slice(0, 4));
@@ -68,6 +69,20 @@ describe('Paris corrections 2026-12', () => {
   });
   test('Newman is not automatically transferred to October 10', async () => {
     expect((await days('2028-10-10')).some((d) => d.id === newman)).toBe(false);
+  });
+  test.each(['2026-05-09','2028-05-09'])('Louise inherits the French May 9 date on %s', async (date) => {
+    const day = (await days(date)).find((d) => d.id === louise);
+    expect(day?.precedence).toBe(Precedences.OptionalMemorial_12);
+    expect(day?.name).toBeTruthy();
+    expect((await days(date.slice(0,4)+'-03-15')).some((d) => d.id === louise)).toBe(false);
+  });
+  test('Louise retains ordinary Sunday omission and is not transferred', async () => {
+    const calendar = Object.values(await paris.generateCalendar(2027)).flat();
+    expect(calendar.some((d) => d.id === louise)).toBe(false);
+  });
+  test('French calendar still offers Louise in May', async () => {
+    const calendar = Object.values(await france.generateCalendar(2028)).flat();
+    expect(calendar.find((d) => d.id === louise)?.date).toBe('2028-05-09');
   });
   test('unknown-date church dedication is not the default main celebration', async () => {
     expect((await days('2027-10-31'))[0].id).not.toBe('dedication_of_consecrated_churches');
