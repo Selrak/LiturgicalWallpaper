@@ -56,7 +56,7 @@ public final class AutomationJob extends JobService {
             handler.postDelayed(r.timeout,30000);r.web.loadUrl(ORIGIN+"/automation.html");return true;
         }catch(Exception e){handler.post(()->finish(r,"Initialisation : "+e,true));return true;}
     }
-    final class Bridge {
+    public final class Bridge {
         final Run r; Bridge(Run r){this.r=r;}
         @JavascriptInterface public String input(){try{return new JSONObject().put("library",r.snapshot).put("date",r.nowDate).put("time",r.nowTime).put("test",r.test).toString();}catch(Exception e){return "{}";}}
         @JavascriptInterface public void failure(String message){handler.post(()->finish(r,"Calcul : "+message,false));}
@@ -83,13 +83,13 @@ public final class AutomationJob extends JobService {
     void finish(Run r,String message,boolean retry){
         if(runs.get(r.p.getJobId())!=r||r.stopped)return;
         runs.remove(r.p.getJobId());r.close();
-        AutomationSchedule.log(this,r.due,r.test?"test "+r.kind:"réel",message);
+        AutomationSchedule.log(this,r.due,r.test?"test "+r.kind:"réel "+r.kind,message);
         if(!r.test)AutomationSchedule.realRunning=false;
         jobFinished(r.p,retry);
-        if(!r.test&&!retry)handler.post(()->AutomationSchedule.ensure(this,false));
+        if(!r.test&&!retry)handler.post(()->AutomationSchedule.nextAfterRun(this));
     }
     @Override public boolean onStopJob(JobParameters p){
-        Run r=runs.remove(p.getJobId());if(r!=null){r.stopped=true;r.close();AutomationSchedule.log(this,r.due,r.test?"test "+r.kind:"réel","Interrompu par Android");}
+        Run r=runs.remove(p.getJobId());if(r!=null){r.stopped=true;r.close();AutomationSchedule.log(this,r.due,r.test?"test "+r.kind:"réel "+r.kind,"Interrompu par Android");}
         if(p.getJobId()==AutomationSchedule.REAL)AutomationSchedule.realRunning=false;
         return true;
     }

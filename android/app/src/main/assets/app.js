@@ -412,19 +412,32 @@ for(const evt of ['pointerup','pointercancel','lostpointercapture'])canvas.addEv
 window.onSystemBack=()=>{if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(menu){$('editMenu').hidden=true;menu=null;return true;}if(draft){closeEditor();return true;}return false;};
 const prefControls={prefMissing:'missing',prefTraditional:'traditional',prefSubdivisions:'subdivisions',prefGold:'gold',prefThemeSelection:'themeSelection',prefVespers:'vespers'};
 function showAutomation(){try{const a=JSON.parse(Native.automationStatus());$('automationLog').textContent=a.text||'Aucune exécution enregistrée.';}catch(e){$('automationLog').textContent=e.message;}}
-function showPrefs(){showAutomation();for(const [id,p] of Object.entries(prefControls))$(id).checked=M.pref(state,p);$('vespersTime').value=M.vespersTime(state);$('vespersTime').disabled=busy||!M.pref(state,'vespers');}
+function showPrefs(){showAutomation();if(!$('automationDate').dataset.initialized){try{suggestTestDate();$('automationDate').dataset.initialized='true';}catch{}}for(const [id,p] of Object.entries(prefControls))$(id).checked=M.pref(state,p);$('vespersTime').value=M.vespersTime(state);$('vespersTime').disabled=busy||!M.pref(state,'vespers');}
 $('preferences').addEventListener('click',()=>{if(!busy){showPrefs();$('preferencesDialog').hidden=false;}});
+function suggestTestDate(){
+ const base=new Date(dateNow()+'T12:00:00');
+ for(let i=0;i<32;i++){
+  const d=new Date(base);d.setDate(d.getDate()+i+($('automationKind').value==='midnight'?1:0));
+  const date=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  if($('automationKind').value==='midnight'||instant(date,M.vespersTime(state)).phase==='first-vespers'){$('automationDate').value=date;return;}
+ }
+ $('automationDate').value=dateNow();
+}
 $('automationDate').value=dateNow();
+$('automationKind').addEventListener('change',()=>{try{suggestTestDate();}catch(e){status(e.message);}});
 $('automationStart').addEventListener('click',()=>{
  const date=$('automationDate').value,kind=$('automationKind').value,delay=Number($('automationDelay').value);
  if(!date)return;
  if(kind==='vespers'&&!M.pref(state,'vespers')){status('Activer les premières vêpres avant ce test.');return;}
  try{
   const time=kind==='vespers'?M.vespersTime(state):'00:00';
-  const after=M.realPlan(state,instant(date,time),Liturgical,true);
-  const beforeDate=kind==='midnight'?new Date(new Date(date+'T12:00:00').getTime()-86400000):null;
-  const before=kind==='midnight'?M.realPlan(state,instant([beforeDate.getFullYear(),String(beforeDate.getMonth()+1).padStart(2,'0'),String(beforeDate.getDate()).padStart(2,'0')].join('-'),'23:59'),Liturgical,true):null;
-  const hint=before&&JSON.stringify(before.plan)===JSON.stringify(after.plan)?' Attention : les fonds avant et après sont identiques.':'';
+  const view=instant(date,time),after=M.realPlan(state,view,Liturgical,true);
+  if(kind==='vespers'&&view.phase!=='first-vespers')throw Error('Cette date ne comporte pas de transition de premières vêpres à cette heure. Choisir une autre date.');
+  const prev=new Date(date+'T'+time+':00');prev.setMinutes(prev.getMinutes()-1);
+  const previousDate=[prev.getFullYear(),String(prev.getMonth()+1).padStart(2,'0'),String(prev.getDate()).padStart(2,'0')].join('-');
+  const previousTime=String(prev.getHours()).padStart(2,'0')+':'+String(prev.getMinutes()).padStart(2,'0');
+  const before=M.realPlan(state,instant(previousDate,previousTime),Liturgical,true);
+  const hint=JSON.stringify(before.plan)===JSON.stringify(after.plan)?' Attention : les fonds avant et après sont identiques. Choisir deux images distinctes pour un test visuel.':'';
   if(!confirm('Programmer le test pour '+date+' à '+time+' (simulation), dans '+delay+' min ? Fermer ensuite l’application et observer les fonds avant de la rouvrir.'+hint))return;
   if(!Native.automationTest(date,kind,delay))throw Error('Planification refusée');
   showAutomation();

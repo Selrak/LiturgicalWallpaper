@@ -66,6 +66,7 @@ public class MainActivity extends Activity {
         images = new File(getFilesDir(), "images");
         images.mkdirs();
         store=new WallpaperStore(this,screenW,screenH);
+        getSharedPreferences("automation",MODE_PRIVATE).edit().putInt("screenW",screenW).putInt("screenH",screenH).apply();
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(22,25,30));
         if (android.os.Build.VERSION.SDK_INT >= 30) {

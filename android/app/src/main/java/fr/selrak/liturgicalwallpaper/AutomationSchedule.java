@@ -5,7 +5,7 @@ import android.os.PersistableBundle;
 import java.time.*;
 import org.json.*;
 
-final class AutomationSchedule {
+public final class AutomationSchedule {
     static final int REAL=901, TEST=902;
     static volatile boolean foreground=false;
     static volatile boolean realRunning=false;
@@ -32,7 +32,7 @@ final class AutomationSchedule {
     static boolean schedule(Context c,int id,long due,String kind,String date){
         PersistableBundle b=new PersistableBundle();b.putLong("due",due);b.putString("kind",kind);b.putString("date",date);
         JobInfo j=new JobInfo.Builder(id,new ComponentName(c,AutomationJob.class))
-            .setPersisted(true).setMinimumLatency(Math.max(0,due-System.currentTimeMillis())).setExtras(b).build();
+            .setPersisted(true).setMinimumLatency(Math.max(0,due-System.currentTimeMillis())).setOverrideDeadline(Math.max(0,due-System.currentTimeMillis())+15*60*1000L).setExtras(b).build();
         return scheduler(c).schedule(j)==JobScheduler.RESULT_SUCCESS;
     }
     static void ensure(Context c,boolean catchup){
@@ -46,9 +46,16 @@ final class AutomationSchedule {
                     long prior=old.getExtras().getLong("due");
                     if(prior<=now||prior==due)return;
                 }
-                if(!schedule(c,REAL,due,"réel",""))log(c,due,"réel","Planification refusée");
+                if(!schedule(c,REAL,due,catchup?"rattrapage":reasonFor(due),""))log(c,due,"réel","Planification refusée");
             }catch(Exception e){log(c,System.currentTimeMillis(),"réel","Planification : "+e);}
         }
+    }
+    static String reasonFor(long due){
+        return Instant.ofEpochMilli(due).atZone(ZoneId.systemDefault()).toLocalTime().equals(LocalTime.MIDNIGHT)?"minuit":"vêpres";
+    }
+    static void nextAfterRun(Context c){
+        synchronized(SCHEDULE_LOCK){try{long due=next(c);if(!schedule(c,REAL,due,reasonFor(due),""))log(c,due,"réel","Planification suivante refusée");}
+        catch(Exception e){log(c,System.currentTimeMillis(),"réel","Planification suivante : "+e);}}
     }
     static boolean test(Context c,String date,String kind,int minutes){
         LocalDate.parse(date);

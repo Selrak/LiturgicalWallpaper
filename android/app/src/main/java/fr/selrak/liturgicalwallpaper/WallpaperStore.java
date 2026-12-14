@@ -47,11 +47,15 @@ final class WallpaperStore {
         images=new File(context.getFilesDir(),"images");images.mkdirs();
     }
     static WallpaperStore forBackground(Context context){
-        android.view.WindowManager wm=(android.view.WindowManager)context.getSystemService(Context.WINDOW_SERVICE);
-        int w,h;
-        if(android.os.Build.VERSION.SDK_INT>=30){
-            android.graphics.Rect b=wm.getMaximumWindowMetrics().getBounds();w=b.width();h=b.height();
-        }else{android.util.DisplayMetrics m=new android.util.DisplayMetrics();wm.getDefaultDisplay().getRealMetrics(m);w=m.widthPixels;h=m.heightPixels;}
+        android.content.SharedPreferences p=context.getSharedPreferences("automation",MODE_PRIVATE);
+        int w=p.getInt("screenW",0),h=p.getInt("screenH",0);
+        // Same portrait rendering geometry as the last Activity, no window needed.
+        if(w<=0||h<=0){
+            android.hardware.display.DisplayManager dm=context.getSystemService(android.hardware.display.DisplayManager.class);
+            android.view.Display d=dm.getDisplay(android.view.Display.DEFAULT_DISPLAY);
+            if(d==null)throw new IllegalStateException("Écran indisponible");
+            android.util.DisplayMetrics m=new android.util.DisplayMetrics();d.getRealMetrics(m);w=Math.min(m.widthPixels,m.heightPixels);h=Math.max(m.widthPixels,m.heightPixels);
+        }
         return new WallpaperStore(context,w,h);
     }
     File imageFile(String id) throws IOException {
