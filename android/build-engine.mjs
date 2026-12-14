@@ -17,7 +17,7 @@ const outdir=resolve(here,'app/build/generated/romcalAssets');mkdirSync(outdir,{
 const outfile=resolve(outdir,'engine.js');
 const bundleOptions={
  entryPoints:[resolve(here,'engine-entry.mjs')],bundle:true,format:'iife',
- globalName:'Liturgical',platform:'browser',target:'es2022',
+ globalName:'Liturgical',platform:'browser',target:'es2022',define:{__LEGACY_PARIS_AUDIT__:'false'},
  alias:{'romcal-core':core,'romcal-paris':paris},legalComments:'inline',minify:true,
 };
 function loadBundle(source,label){
@@ -192,7 +192,7 @@ const boundaryBuild=await esbuild.build({
   }));
  }}],
 });
-const fixture=loadBundle(boundaryBuild.outputFiles[0].text);
+const fixture=loadBundle(boundaryBuild.outputFiles[0].text,'civil-year-boundary');
 const sylvester=(await fixture.upcoming('day:sylvester_i_pope','2021-12-30')).occurrence;
 assert.equal(sylvester.date,'2021-12-31');
 assert.equal(sylvester.moved.date,'2022-01-01');
