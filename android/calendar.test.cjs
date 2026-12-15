@@ -40,3 +40,21 @@ test('calendar refuses to apply when save fails',()=>{
  const f=fixture();f.ctx.openCalendar();f.options.onChange([], '2026-12-25');f.reject();f.ctx.confirmCalendar();
  assert.equal(f.commits,1);assert.equal(f.updates,0);assert.equal(f.$('date').value,'2026-12-14');assert.equal(f.$('calendarDialog').hidden,false);
 });
+
+test('seven O antiphons label only the proper Advent ferias; Christmas Eve and Sundays unchanged',()=>{
+ const expected=['O Sapientia','O Adonai','O Radix Jesse','O Clavis David','O Oriens','O Rex Gentium','O Emmanuel'];
+ const entries=expected.map((_,i)=>({id:'advent_december_'+(17+i),name:(17+i)+' décembre'}));
+ for(let i=0;i<entries.length;i++){assert.equal(C.antiphon(entries[i]),expected[i]);assert.equal(C.displayName(entries[i]),entries[i].name+' - '+expected[i]);}
+ for(const d of [{id:'advent_december_24',name:'24 décembre'},{id:'advent_4_sunday',name:'Quatrième dimanche de l’Avent',date:'2026-12-20'},{id:'advent_3_wednesday',name:'Mercredi de la troisième semaine de l’Avent'},{id:'other',name:'Autre',date:'2026-12-17'}]){
+  assert.equal(C.antiphon(d),'');assert.equal(C.displayName(d),d.name);
+ }
+ assert.equal(M.search(entries,'clavis david',C.displayName)[0].entry,entries[3]);assert.equal(M.search(entries,'17 décembre',C.displayName)[0].entry,entries[0]);assert.equal(entries[0].name,'17 décembre');
+});
+test('antiphon suffix uses a real italic element, without changing provenance or original name',()=>{
+ const ctx={M,CalendarModel:C,document:{createElement:tag=>({tag,textContent:''})}};
+ vm.createContext(ctx);vm.runInContext(src.slice(src.indexOf('function displayName(d)'),src.indexOf('function badge(d)')),ctx);
+ const el={textContent:'',children:[],append(...parts){this.children.push(...parts);}};
+ const d={id:'advent_december_17',name:'17 décembre'};
+ ctx.writeDisplayName(el,d);assert.equal(el.textContent,'17 décembre');assert.equal(el.children[0],' - ');assert.equal(el.children[1].tag,'em');assert.equal(el.children[1].textContent,'O Sapientia');assert.equal(d.name,'17 décembre');
+ const sunday={id:'advent_4_sunday',name:'Quatrième dimanche de l’Avent'};const out={textContent:'',children:[],append(...p){this.children.push(...p);}};ctx.writeDisplayName(out,sunday);assert.equal(out.children.length,0);
+});

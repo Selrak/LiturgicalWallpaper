@@ -27,9 +27,15 @@ function commit(next){try{if(!Native.save(JSON.stringify(next)))throw Error('Éc
 function remember(){if(!ready)return;commit({...state,ui:{...state.ui,mode,date:$('date').value,time:$('time').value,query:$('search').value,direct:confirmedDirect,slot:slotKey(),optional:selected?.id||null,context:slotKey()}});}
 function setMode(m){mode=m;document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));$('dateBox').hidden=m!=='date';$('directBox').hidden=m!=='direct';$('today').hidden=m==='direct';++dateRequest;update(true);}
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{if(!busy)setMode(b.dataset.mode)}));
-function displayName(d){const p=M.provenance(d);return d.name+(p?' ('+p+')':'');}
+function displayName(d){const p=M.provenance(d);return CalendarModel.displayName(d)+(p?' ('+p+')':'');}
+function writeDisplayName(el,d){
+ el.textContent=d.name;
+ const suffix=CalendarModel.antiphon(d);
+ if(suffix){const em=document.createElement('em');em.textContent=suffix;el.append(' - ',em);}
+ const p=M.provenance(d);if(p)el.append(' ('+p+')');
+}
 function badge(d){const v=M.decoration(d,state);if(!v.letter&&!v.emptyDisc&&!d.kind)return null;const el=document.createElement('span');el.className='rankDisc';el.textContent=v.letter;el.style.backgroundColor=v.bg;el.style.color=v.fg;el.title=v.title;return el;}
-function textWithBadge(el,d){const b=badge(d);if(b)el.append(b);const s=document.createElement('span');s.className='entryText';s.textContent=displayName(d);el.append(s);}
+function textWithBadge(el,d){const b=badge(d);if(b)el.append(b);const s=document.createElement('span');s.className='entryText';writeDisplayName(s,d);el.append(s);}
 function appendReason(parent,id,fragments){
  const reason=document.createElement('span');reason.className='matchReason';
  reason.append('Romcal : ');
@@ -57,7 +63,7 @@ function appendEntry(list,entry,idFragments=[],direct=false,options=null){
  if(entry.blocked){button.disabled=true;button.classList.add('impeded');}
  const disc=badge(entry);if(disc)button.append(disc);
  const content=document.createElement('span');content.className='resultContent';
- const name=document.createElement('span');name.className='entryText';name.textContent=displayName(entry);
+ const name=document.createElement('span');name.className='entryText';writeDisplayName(name,entry);
  const category=M.category(entry.key);if(category){const em=document.createElement('em');em.textContent=category==='traditional'?' (traditionnel)':' (non officiel)';name.append(em);}
  content.append(name);
  if(entry.kind||direct)addDetail(content,entry.genericDate||M.genericDate(entry),'genericDate');
@@ -79,7 +85,7 @@ function appendEntry(list,entry,idFragments=[],direct=false,options=null){
 }
 function setDirect(){
  if(mode!=='direct')return;
- const results=M.search(all.filter(e=>M.available(state,e.key)),$('search').value),list=document.createDocumentFragment();
+ const results=M.search(all.filter(e=>M.available(state,e.key)),$('search').value,CalendarModel.displayName),list=document.createDocumentFragment();
  resultButtons=new Map();
  for(const {entry,idFragments} of results)appendEntry(list,entry,idFragments,true);
  $('searchResults').replaceChildren(list);
@@ -218,7 +224,7 @@ function present(d,apply=false){
   const source=contextSlots(datedContext.days[0]);const index=source.findIndex(e=>e.key===d.key);
   if(index>=0)choices=source.slice(index);
  }
- $('imageTarget').textContent=d?displayName(d):'Choisir un élément dans la liste.';
+ if(d)writeDisplayName($('imageTarget'),d);else $('imageTarget').textContent='Choisir un élément dans la liste.';
  if(mode!=='direct')renderDated();
  renderPreviews();remember();if(apply)applyEffective();
 }

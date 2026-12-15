@@ -28,10 +28,10 @@
  function find(state,screen,slots){for(const slot of slots){const r=state.associations[key(screen,slot)];if(valid(r))return {slot,record:r};}return null;}
  function orderedSlots(slots,selected){const i=slots.indexOf(selected);return i<0?[]:slots.slice(i);}
  function normalize(s){return String(s||'').toLocaleLowerCase('fr').normalize('NFD').replace(/\p{Diacritic}/gu,'').trim();}
- function search(items,query){
+ function search(items,query,nameFor=entry=>entry.name){
   const q=normalize(query).replace(/\s+/g,' '),parts=q.split(' ').filter(Boolean);
   return items.flatMap(entry=>{
-   const name=normalize(entry.name),id=normalize(entry.id);
+   const name=normalize(nameFor(entry)),id=normalize(entry.id);
    const idFragments=parts.filter(fragment=>!name.includes(fragment));
    if(!idFragments.every(fragment=>id.includes(fragment)))return [];
    return [{entry,idFragments,priority:idFragments.length?2:name.includes(q)?0:1}];
