@@ -14,10 +14,14 @@ import android.text.style.StyleSpan;
 import android.util.TypedValue;
 import android.widget.RemoteViews;
 
-public final class ProbeWidget extends AppWidgetProvider {
+public class ProbeWidget extends AppWidgetProvider {
  static SharedPreferences prefs(Context c){return c.getSharedPreferences("probe",Context.MODE_PRIVATE);}
  static ComponentName component(Context c){return new ComponentName(c,ProbeWidget.class);}
- static int[] ids(Context c){return AppWidgetManager.getInstance(c).getAppWidgetIds(component(c));}
+ static int[] ids(Context c){
+  AppWidgetManager m=AppWidgetManager.getInstance(c);
+  int[] a=m.getAppWidgetIds(component(c)),b=m.getAppWidgetIds(new ComponentName(c,NativeProbeWidget.class));
+  int[] all=java.util.Arrays.copyOf(a,a.length+b.length);System.arraycopy(b,0,all,a.length,b.length);return all;
+ }
  static CharSequence styled(String s){
   int i=s.indexOf(" - O ");int start=i>=0?i+3:s.startsWith("O ")?0:-1;
   if(start<0)return s;
@@ -42,6 +46,7 @@ public final class ProbeWidget extends AppWidgetProvider {
  }
  @Override public void onAppWidgetOptionsChanged(Context c,AppWidgetManager m,int id,Bundle options){m.updateAppWidget(id,views(c));}
  @Override public void onDisabled(Context c){
+  if(ids(c).length>0)return;
   c.getSystemService(JobScheduler.class).cancel(ProbeModel.JOB_ID);
   prefs(c).edit().putBoolean("pending",false).putString("result","Widget retiré ; test annulé.").apply();
  }

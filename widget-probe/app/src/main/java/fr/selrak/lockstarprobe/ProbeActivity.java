@@ -50,8 +50,8 @@ public final class ProbeActivity extends Activity {
    v.setPadding(in.left,in.top,in.right,in.bottom);return i;
   });
   scroll.addView(content);setContentView(scroll);
-  text("Test LockStar · 0.1.0",23);
-  text("Ajouter « Intitulé liturgique (test) » via LockStar → App Widgets. Le fond est transparent. Aucun changement de fond d’écran ou de calendrier.",15);
+  text("Test LockStar · 0.2.0",23);
+  text("Essayer « Intitulé natif (test 2×1) » dans Ajouter des widgets sous l’horloge Samsung (hors LockStar). Le widget flottant reste disponible. Le fond est transparent. Aucun changement de fond d’écran ou de calendrier.",15);
   sample=choice("Texte de référence",ProbeModel.SAMPLES,ProbeModel.bounded(p.getInt("sample",0),ProbeModel.SAMPLES.length,0));
   String[] sizes=new String[ProbeModel.SIZES.length];for(int i=0;i<sizes.length;i++)sizes[i]=ProbeModel.SIZES[i]+" sp";
   size=choice("Taille",sizes,ProbeModel.bounded(p.getInt("size",3),sizes.length,3));
@@ -65,7 +65,7 @@ public final class ProbeActivity extends Activity {
  }
  private void apply(boolean schedule){
   int count=ProbeWidget.ids(this).length;
-  if(schedule&&count==0){Toast.makeText(this,"Ajouter d’abord le widget dans LockStar.",Toast.LENGTH_LONG).show();showStatus();return;}
+  if(schedule&&count==0){Toast.makeText(this,"Ajouter d’abord un des widgets de test.",Toast.LENGTH_LONG).show();showStatus();return;}
   JobScheduler js=getSystemService(JobScheduler.class);js.cancel(ProbeModel.JOB_ID);
   int selected=sample.getSelectedItemPosition();
   long token=System.currentTimeMillis();
@@ -91,6 +91,9 @@ public final class ProbeActivity extends Activity {
   StringBuilder s=new StringBuilder("Diagnostic\nWidgets actifs : "+ids.length);
   for(int id:ids){
    Bundle o=m.getAppWidgetOptions(id);
+   android.appwidget.AppWidgetProviderInfo info=m.getAppWidgetInfo(id);
+   s.append("\nType : ").append(info!=null&&info.provider.getClassName().endsWith("NativeProbeWidget")?"natif":"flottant");
+   if(android.os.Build.VERSION.SDK_INT>=31)s.append(" ; tailles : ").append(o.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES));
    s.append("\n#").append(id).append(" : ").append(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)).append("–").append(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)).append(" × ").append(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)).append("–").append(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)).append(" dp ; hôte ").append(o.getInt(AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY,0));
   }
   s.append("\n").append(p.getString("result","Pas encore de test.")).append("\nLancé : ").append(time(p.getLong("requested",0))).append("\nExécution : ").append(time(p.getLong("ran",0)));
