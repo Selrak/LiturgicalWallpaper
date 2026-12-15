@@ -22,7 +22,7 @@ public final class ProbeActivity extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(Color.rgb(250,248,245));
   root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(16),dp(18),dp(16));scroll.addView(root);setContentView(scroll);
   if(Build.VERSION.SDK_INT>=30)scroll.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets in=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(in.left,in.top,in.right,in.bottom);return i;});
-  text("Test Notification liturgique · 0.3.0",23);
+  text("Test Notification liturgique · 0.3.1",23);
   text("Prototype indépendant : exemples fixes, pas de calcul liturgique ni changement de fond. La flèche de la notification développe les détails ; toucher le corps ouvre cette application. Le classement et le verrouillage dépendent de Samsung.",15);
   String[] names=new String[ProbeModel.SAMPLES.length];for(int i=0;i<names.length;i++)names[i]=ProbeModel.SAMPLES[i].title;
   sample=choice("Exemple",names,p.getInt("sample",0));mode=choice("Rendu du disque",ProbeModel.MODES,p.getInt("mode",0));channel=choice("Canal",ProbeModel.CHANNELS,p.getInt("channel",0));
@@ -66,12 +66,7 @@ public final class ProbeActivity extends Activity {
   if(!Notice.post(this)){p.edit().putBoolean("enabled",false).putString("result","Publication refusée (permission ou canal).").commit();Reminder.cancel(this);show();return;}
   Reminder.schedule(this);
   if(delayed){
-   PersistableBundle extras=new PersistableBundle();extras.putLong("token",token);
-   p.edit().putBoolean("pending",true).putString("result","Test planifié.").commit();
-   try{
-    JobInfo job=new JobInfo.Builder(ProbeModel.JOB,new ComponentName(this,ProbeJob.class)).setMinimumLatency(ProbeModel.DELAY).setOverrideDeadline(ProbeModel.DEADLINE).setExtras(extras).build();
-    if(getSystemService(JobScheduler.class).schedule(job)!=JobScheduler.RESULT_SUCCESS)throw new IllegalStateException();
-   }catch(RuntimeException e){p.edit().putBoolean("pending",false).putString("result","Planification refusée.").commit();}
+   ProbeSchedule.change(this,token);
   }else p.edit().putString("result","Publication envoyée — "+ProbeModel.CHANGE_MODES[action]).commit();
   show();
  }
