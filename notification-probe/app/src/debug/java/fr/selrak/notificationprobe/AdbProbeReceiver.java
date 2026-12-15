@@ -46,11 +46,16 @@ public final class AdbProbeReceiver extends BroadcastReceiver {
     .put("notificationWhen",n.when).put("postTime",sb.getPostTime()).put("channel",n.getChannelId())
     .put("category",n.category==null?"":n.category).put("priority",n.priority).put("ongoing",(n.flags&Notification.FLAG_ONGOING_EVENT)!=0)
     .put("smallType",small==null?-1:small.getType()).put("largeType",large==null?-1:large.getType());
-   if(small!=null&&small.getType()==Icon.TYPE_BITMAP)o.put("smallDigest",digest(small.getBitmap()));
+   if(small!=null&&small.getType()==Icon.TYPE_BITMAP)o.put("smallDigest",digest(render(c,small)));
    if(large!=null&&large.getType()==Icon.TYPE_BITMAP){
-    Bitmap b=large.getBitmap();o.put("largeColor",String.format("%08x",b.getPixel(b.getWidth()/2,b.getHeight()/4)));
+    Bitmap b=render(c,large);o.put("largeColor",String.format("%08x",b.getPixel(b.getWidth()/6,b.getHeight()/2)));
    }
   }return o;
+ }
+ private static Bitmap render(Context c,Icon icon){
+  Bitmap b=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888);
+  android.graphics.drawable.Drawable d=icon.loadDrawable(c);if(d==null)throw new IllegalStateException("icon missing");
+  d.setBounds(0,0,96,96);d.draw(new android.graphics.Canvas(b));return b;
  }
  private static String digest(Bitmap b)throws Exception{
   MessageDigest md=MessageDigest.getInstance("SHA-256");

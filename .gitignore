@@ -10,3 +10,6 @@ android/build/
 *.keystore
 *.p12
 *signing-secret.json
+
+android-test-results/
+android-test/__pycache__/
