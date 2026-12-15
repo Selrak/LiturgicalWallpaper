@@ -217,3 +217,25 @@ test('All Souls black without letter throughout presentation, engine data unchan
  const badge=require('node:vm').runInNewContext(src.slice(src.indexOf('function badge(d)'),src.indexOf('function textWithBadge'))+';badge',{M,state,document:{createElement:()=>({style:{}})}});
  const disc=badge(d);assert.equal(disc.className,'rankDisc');assert.equal(disc.textContent,'');assert.equal(disc.style.backgroundColor,'#171717');
 });
+
+test('privileged feria memorials inherit only contextual color, retaining engine data',()=>{
+ const s=M.migrate({});
+ const saint=Object.freeze({id:'saint',rank:'OPTIONAL_MEMORIAL',rankName:'mémoire facultative',optional:true,colors:Object.freeze([])});
+ for(const color of ['PURPLE','WHITE']){
+  const feria=Object.freeze({id:'feria',rank:'WEEKDAY',precedence:'PRIVILEGED_WEEKDAY_9',optional:false,colors:Object.freeze([color])});
+  const obligatory={...saint,id:'obligatory',rank:'MEMORIAL'};
+  const [f,d,o]=M.datedEntries(Object.freeze([feria,saint,obligatory]));
+  for(const entry of [d,o]){
+   assert.equal(M.isCommemoration(entry),true);assert.equal(M.colorFor(entry,s),color);
+   assert.equal(M.decoration(entry,s).letter,'m');assert.equal(M.decoration(entry,s).title,'mémoire facultative — commémoration uniquement');
+   assert.equal(M.themeColor(s,entry,entry),color);assert.deepEqual(entry.colors,[]);
+  }
+  assert.equal(M.colorFor(f,s),color);assert.equal(o.rank,'MEMORIAL');
+  const catalog={...saint,colors:['WHITE']};assert.equal(M.colorFor(catalog,s),'WHITE');assert.equal(M.isCommemoration(catalog),false);
+  assert.equal(M.colorFor(M.datedEntries([feria,catalog])[1],s),'WHITE');
+  assert.equal(M.colorFor(M.datedEntries([{...feria,precedence:'WEEKDAY_13'},saint])[1],s),'NEUTRAL');
+  assert.equal(M.colorFor(M.datedEntries([feria,{...saint,blocked:{}}])[1],s),'NEUTRAL');
+  assert.equal(M.colorFor(M.datedEntries([feria,{id:'holy_saturday',rank:'WEEKDAY',colors:[]}])[1],s),'NEUTRAL');
+ }
+ assert.deepEqual(saint.colors,[]);assert.equal(saint.commemorationColor,undefined);assert.equal(M.colorFor(saint,s),'NEUTRAL');
+});

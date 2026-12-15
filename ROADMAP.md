@@ -22,3 +22,6 @@ Référence physique : V0.11.5 validée et passage réel à minuit réussi. Dév
 - Les chantiers d'albums, import historique et sauvegarde complète ont des dépendances de modèle ; leur ordre est à confirmer avant implémentation.
 
 Sources internes : SPEC.MD §§28–43, audit.json, notification-probe/README.md et android-test/README.md sur experiment-notification. Ce tableau ne vaut pas validation physique ou autorisation de publier des PR externes.
+
+## Mise à jour V0.11.8
+Correctif de présentation des mémoires sur féries privilégiées (Pierre Canisius, 21 décembre) : couleur de la férie et disque m, libellé de commémoration, modèle commun réutilisable par notification ; couleurs brutes Romcal intactes. CI et validation physique à relever.

@@ -68,7 +68,7 @@ function appendEntry(list,entry,idFragments=[],direct=false,options=null){
  content.append(name);
  if(entry.kind||direct)addDetail(content,entry.genericDate||M.genericDate(entry),'genericDate');
  if(!direct&&!entry.kind){
-  addDetail(content,[M.decoration(entry,state).title,entry.optional&&entry.rank!=='OPTIONAL_MEMORIAL'?'Facultative':null].filter(Boolean).join(' · '),'genericDate');
+  addDetail(content,[M.decoration(entry,state).title,entry.optional&&entry.rank!=='OPTIONAL_MEMORIAL'&&!M.isCommemoration(entry)?'Facultative':null].filter(Boolean).join(' · '),'genericDate');
   if(entry.moved){addDetail(content,'Date initiale · '+formatDate(entry.moved.date),'dateLine');if(entry.moved.blocker)addDetail(content,'Empêchée par '+entry.moved.blocker,'dateLine');}
  }
  if(entry.blocked){
@@ -178,7 +178,7 @@ function refreshTheme(apply=true){
  if(apply)applyTheme();
 }
 function contextualEntries(days){
- const output=days.map(d=>({...d,key:'day:'+d.id}));
+ const output=M.datedEntries(days);
  const seen=new Set(output.map(d=>d.key));
  for(const day of days){
   for(const slot of contextSlots(day)){

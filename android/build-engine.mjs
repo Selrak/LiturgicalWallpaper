@@ -142,7 +142,24 @@ for(const d of [e.day('2026-11-02').find(d=>d.id===allSoulsId),defs.find(d=>d.id
  assert.equal(model.decoration(d,calendarState).bg,'#171717');assert.equal(model.decoration(d,calendarState).letter,'');
 }
 assert.equal(calendarModel.marker(calendarState,e,'2026-11-02','12:00',model).color,'#171717');
-console.log('Calendar markers: actual date/time, Vespers, Triduum, All Souls and preference verified.');
+// Verify contextual memorial colors against actual resolved dates, not season guesses.
+for(const [date,id,color] of [
+ ['2026-12-21','peter_canisius_priest','PURPLE'],
+ ['2027-03-17',null,'PURPLE'],
+ ['2026-12-29',null,'WHITE']
+]){
+ const days=e.at(date,'12:00').days,entries=model.datedEntries(days);
+ const raw=days.find(d=>(id?d.id===id:['MEMORIAL','OPTIONAL_MEMORIAL'].includes(d.rank))&&d.colors.length===0);
+ assert.ok(raw,date+' memorial without own liturgical colors');const contextual=entries.find(d=>d.id===raw.id);
+ assert.equal(model.isCommemoration(contextual),true,date);
+ assert.equal(model.colorFor(contextual,calendarState),color,date);
+ assert.equal(model.decoration(contextual,calendarState).letter,'m',date);
+ assert.equal(model.themeColor(calendarState,contextual,contextual),color,date);
+ assert.equal(raw.colors.length,0);assert.equal(raw.commemorationColor,undefined);
+}
+assert.equal(model.colorFor(defs.find(d=>d.id==='peter_canisius_priest'),calendarState),'WHITE');
+assert.equal(model.colorFor(e.day('2027-03-27')[0],calendarState),'NEUTRAL');
+console.log('Calendar markers: actual date/time, Vespers, Triduum, All Souls and preference verified; privileged weekday memorial colors verified.');
 const goldDays=defs.filter(d=>model.isGreatSolemnity(d));
 assert.equal(goldDays.length,5,'great solemnities in catalogue: '+goldDays.map(d=>d.id).join(','));
 const goldState=model.migrate({});
