@@ -12,7 +12,7 @@ import android.widget.*;
 import java.text.DateFormat;
 import java.util.Date;
 public final class ProbeActivity extends Activity {
- LinearLayout root;Spinner sample,mode,channel,category,changeMode;CheckBox ongoing,legacyMax,restore;TextView status;SharedPreferences p;
+ LinearLayout root;Spinner sample,mode,channel,category,changeMode,reminder;CheckBox ongoing,legacyMax,restore,dynamicSmall;TextView status;SharedPreferences p;
  int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
  TextView text(String s,int sp){TextView t=new TextView(this);t.setText(s);t.setTextSize(sp);t.setTextColor(Color.rgb(33,33,33));t.setPadding(0,dp(6),0,dp(6));root.addView(t);return t;}
  Spinner choice(String title,String[] values,int sel){text(title,14);Spinner s=new Spinner(this);ArrayAdapter<String> a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,values);a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);s.setAdapter(a);s.setSelection(ProbeModel.bounded(sel,values.length));root.addView(s,new LinearLayout.LayoutParams(-1,dp(52)));return s;}
@@ -22,7 +22,7 @@ public final class ProbeActivity extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(Color.rgb(250,248,245));
   root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(16),dp(18),dp(16));scroll.addView(root);setContentView(scroll);
   if(Build.VERSION.SDK_INT>=30)scroll.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets in=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(in.left,in.top,in.right,in.bottom);return i;});
-  text("Test Notification liturgique · 0.2.0",23);
+  text("Test Notification liturgique · 0.3.0",23);
   text("Prototype indépendant : exemples fixes, pas de calcul liturgique ni changement de fond. La flèche de la notification développe les détails ; toucher le corps ouvre cette application. Le classement et le verrouillage dépendent de Samsung.",15);
   String[] names=new String[ProbeModel.SAMPLES.length];for(int i=0;i<names.length;i++)names[i]=ProbeModel.SAMPLES[i].title;
   sample=choice("Exemple",names,p.getInt("sample",0));mode=choice("Rendu du disque",ProbeModel.MODES,p.getInt("mode",0));channel=choice("Canal",ProbeModel.CHANNELS,p.getInt("channel",0));
@@ -30,6 +30,8 @@ public final class ProbeActivity extends Activity {
   category=choice("Catégorie Android",ProbeModel.CATEGORIES,p.getInt("category",0));
   legacyMax=new CheckBox(this);legacyMax.setText("Ancienne priorité PRIORITY_MAX (expérimental)");legacyMax.setChecked(p.getBoolean("legacyMax",false));root.addView(legacyMax);
   restore=new CheckBox(this);restore.setText("Restaurer après balayage individuel (si persistante)");restore.setChecked(p.getBoolean("restore",false));root.addView(restore);
+  dynamicSmall=new CheckBox(this);dynamicSmall.setText("Petite icône dynamique (rang monochrome)");dynamicSmall.setChecked(p.getBoolean("dynamicSmall",true));root.addView(dynamicSmall);
+  reminder=choice("Rappel périodique (approximatif)",ProbeModel.REMINDERS,p.getInt("reminder",0));
   text("Les options sont enregistrées lors de la publication. Le canal élevé peut provoquer un pop-up malgré l’absence de son : le signaler. La restauration peut être arrêtée avec le bouton Retirer.",14);
   button("Publier / actualiser — horodatage conservé",v->publish(false,ProbeModel.KEEP));
   button("Actualiser l’horodatage — même notification",v->publish(false,ProbeModel.REFRESH));
@@ -38,7 +40,7 @@ public final class ProbeActivity extends Activity {
   button("Test en veille : changement après 1 min",v->publish(true,ProbeModel.KEEP));
   button("Publier une notification concurrente",v->{if(!Notice.allowed(this)){permission();return;}Notice.competitor(this);show();});
   button("Retirer seulement la notification concurrente",v->{Notice.manager(this).cancel(ProbeModel.COMPETITOR);show();});
-  button("Retirer les notifications et annuler le test",v->{p.edit().putBoolean("enabled",false).putBoolean("restore",false).putString("result","Notifications retirées.").commit();cancel();restore.setChecked(false);Notice.manager(this).cancelAll();show();});
+  button("Retirer les notifications et annuler le test",v->{p.edit().putBoolean("enabled",false).putBoolean("restore",false).putInt("reminder",0).putString("result","Notifications retirées.").commit();reminder.setSelection(0);Reminder.cancel(this);cancel();restore.setChecked(false);Notice.manager(this).cancelAll();show();});
   button("Paramètres de notification Android",v->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName())));
   text("Retirer le concurrent avant les essais de classement : Samsung peut regrouper les notifications d’une même appli. Recevoir une vraie notification externe. Comparer les catégories et importances une à une. Pour la veille, verrouiller immédiatement puis observer après 2 et 5 minutes. Le travail en attente n’est pas persistant après redémarrage.",14);
   button("Copier le diagnostic",v->{show();getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Diagnostic notification",status.getText()));});
@@ -59,9 +61,10 @@ public final class ProbeActivity extends Activity {
   p.edit().putInt("sample",sample.getSelectedItemPosition()).putInt("mode",mode.getSelectedItemPosition()).putInt("channel",newChannel)
    .putBoolean("ongoing",ongoing.isChecked()).putBoolean("enabled",true)
    .putInt("category",category.getSelectedItemPosition()).putBoolean("legacyMax",legacyMax.isChecked()).putBoolean("restore",restore.isChecked())
-   .putInt("changeMode",changeMode.getSelectedItemPosition()).putLong("when",ProbeModel.timestamp(wasActive,action,p.getLong("when",0),token))
+   .putBoolean("dynamicSmall",dynamicSmall.isChecked()).putInt("reminder",reminder.getSelectedItemPosition()).putInt("changeMode",changeMode.getSelectedItemPosition()).putLong("when",ProbeModel.timestamp(wasActive,action,p.getLong("when",0),token))
    .putLong("token",token).putLong("ran",0).putBoolean("pending",false).putString("result","Publication demandée.").commit();
-  if(!Notice.post(this)){p.edit().putBoolean("enabled",false).putString("result","Publication refusée (permission ou canal).").commit();show();return;}
+  if(!Notice.post(this)){p.edit().putBoolean("enabled",false).putString("result","Publication refusée (permission ou canal).").commit();Reminder.cancel(this);show();return;}
+  Reminder.schedule(this);
   if(delayed){
    PersistableBundle extras=new PersistableBundle();extras.putLong("token",token);
    p.edit().putBoolean("pending",true).putString("result","Test planifié.").commit();
@@ -77,7 +80,7 @@ public final class ProbeActivity extends Activity {
   if(status==null)return;NotificationManager m=Notice.manager(this);
   String s="Diagnostic\nAutorisation : "+Notice.allowed(this)+"\nLiturgie présente : "+active()+"\nCanal : "+Notice.channel(this)
    +"\nImportance réelle : "+m.getNotificationChannel(Notice.channel(this)).getImportance()+"\nPersistante demandée : "+p.getBoolean("ongoing",true)
-   +"\nCatégorie : "+ProbeModel.CATEGORIES[ProbeModel.bounded(p.getInt("category",0),ProbeModel.CATEGORIES.length)]+"\nPRIORITY_MAX demandé : "+p.getBoolean("legacyMax",false)+"\nRestauration : "+p.getBoolean("restore",false)+" ; nombre : "+p.getInt("restored",0)+"\nHorodatage : "+DateFormat.getDateTimeInstance().format(new Date(p.getLong("when",0)))+"\n"+p.getString("result","Pas encore de test.");
+   +"\nCatégorie : "+ProbeModel.CATEGORIES[ProbeModel.bounded(p.getInt("category",0),ProbeModel.CATEGORIES.length)]+"\nPRIORITY_MAX demandé : "+p.getBoolean("legacyMax",false)+"\nRestauration : "+p.getBoolean("restore",false)+" ; nombre : "+p.getInt("restored",0)+"\nRappels : "+ProbeModel.REMINDERS[ProbeModel.bounded(p.getInt("reminder",0),ProbeModel.REMINDERS.length)]+" ; nombre : "+p.getInt("reminded",0)+"\nPetite icône dynamique : "+p.getBoolean("dynamicSmall",true)+"\nHorodatage : "+DateFormat.getDateTimeInstance().format(new Date(p.getLong("when",0)))+"\n"+p.getString("result","Pas encore de test.");
   long ran=p.getLong("ran",0);if(ran>0)s+="\nExécution : "+DateFormat.getDateTimeInstance().format(new Date(ran))+"\nVerrouillé : "+p.getBoolean("locked",false)+" ; écran interactif : "+p.getBoolean("interactive",false);
   if(p.getBoolean("pending",false))s+="\nJob présent : "+(getSystemService(JobScheduler.class).getPendingJob(ProbeModel.JOB)!=null);
   for(android.service.notification.StatusBarNotification n:m.getActiveNotifications())s+="\nID "+n.getId()+" — flags 0x"+Integer.toHexString(n.getNotification().flags)+" ; catégorie "+n.getNotification().category+" ; priority "+n.getNotification().priority+" ; postTime "+DateFormat.getDateTimeInstance().format(new Date(n.getPostTime()))+" ; group "+n.getGroupKey();

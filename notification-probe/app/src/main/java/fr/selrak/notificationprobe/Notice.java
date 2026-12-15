@@ -24,11 +24,16 @@ final class Notice {
   manager(c).createNotificationChannel(ch);
  }
  static String channel(Context c){int i=prefs(c).getInt("channel",0);return i==2?HIGH:i==1?NORMAL:LOW;}
- private static Bitmap disk(int color){
+ static Bitmap disk(int sample,boolean glyph){
   Bitmap b=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888);
   Canvas cv=new Canvas(b);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-  p.setColor(color);cv.drawCircle(48,48,41,p);
-  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);p.setColor(0xff777777);cv.drawCircle(48,48,41,p);return b;
+  p.setColor(glyph?Color.WHITE:ProbeModel.diskColor(sample));cv.drawCircle(48,48,41,p);
+  if(!glyph){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);p.setColor(0xff888888);cv.drawCircle(48,48,41,p);p.setStyle(Paint.Style.FILL);}
+  if(ProbeModel.letter(sample).isEmpty())return b;
+  p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));p.setTextSize(60);p.setTextAlign(Paint.Align.CENTER);
+  float baseline=48-(p.ascent()+p.descent())/2;
+  if(glyph)p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));else p.setColor(ProbeModel.ink(sample));
+  cv.drawText(ProbeModel.letter(sample),48,baseline,p);return b;
  }
  private static PendingIntent open(Context c){return PendingIntent.getActivity(c,0,new Intent(c,ProbeActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);}
  private static PendingIntent deleted(Context c){return PendingIntent.getBroadcast(c,1,new Intent(c,ProbeReceiver.class).setAction("fr.selrak.notificationprobe.DISMISSED"),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);}
@@ -43,15 +48,17 @@ final class Notice {
    .setContentTitle(s.title).setContentText(s.shortText).setStyle(new Notification.BigTextStyle().bigText(s.expanded()))
    .setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(p.getBoolean("ongoing",true)).setOnlyAlertOnce(true)
    .setAutoCancel(false).setShowWhen(false).setContentIntent(open(c)).setDeleteIntent(deleted(c));
+  int sample=p.getInt("sample",0);
+  if(p.getBoolean("dynamicSmall",true))b.setSmallIcon(android.graphics.drawable.Icon.createWithBitmap(disk(sample,true)));
   String category=ProbeModel.category(p.getInt("category",0));if(category!=null)b.setCategory(category);
   if(p.getBoolean("legacyMax",false))b.setPriority(Notification.PRIORITY_MAX);
-  if(mode==0)b.setLargeIcon(disk(s.rgb));
-  if(mode==1)b.setColor(s.rgb);
+  if(mode==0)b.setLargeIcon(disk(sample,false));
+  if(mode==1)b.setColor(ProbeModel.diskColor(sample));
   if(mode==2){
    RemoteViews small=new RemoteViews(c.getPackageName(),R.layout.notice_small);
-   small.setImageViewBitmap(R.id.disk,disk(s.rgb));small.setTextViewText(R.id.title,s.title);small.setTextViewText(R.id.subtitle,s.shortText);
+   small.setImageViewBitmap(R.id.disk,disk(sample,false));small.setTextViewText(R.id.title,s.title);small.setTextViewText(R.id.subtitle,s.shortText);
    RemoteViews big=new RemoteViews(c.getPackageName(),R.layout.notice_big);
-   big.setImageViewBitmap(R.id.disk,disk(s.rgb));big.setTextViewText(R.id.title,s.title);big.setTextViewText(R.id.details,s.expanded());
+   big.setImageViewBitmap(R.id.disk,disk(sample,false));big.setTextViewText(R.id.title,s.title);big.setTextViewText(R.id.details,s.expanded());
    b.setStyle(new Notification.DecoratedCustomViewStyle()).setCustomContentView(small).setCustomBigContentView(big);
   }
   // Timestamp chosen explicitly by the experiment; no future dates or periodic bump.

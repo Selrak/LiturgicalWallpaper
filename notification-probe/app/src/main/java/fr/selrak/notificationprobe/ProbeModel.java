@@ -1,7 +1,12 @@
 package fr.selrak.notificationprobe;
 final class ProbeModel {
- static final int NOTICE=8101, COMPETITOR=8102, JOB=8103;
+ static final int NOTICE=8101, COMPETITOR=8102, JOB=8103, REMINDER=8104;
  static final long DELAY=60_000L, DEADLINE=90_000L;
+ static final String[] REMINDERS={"Aucun","Toutes les heures","Toutes les 8 heures (environ 3/jour)"};
+ static long reminderInterval(int i){return i==1?3_600_000L:i==2?28_800_000L:0;}
+ static String letter(int i){return new String[]{"f","f","S","S","F","D","D","S",""}[bounded(i,SAMPLES.length)];}
+ static int diskColor(int i){return new int[]{0xff724095,0xff724095,0xfff5f5f5,0xfff5f5f5,0xffa82b32,0xffdf9aae,0xff287543,0xffe4be60,0xff171717}[bounded(i,SAMPLES.length)];}
+ static int ink(int i){return new int[]{-1,-1,0xff202020,0xff202020,-1,0xff222222,-1,0xff222222,-1}[bounded(i,SAMPLES.length)];}
  static final String[] MODES={"A — Icône ronde colorée","B — Accent natif","C — Disque dans RemoteViews"};
  static final String[] CHANNELS={"Faible (silencieuse)","Normale (sans son ni vibration)","Élevée (sans son ni vibration)"};
  static final String[] CATEGORIES={"Aucune — référence","EVENT — événement","REMINDER — rappel","STATUS — état"};
@@ -27,7 +32,8 @@ final class ProbeModel {
   new Sample("Célébration du propre de France","Propre national (simulation)","Date simulée","Fête (simulation)","Rouge",0xffc43d3d,"France — exemple","Aucun","Données fictives pour éprouver le rendu."),
   new Sample("Troisième dimanche de l’Avent — Gaudete","Dimanche de l’Avent","Date de test","Dimanche","Rose",0xffdc91af,"Romain général","Aucun","Exemple de test."),
   new Sample("Dimanche du temps ordinaire","Dimanche","Date de test","Dimanche","Vert",0xff36814b,"Romain général","Aucun","Exemple de test."),
-  new Sample("Solennité — variante dorée","Solennité (simulation)","Date simulée","Solennité","Doré",0xffc6a044,"Exemple","Aucun","Option d’affichage dorée, donnée fictive.")
+  new Sample("Solennité — variante dorée","Solennité (simulation)","Date simulée","Solennité","Doré",0xffc6a044,"Exemple","Aucun","Option d’affichage dorée, donnée fictive."),
+  new Sample("Commémoration de tous les fidèles défunts","Commémoration des fidèles défunts","2 novembre 2026","Commémoration","Noir",0xff171717,"Romain général","Aucun","Exemple de test — noir retenu parmi les couleurs Romcal, violet et noir.")
  };
  static int bounded(int v,int n){return v>=0&&v<n?v:0;}
  static Sample sample(int i){return SAMPLES[bounded(i,SAMPLES.length)];}

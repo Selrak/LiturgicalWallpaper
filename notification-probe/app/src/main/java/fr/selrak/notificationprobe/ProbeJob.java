@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.os.PowerManager;
 public final class ProbeJob extends JobService {
  @Override public boolean onStartJob(JobParameters args){
+  if(args.getJobId()==ProbeModel.REMINDER){Reminder.fire(this);return false;}
   SharedPreferences p=Notice.prefs(this);
   if(!p.getBoolean("enabled",false)||!p.getBoolean("pending",false)||args.getExtras().getLong("token",-1)!=p.getLong("token",0))return false;
   boolean locked=getSystemService(KeyguardManager.class).isDeviceLocked();
