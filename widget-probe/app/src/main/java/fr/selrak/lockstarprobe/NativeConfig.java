@@ -14,9 +14,9 @@ public final class NativeConfig extends Activity {
   int id=getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,AppWidgetManager.INVALID_APPWIDGET_ID);
   AppWidgetManager m=AppWidgetManager.getInstance(this);
   AppWidgetProviderInfo info=m.getAppWidgetInfo(id);
-  if(info==null||!new ComponentName(this,NativeProbeWidget.class).equals(info.provider)){finish();return;}
+  if(info==null||!ProbeWidget.isNative(this,info.provider)){finish();return;}
   LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(24,48,24,24);
-  TextView t=new TextView(this);t.setText("Ajouter le widget natif expérimental. Aucun accès aux notifications.");root.addView(t);
+  TextView t=new TextView(this);t.setText("Ajouter le widget expérimental : "+ProbeWidget.type(this,info.provider)+". Aucun accès aux notifications.");root.addView(t);
   Button ok=new Button(this);ok.setText("Ajouter");root.addView(ok);setContentView(root);
   ok.setOnClickListener(v->{m.updateAppWidget(id,ProbeWidget.views(this));setResult(RESULT_OK,new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id));finish();});
  }

@@ -17,10 +17,22 @@ import android.widget.RemoteViews;
 public class ProbeWidget extends AppWidgetProvider {
  static SharedPreferences prefs(Context c){return c.getSharedPreferences("probe",Context.MODE_PRIVATE);}
  static ComponentName component(Context c){return new ComponentName(c,ProbeWidget.class);}
+ private static final Class<?>[] NATIVE={NativeProbeWidget.class,NativeWideProbeWidget.class,NativeMediumProbeWidget.class,NativeColorProbeWidget.class};
+ static boolean isNative(Context c,ComponentName name){
+  for(Class<?> type:NATIVE)if(new ComponentName(c,type).equals(name))return true;
+  return false;
+ }
+ static String type(Context c,ComponentName name){
+  String[] labels={"natif 2×1 monotone","natif 3×1 monotone","natif 4×1 monotone","natif 2×1 Colorful"};
+  for(int i=0;i<NATIVE.length;i++)if(new ComponentName(c,NATIVE[i]).equals(name))return labels[i];
+  return component(c).equals(name)?"flottant":"inconnu";
+ }
  static int[] ids(Context c){
   AppWidgetManager m=AppWidgetManager.getInstance(c);
-  int[] a=m.getAppWidgetIds(component(c)),b=m.getAppWidgetIds(new ComponentName(c,NativeProbeWidget.class));
-  int[] all=java.util.Arrays.copyOf(a,a.length+b.length);System.arraycopy(b,0,all,a.length,b.length);return all;
+  java.util.LinkedHashSet<Integer> all=new java.util.LinkedHashSet<>();
+  for(int id:m.getAppWidgetIds(component(c)))all.add(id);
+  for(Class<?> type:NATIVE)for(int id:m.getAppWidgetIds(new ComponentName(c,type)))all.add(id);
+  int[] result=new int[all.size()];int i=0;for(int id:all)result[i++]=id;return result;
  }
  static CharSequence styled(String s){
   int i=s.indexOf(" - O ");int start=i>=0?i+3:s.startsWith("O ")?0:-1;

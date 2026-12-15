@@ -50,20 +50,22 @@ public final class ProbeActivity extends Activity {
    v.setPadding(in.left,in.top,in.right,in.bottom);return i;
   });
   scroll.addView(content);setContentView(scroll);
-  text("Test LockStar · 0.2.0",23);
-  text("Essayer « Intitulé natif (test 2×1) » dans Ajouter des widgets sous l’horloge Samsung (hors LockStar). Le widget flottant reste disponible. Le fond est transparent. Aucun changement de fond d’écran ou de calendrier.",15);
+  text("Test LockStar · 0.3.0",23);
+  text("Dans Ajouter des widgets sous l’horloge Samsung (hors LockStar), comparer 2×1 monotone (référence), 3×1 monotone, 4×1 monotone et 2×1 Colorful. Noter ceux qui sont absents. Tous utilisent exactement le même texte et un fond applicatif transparent ; Samsung peut ajouter une capsule. Le widget flottant reste disponible. Aucun changement de fond d’écran ou de calendrier.",15);
   sample=choice("Texte de référence",ProbeModel.SAMPLES,ProbeModel.bounded(p.getInt("sample",0),ProbeModel.SAMPLES.length,0));
   String[] sizes=new String[ProbeModel.SIZES.length];for(int i=0;i<sizes.length;i++)sizes[i]=ProbeModel.SIZES[i]+" sp";
   size=choice("Taille",sizes,ProbeModel.bounded(p.getInt("size",3),sizes.length,3));
   font=choice("Graisse",ProbeModel.FONTS,ProbeModel.bounded(p.getInt("font",1),3,1));
   black=new CheckBox(this);black.setText("Texte noir (sinon blanc)");black.setChecked(p.getBoolean("black",false));content.addView(black);
-  button("Appliquer au widget",v->apply(false));
-  button("Test en veille — changement après 1 min",v->apply(true));
-  text("Verrouiller immédiatement après le lancement. Après environ deux minutes, réveiller l’écran sans déverrouiller et observer si le texte a changé. Android peut reporter le travail ; ne pas désactiver l’optimisation de batterie pour ce premier essai.",14);
+  button("Appliquer au widget",v->apply(0));
+  button("Test en veille — changement après 1 min",v->apply(ProbeModel.DELAY_MS));
+  button("Test en veille prolongée — changement après 30 min",v->apply(ProbeModel.LONG_DELAY_MS));
+  text("Verrouiller immédiatement. Pour le test court, observer après 2 puis 5 minutes ; pour le test long, laisser l’écran éteint 35 minutes. Réveiller sans déverrouiller, observer le texte, puis consulter le diagnostic. Android peut reporter le travail. Ne pas modifier l’optimisation de batterie. Après ces tests, redémarrer et vérifier que le widget et le dernier texte sont toujours présents (le travail en attente n’est pas persistant).",14);
   button("Annuler le test",v->{getSystemService(JobScheduler.class).cancel(ProbeModel.JOB_ID);p.edit().putBoolean("pending",false).putString("result","Test annulé.").commit();showStatus();});
   status=text("",13);
  }
- private void apply(boolean schedule){
+ private void apply(long delay){
+  boolean schedule=delay>0;
   int count=ProbeWidget.ids(this).length;
   if(schedule&&count==0){Toast.makeText(this,"Ajouter d’abord un des widgets de test.",Toast.LENGTH_LONG).show();showStatus();return;}
   JobScheduler js=getSystemService(JobScheduler.class);js.cancel(ProbeModel.JOB_ID);
@@ -75,7 +77,7 @@ public final class ProbeActivity extends Activity {
   if(schedule){
    PersistableBundle extras=new PersistableBundle();extras.putLong("token",token);
    try{
-    JobInfo job=new JobInfo.Builder(ProbeModel.JOB_ID,new ComponentName(this,ProbeJob.class)).setMinimumLatency(ProbeModel.DELAY_MS).setOverrideDeadline(ProbeModel.DEADLINE_MS).setExtras(extras).build();
+    JobInfo job=new JobInfo.Builder(ProbeModel.JOB_ID,new ComponentName(this,ProbeJob.class)).setMinimumLatency(delay).setOverrideDeadline(ProbeModel.deadline(delay)).setExtras(extras).build();
     if(js.schedule(job)!=JobScheduler.RESULT_SUCCESS)throw new IllegalStateException("Planification refusée");
    }catch(RuntimeException e){p.edit().putBoolean("pending",false).putString("result","Planification impossible : "+e.getClass().getSimpleName()).commit();}
   }
@@ -92,7 +94,7 @@ public final class ProbeActivity extends Activity {
   for(int id:ids){
    Bundle o=m.getAppWidgetOptions(id);
    android.appwidget.AppWidgetProviderInfo info=m.getAppWidgetInfo(id);
-   s.append("\nType : ").append(info!=null&&info.provider.getClassName().endsWith("NativeProbeWidget")?"natif":"flottant");
+   s.append("\nType : ").append(info!=null?ProbeWidget.type(this,info.provider):"inconnu");
    if(android.os.Build.VERSION.SDK_INT>=31)s.append(" ; tailles : ").append(o.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES));
    s.append("\n#").append(id).append(" : ").append(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)).append("–").append(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)).append(" × ").append(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)).append("–").append(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)).append(" dp ; hôte ").append(o.getInt(AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY,0));
   }

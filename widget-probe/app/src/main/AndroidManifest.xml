@@ -15,6 +15,24 @@
    <meta-data android:name="widgetStyle" android:value="complication"/>
    <meta-data android:name="android.appwidget.provider.semConfigureActivity" android:value="fr.selrak.lockstarprobe.NativeConfig"/>
   </receiver>
+  <receiver android:name=".NativeWideProbeWidget" android:label="Intitulé natif (test 3×1)" android:exported="true">
+   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/></intent-filter>
+   <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_native_wide"/>
+   <meta-data android:name="widgetStyle" android:value="complication"/>
+   <meta-data android:name="android.appwidget.provider.semConfigureActivity" android:value="fr.selrak.lockstarprobe.NativeConfig"/>
+  </receiver>
+  <receiver android:name=".NativeMediumProbeWidget" android:label="Intitulé natif (test 4×1)" android:exported="true">
+   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/></intent-filter>
+   <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_native_medium"/>
+   <meta-data android:name="widgetStyle" android:value="complication"/>
+   <meta-data android:name="android.appwidget.provider.semConfigureActivity" android:value="fr.selrak.lockstarprobe.NativeConfig"/>
+  </receiver>
+  <receiver android:name=".NativeColorProbeWidget" android:label="Intitulé natif (test 2×1 Colorful)" android:exported="true">
+   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/></intent-filter>
+   <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_native_color"/>
+   <meta-data android:name="widgetStyle" android:value="complication"/>
+   <meta-data android:name="android.appwidget.provider.semConfigureActivity" android:value="fr.selrak.lockstarprobe.NativeConfig"/>
+  </receiver>
  <service android:name=".ProbeJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
  </application>
 </manifest>
