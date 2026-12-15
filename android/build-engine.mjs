@@ -138,7 +138,7 @@ assert.equal(calendarModel.marker(calendarState,e,'2026-12-24','18:00',model).co
 assert.equal(calendarModel.marker(model.preference(calendarState,'vespers',false),e,'2026-12-24','18:00',model).phase,'day');
 const allSoulsId='commemoration_of_all_the_faithful_departed';
 for(const d of [e.day('2026-11-02').find(d=>d.id===allSoulsId),defs.find(d=>d.id===allSoulsId)]){
- assert.ok(d);assert.deepEqual(d.colors,['PURPLE','BLACK']);assert.equal(model.colorFor(d,calendarState),'BLACK');
+ assert.ok(d);assert.deepEqual(Array.from(d.colors),['PURPLE','BLACK']);assert.equal(model.colorFor(d,calendarState),'BLACK');
  assert.equal(model.decoration(d,calendarState).bg,'#171717');assert.equal(model.decoration(d,calendarState).letter,'');
 }
 assert.equal(calendarModel.marker(calendarState,e,'2026-11-02','12:00',model).color,'#171717');
