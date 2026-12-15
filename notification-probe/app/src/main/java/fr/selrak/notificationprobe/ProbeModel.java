@@ -1,0 +1,28 @@
+package fr.selrak.notificationprobe;
+final class ProbeModel {
+ static final int NOTICE=8101, COMPETITOR=8102, JOB=8103;
+ static final long DELAY=60_000L, DEADLINE=90_000L;
+ static final String[] MODES={"A — Icône ronde colorée","B — Accent natif","C — Disque dans RemoteViews"};
+ static final String[] CHANNELS={"Faible (silencieuse)","Normale (sans son ni vibration)"};
+ static final class Sample {
+  final String title,shortText,date,rank,color,scope,report,detail;
+  final int rgb;
+  Sample(String title,String shortText,String date,String rank,String color,int rgb,String scope,String report,String detail){
+   this.title=title;this.shortText=shortText;this.date=date;this.rank=rank;this.color=color;this.rgb=rgb;this.scope=scope;this.report=report;this.detail=detail;
+  }
+  String expanded(){return date+"\nRang : "+rank+"\nCouleur : "+color+"\nCalendrier : "+scope+"\nReport : "+report+"\n"+detail;}
+ }
+ static final Sample[] SAMPLES={
+  new Sample("Mardi de la troisième semaine de l’Avent","Férie de l’Avent","15 décembre 2026","Férie","Violet",0xff7950a1,"Romain général","Aucun","Exemple de test — calendrier non calculé."),
+  new Sample("17 décembre — O Sapientia","Férie privilégiée de l’Avent","17 décembre 2026","Férie du 17 au 24 décembre","Violet",0xff7950a1,"Romain général","Aucun","Antienne O Sapientia. Exemple de test."),
+  new Sample("Immaculée Conception de la Vierge Marie","Solennité","8 décembre 2026","Solennité","Blanc",0xfffafafa,"Romain général","Aucun","Exemple de test."),
+  new Sample("Sainte Geneviève, patronne de Paris","Propre diocésain (simulation)","Date simulée","Solennité (simulation)","Blanc",0xfffafafa,"Diocèse de Paris — exemple","Report simulé depuis le 3 janvier","Données fictives pour tester le report et les intitulés locaux."),
+  new Sample("Célébration du propre de France","Propre national (simulation)","Date simulée","Fête (simulation)","Rouge",0xffc43d3d,"France — exemple","Aucun","Données fictives pour éprouver le rendu."),
+  new Sample("Troisième dimanche de l’Avent — Gaudete","Dimanche de l’Avent","Date de test","Dimanche","Rose",0xffdc91af,"Romain général","Aucun","Exemple de test."),
+  new Sample("Dimanche du temps ordinaire","Dimanche","Date de test","Dimanche","Vert",0xff36814b,"Romain général","Aucun","Exemple de test."),
+  new Sample("Solennité — variante dorée","Solennité (simulation)","Date simulée","Solennité","Doré",0xffc6a044,"Exemple","Aucun","Option d’affichage dorée, donnée fictive.")
+ };
+ static int bounded(int v,int n){return v>=0&&v<n?v:0;}
+ static Sample sample(int i){return SAMPLES[bounded(i,SAMPLES.length)];}
+ static int next(int i){return (bounded(i,SAMPLES.length)+1)%SAMPLES.length;}
+}

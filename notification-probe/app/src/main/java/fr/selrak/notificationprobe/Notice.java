@@ -1,0 +1,65 @@
+package fr.selrak.notificationprobe;
+import android.Manifest;
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.graphics.*;
+import android.os.Build;
+import android.widget.RemoteViews;
+
+final class Notice {
+ static final String LOW="liturgical_low", NORMAL="liturgical_normal", OTHER="competitor";
+ static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("probe",Context.MODE_PRIVATE);}
+ static NotificationManager manager(Context c){return c.getSystemService(NotificationManager.class);}
+ static boolean allowed(Context c){return (Build.VERSION.SDK_INT<33||c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)&&manager(c).areNotificationsEnabled();}
+ static void channels(Context c){
+  make(c,LOW,"Liturgie — silencieuse",NotificationManager.IMPORTANCE_LOW);
+  make(c,NORMAL,"Liturgie — importance normale, sans son",NotificationManager.IMPORTANCE_DEFAULT);
+  make(c,OTHER,"Autre notification de test",NotificationManager.IMPORTANCE_DEFAULT);
+ }
+ private static void make(Context c,String id,String name,int importance){
+  NotificationChannel ch=new NotificationChannel(id,name,importance);
+  ch.setSound(null,null);ch.enableVibration(false);ch.enableLights(false);ch.setShowBadge(false);ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+  manager(c).createNotificationChannel(ch);
+ }
+ static String channel(Context c){return prefs(c).getInt("channel",0)==1?NORMAL:LOW;}
+ private static Bitmap disk(int color){
+  Bitmap b=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888);
+  Canvas cv=new Canvas(b);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+  p.setColor(color);cv.drawCircle(48,48,41,p);
+  p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);p.setColor(0xff777777);cv.drawCircle(48,48,41,p);return b;
+ }
+ private static PendingIntent open(Context c){return PendingIntent.getActivity(c,0,new Intent(c,ProbeActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);}
+ private static PendingIntent deleted(Context c){return PendingIntent.getBroadcast(c,1,new Intent(c,ProbeReceiver.class).setAction("fr.selrak.notificationprobe.DISMISSED"),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);}
+ static boolean post(Context c){
+  channels(c);
+  if(!allowed(c)||manager(c).getNotificationChannel(channel(c)).getImportance()==NotificationManager.IMPORTANCE_NONE)return false;
+  if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return false;
+  SharedPreferences p=prefs(c);ProbeModel.Sample s=ProbeModel.sample(p.getInt("sample",0));
+  int mode=ProbeModel.bounded(p.getInt("mode",0),ProbeModel.MODES.length);
+  Notification.Builder b=new Notification.Builder(c,channel(c)).setSmallIcon(R.drawable.ic_cross)
+   .setContentTitle(s.title).setContentText(s.shortText).setStyle(new Notification.BigTextStyle().bigText(s.expanded()))
+   .setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(p.getBoolean("ongoing",true)).setOnlyAlertOnce(true)
+   .setAutoCancel(false).setShowWhen(false).setContentIntent(open(c)).setDeleteIntent(deleted(c));
+  if(mode==0)b.setLargeIcon(disk(s.rgb));
+  if(mode==1)b.setColor(s.rgb);
+  if(mode==2){
+   RemoteViews small=new RemoteViews(c.getPackageName(),R.layout.notice_small);
+   small.setImageViewBitmap(R.id.disk,disk(s.rgb));small.setTextViewText(R.id.title,s.title);small.setTextViewText(R.id.subtitle,s.shortText);
+   RemoteViews big=new RemoteViews(c.getPackageName(),R.layout.notice_big);
+   big.setImageViewBitmap(R.id.disk,disk(s.rgb));big.setTextViewText(R.id.title,s.title);big.setTextViewText(R.id.details,s.expanded());
+   b.setStyle(new Notification.DecoratedCustomViewStyle()).setCustomContentView(small).setCustomBigContentView(big);
+  }
+  // Existing notification keeps its timestamp during ordinary content changes.
+  b.setWhen(p.getLong("when",System.currentTimeMillis()));
+  manager(c).notify(ProbeModel.NOTICE,b.build());return true;
+ }
+ static boolean competitor(Context c){
+  channels(c);if(!allowed(c))return false;
+  if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return false;
+  if(manager(c).getNotificationChannel(OTHER).getImportance()==NotificationManager.IMPORTANCE_NONE)return false;
+  manager(c).notify(ProbeModel.COMPETITOR,new Notification.Builder(c,OTHER).setSmallIcon(R.drawable.ic_cross)
+   .setContentTitle("Notification concurrente de test").setContentText("Nouvelle notification ordinaire — comparer sa position.")
+   .setVisibility(Notification.VISIBILITY_PUBLIC).setShowWhen(true).setAutoCancel(true).setContentIntent(open(c)).build());return true;
+ }
+}
