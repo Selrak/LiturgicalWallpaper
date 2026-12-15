@@ -8,13 +8,14 @@ import android.os.Build;
 import android.widget.RemoteViews;
 
 final class Notice {
- static final String LOW="liturgical_low", NORMAL="liturgical_normal", OTHER="competitor";
+ static final String LOW="liturgical_low", NORMAL="liturgical_normal", HIGH="liturgical_high", OTHER="competitor";
  static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("probe",Context.MODE_PRIVATE);}
  static NotificationManager manager(Context c){return c.getSystemService(NotificationManager.class);}
  static boolean allowed(Context c){return (Build.VERSION.SDK_INT<33||c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)&&manager(c).areNotificationsEnabled();}
  static void channels(Context c){
   make(c,LOW,"Liturgie — silencieuse",NotificationManager.IMPORTANCE_LOW);
   make(c,NORMAL,"Liturgie — importance normale, sans son",NotificationManager.IMPORTANCE_DEFAULT);
+  make(c,HIGH,"Liturgie — importance élevée, sans son",NotificationManager.IMPORTANCE_HIGH);
   make(c,OTHER,"Autre notification de test",NotificationManager.IMPORTANCE_DEFAULT);
  }
  private static void make(Context c,String id,String name,int importance){
@@ -22,7 +23,7 @@ final class Notice {
   ch.setSound(null,null);ch.enableVibration(false);ch.enableLights(false);ch.setShowBadge(false);ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
   manager(c).createNotificationChannel(ch);
  }
- static String channel(Context c){return prefs(c).getInt("channel",0)==1?NORMAL:LOW;}
+ static String channel(Context c){int i=prefs(c).getInt("channel",0);return i==2?HIGH:i==1?NORMAL:LOW;}
  private static Bitmap disk(int color){
   Bitmap b=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888);
   Canvas cv=new Canvas(b);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -31,6 +32,7 @@ final class Notice {
  }
  private static PendingIntent open(Context c){return PendingIntent.getActivity(c,0,new Intent(c,ProbeActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);}
  private static PendingIntent deleted(Context c){return PendingIntent.getBroadcast(c,1,new Intent(c,ProbeReceiver.class).setAction("fr.selrak.notificationprobe.DISMISSED"),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);}
+ static boolean active(Context c){for(android.service.notification.StatusBarNotification n:manager(c).getActiveNotifications())if(n.getId()==ProbeModel.NOTICE)return true;return false;}
  static boolean post(Context c){
   channels(c);
   if(!allowed(c)||manager(c).getNotificationChannel(channel(c)).getImportance()==NotificationManager.IMPORTANCE_NONE)return false;
@@ -41,6 +43,8 @@ final class Notice {
    .setContentTitle(s.title).setContentText(s.shortText).setStyle(new Notification.BigTextStyle().bigText(s.expanded()))
    .setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(p.getBoolean("ongoing",true)).setOnlyAlertOnce(true)
    .setAutoCancel(false).setShowWhen(false).setContentIntent(open(c)).setDeleteIntent(deleted(c));
+  String category=ProbeModel.category(p.getInt("category",0));if(category!=null)b.setCategory(category);
+  if(p.getBoolean("legacyMax",false))b.setPriority(Notification.PRIORITY_MAX);
   if(mode==0)b.setLargeIcon(disk(s.rgb));
   if(mode==1)b.setColor(s.rgb);
   if(mode==2){
@@ -50,7 +54,7 @@ final class Notice {
    big.setImageViewBitmap(R.id.disk,disk(s.rgb));big.setTextViewText(R.id.title,s.title);big.setTextViewText(R.id.details,s.expanded());
    b.setStyle(new Notification.DecoratedCustomViewStyle()).setCustomContentView(small).setCustomBigContentView(big);
   }
-  // Existing notification keeps its timestamp during ordinary content changes.
+  // Timestamp chosen explicitly by the experiment; no future dates or periodic bump.
   b.setWhen(p.getLong("when",System.currentTimeMillis()));
   manager(c).notify(ProbeModel.NOTICE,b.build());return true;
  }

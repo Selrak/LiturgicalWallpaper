@@ -3,7 +3,14 @@ final class ProbeModel {
  static final int NOTICE=8101, COMPETITOR=8102, JOB=8103;
  static final long DELAY=60_000L, DEADLINE=90_000L;
  static final String[] MODES={"A — Icône ronde colorée","B — Accent natif","C — Disque dans RemoteViews"};
- static final String[] CHANNELS={"Faible (silencieuse)","Normale (sans son ni vibration)"};
+ static final String[] CHANNELS={"Faible (silencieuse)","Normale (sans son ni vibration)","Élevée (sans son ni vibration)"};
+ static final String[] CATEGORIES={"Aucune — référence","EVENT — événement","REMINDER — rappel","STATUS — état"};
+ static final String[] CATEGORY_VALUES={null,"event","reminder","status"};
+ static final String[] CHANGE_MODES={"Conserver l’horodatage — référence","Actualiser l’horodatage","Recréer la notification"};
+ static final int KEEP=0, REFRESH=1, FRESH=2;
+ static String category(int i){return CATEGORY_VALUES[bounded(i,CATEGORY_VALUES.length)];}
+ static long timestamp(boolean active,int action,long previous,long now){return active&&action==KEEP&&previous>0?previous:now;}
+ static boolean shouldRestore(boolean enabled,boolean ongoing,boolean restore){return enabled&&ongoing&&restore;}
  static final class Sample {
   final String title,shortText,date,rank,color,scope,report,detail;
   final int rgb;

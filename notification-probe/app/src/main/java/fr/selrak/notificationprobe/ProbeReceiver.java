@@ -5,7 +5,12 @@ public final class ProbeReceiver extends BroadcastReceiver {
  @Override public void onReceive(Context c,Intent i){
   SharedPreferences p=Notice.prefs(c);
   if("fr.selrak.notificationprobe.DISMISSED".equals(i.getAction())){
-   p.edit().putBoolean("enabled",false).putBoolean("pending",false).putString("result","Notification retirée manuellement.").commit();
+   if(Notice.active(c)||!p.getBoolean("enabled",false))return;
+   if(ProbeModel.shouldRestore(p.getBoolean("enabled",false),p.getBoolean("ongoing",true),p.getBoolean("restore",false))){
+    boolean ok=Notice.post(c);
+    if(ok){p.edit().putInt("restored",p.getInt("restored",0)+1).putString("result","Notification restaurée après balayage.").commit();return;}
+   }
+   p.edit().putBoolean("enabled",false).putBoolean("pending",false).putString("result","Notification retirée manuellement (restauration inactive ou refusée).").commit();
    c.getSystemService(JobScheduler.class).cancel(ProbeModel.JOB);return;
   }
   if(Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())){
