@@ -99,7 +99,8 @@ const presentationCases=[
  ['2027-03-26','friday_of_the_passion_of_the_lord',''],
  ['2027-03-27','holy_saturday',''],
  ['2027-03-28','easter_sunday','S'],
- ['2027-03-29',e.day('2027-03-29')[0].id,'S']
+ ['2027-03-29',e.day('2027-03-29')[0].id,'S'],
+ ['2026-11-02','commemoration_of_all_the_faithful_departed','']
 ];
 for(const [date,id,letter] of presentationCases){
  const day=e.day(date).find(d=>d.id===id),definition=defs.find(d=>d.id===id);
@@ -135,7 +136,13 @@ for(const [date,time,id,phase] of [
 }
 assert.equal(calendarModel.marker(calendarState,e,'2026-12-24','18:00',model).color,model.decoration(e.day('2026-12-25')[0],calendarState).bg);
 assert.equal(calendarModel.marker(model.preference(calendarState,'vespers',false),e,'2026-12-24','18:00',model).phase,'day');
-console.log('Calendar markers: actual date/time, Vespers, Triduum and preference verified.');
+const allSoulsId='commemoration_of_all_the_faithful_departed';
+for(const d of [e.day('2026-11-02').find(d=>d.id===allSoulsId),defs.find(d=>d.id===allSoulsId)]){
+ assert.ok(d);assert.deepEqual(d.colors,['PURPLE','BLACK']);assert.equal(model.colorFor(d,calendarState),'BLACK');
+ assert.equal(model.decoration(d,calendarState).bg,'#171717');assert.equal(model.decoration(d,calendarState).letter,'');
+}
+assert.equal(calendarModel.marker(calendarState,e,'2026-11-02','12:00',model).color,'#171717');
+console.log('Calendar markers: actual date/time, Vespers, Triduum, All Souls and preference verified.');
 const goldDays=defs.filter(d=>model.isGreatSolemnity(d));
 assert.equal(goldDays.length,5,'great solemnities in catalogue: '+goldDays.map(d=>d.id).join(','));
 const goldState=model.migrate({});

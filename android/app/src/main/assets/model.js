@@ -120,8 +120,11 @@
  function isGreatSolemnity(d){
   return !!d&&!d.kind&&((d.precedence==='PROPER_OF_TIME_SOLEMNITY_2'&&greatTemporalIds.has(d.id))||(d.id==='easter_sunday'&&d.precedence==='TRIDUUM_1'));
  }
+ function isAllSouls(d){
+  return !!d&&!d.kind&&(d.id==='commemoration_of_all_the_faithful_departed'||d.precedence==='COMMEMORATION_OF_ALL_THE_FAITHFUL_DEPARTED_3');
+ }
  function colorFor(d,state){
-  const prescribed=d?.colors?.[0];
+  const prescribed=isAllSouls(d)?'BLACK':d?.colors?.[0];
   if(pref(state,'gold')&&isGreatSolemnity(d)&&['WHITE','RED','GREEN','GOLD'].includes(prescribed))return 'GOLD';
   return Object.prototype.hasOwnProperty.call(colors,prescribed)?prescribed:'NEUTRAL';
  }
@@ -210,7 +213,7 @@
   }
   if(d.id==='easter_sunday'){letter='S';title='Solennité';}
   if(d.precedence==='WEEKDAY_OF_EASTER_OCTAVE_2'){letter='S';title='Célébré comme solennité du Seigneur';}
-  if(d.precedence==='COMMEMORATION_OF_ALL_THE_FAITHFUL_DEPARTED_3'||d.id==='commemoration_of_all_the_faithful_departed')letter='C';
+  if(isAllSouls(d)){letter='';emptyDisc=true;title='Commémoration des fidèles défunts';}
   const palette=colors[colorFor(d,state)]||['#59616d','#fff'];
   return {letter,bg:palette[0],fg:palette[1],title,emptyDisc};
  }

@@ -20,7 +20,7 @@ test('recenter leaves zoom untouched, fill centers and sets z=1',()=>{assert.dee
 test('fit portrait and landscape with whole image visible',()=>{for(const [w,h] of [[100,200],[300,100],[10,1000],[1000,10]]){const r=M.framing(a,'fit',100,200,w,h),scale=Math.max(100/w,200/h)*r.z;assert.ok(w*scale<=100+1e-8);assert.ok(h*scale<=200+1e-8);assert.ok(Math.abs(w*scale-100)<1e-8||Math.abs(h*scale-200)<1e-8);assert.ok(M.valid(r));}});
 test('rank badge and local provenance',()=>{assert.equal(M.decoration({rank:'SOLEMNITY',colors:['WHITE']}).letter,'S');assert.equal(M.decoration({rank:'SUNDAY',colors:['ROSE']}).letter,'D');assert.equal(M.decoration({rank:'OPTIONAL_MEMORIAL',colors:['RED']}).letter,'m');assert.equal(M.provenance({sourceCalendar:'france__paris'}),'Paris');assert.equal(M.provenance({sourceCalendar:'france'}),'France');assert.equal(M.provenance({sourceCalendar:'general_roman'}),'');});
 
-test('Easter octave weekdays and commemoration use actual Romcal precedence IDs',()=>{assert.equal(M.decoration({id:'monday_of_easter_octave',precedence:'WEEKDAY_OF_EASTER_OCTAVE_2',rank:'SOLEMNITY',colors:['WHITE']}).letter,'S');assert.equal(M.decoration({id:'all_souls',precedence:'COMMEMORATION_OF_ALL_THE_FAITHFUL_DEPARTED_3',rank:'FEAST',colors:['PURPLE']}).letter,'C');});
+test('Easter octave weekdays and commemoration use actual Romcal precedence IDs',()=>{assert.equal(M.decoration({id:'monday_of_easter_octave',precedence:'WEEKDAY_OF_EASTER_OCTAVE_2',rank:'SOLEMNITY',colors:['WHITE']}).letter,'S');const d={id:'all_souls',precedence:'COMMEMORATION_OF_ALL_THE_FAITHFUL_DEPARTED_3',rank:'FEAST',colors:['PURPLE','BLACK']};assert.equal(M.decoration(d).letter,'');assert.equal(M.decoration(d).emptyDisc,true);assert.equal(M.decoration(d).bg,'#171717');assert.equal(M.colorFor(d),'BLACK');});
 
 test('search ranks visible fragments before metadata-only matches and explains invisible fragments',()=>{
  const items=[
@@ -203,4 +203,17 @@ test('background real plan uses the same optional choice, temporal fallback and 
  s={...s,ui:{realChoice:{date:view.contextKey,key:'season:ADVENT'}}};
  assert.deepEqual(M.realPlan(s,view,engine).keys,['season:ADVENT']);
  s=M.usage(s,'home',false);assert.equal(M.realPlan(s,view,engine).plan.home.rule,'personal');
+});
+
+test('All Souls black without letter throughout presentation, engine data unchanged',()=>{
+ const state=M.migrate({});const d=Object.freeze({id:'commemoration_of_all_the_faithful_departed',rank:'SOLEMNITY',precedence:'GENERAL_SOLEMNITY_3',colors:Object.freeze(['PURPLE','BLACK'])});
+ for(const s of [state,M.preference(state,'gold',false)]){
+  assert.deepEqual(M.decoration(d,s),{letter:'',bg:'#171717',fg:'#fff',title:'Commémoration des fidèles défunts',emptyDisc:true});
+  assert.equal(M.colorFor(d,s),'BLACK');assert.equal(M.themeColor(s,d,d),'BLACK');
+ }
+ assert.deepEqual(d.colors,['PURPLE','BLACK']);assert.equal(d.rank,'SOLEMNITY');
+ assert.equal(M.colorFor({id:'another',rank:'WEEKDAY',colors:['PURPLE','BLACK']},state),'PURPLE');
+ const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'app/src/main/assets/app.js'),'utf8');
+ const badge=require('node:vm').runInNewContext(src.slice(src.indexOf('function badge(d)'),src.indexOf('function textWithBadge'))+';badge',{M,state,document:{createElement:()=>({style:{}})}});
+ const disc=badge(d);assert.equal(disc.className,'rankDisc');assert.equal(disc.textContent,'');assert.equal(disc.style.backgroundColor,'#171717');
 });
