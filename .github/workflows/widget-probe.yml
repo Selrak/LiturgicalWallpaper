@@ -1,0 +1,57 @@
+name: LockStar widget experiment
+on:
+  workflow_dispatch:
+  push:
+    branches: [experiment-lockstar-widget]
+    paths:
+      - 'widget-probe/**'
+      - '.github/workflows/widget-probe.yml'
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
+      - run: bash widget-probe/build.sh --compile-only
+      - uses: actions/upload-artifact@v4
+        with:
+          name: internal-probe-not-for-install
+          path: widget-probe/out/internal-probe.apk
+          retention-days: 1
+  sign:
+    needs: apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: "platform-tools build-tools;36.0.0"
+      - uses: actions/download-artifact@v4
+        with:
+          name: internal-probe-not-for-install
+          path: input
+      - name: Sign with pinned project certificate
+        env:
+          LW_SIGNING_CONFIG: ${{ secrets.LW_SIGNING_CONFIG }}
+        run: |
+          mkdir -p signed
+          bash android/sign-apk.sh input/internal-probe.apk signed/Test-LockStar-0.1.0.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Test-LockStar-0.1.0-stable
+          path: signed/Test-LockStar-0.1.0.apk
