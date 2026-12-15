@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+ android:description="@string/widget_description" android:minWidth="124dp" android:minHeight="56dp"
+ android:targetCellWidth="2" android:targetCellHeight="1"
+ android:initialLayout="@layout/widget_medium" android:previewLayout="@layout/widget_medium"
+ android:resizeMode="none" android:widgetCategory="0x2000" android:updatePeriodMillis="0"
+ android:minResizeWidth="124dp" android:minResizeHeight="56dp"
+ app:targetHost="lock_and_aod|cover" app:widgetSize="small|medium" app:widgetStyle="monotone"
+ app:monotonePreviewLayoutSmall="@layout/widget_medium"
+ app:monotonePreviewLayoutMedium="@layout/widget_medium"
+/>

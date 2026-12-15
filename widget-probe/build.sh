@@ -10,5 +10,5 @@ mkdir -p "$HERE/out"
 if [[ "${1:-}" == "--compile-only" ]]; then
  cp "$HERE/app/build/outputs/apk/debug/app-debug.apk" "$HERE/out/internal-probe.apk"
 else
- bash "$HERE/../android/sign-apk.sh" "$HERE/app/build/outputs/apk/debug/app-debug.apk" "$HERE/out/Test-LockStar-0.2.0.apk"
+ bash "$HERE/../android/sign-apk.sh" "$HERE/app/build/outputs/apk/debug/app-debug.apk" "$HERE/out/Test-LockStar-0.4.0.apk"
 fi

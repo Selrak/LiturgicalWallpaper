@@ -33,6 +33,63 @@
    <meta-data android:name="widgetStyle" android:value="complication"/>
    <meta-data android:name="android.appwidget.provider.semConfigureActivity" android:value="fr.selrak.lockstarprobe.NativeConfig"/>
   </receiver>
+  <receiver android:name=".NativeProbeA" android:label="A — Catégorie 0x2000 · 2×1" android:exported="true">
+   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/></intent-filter>
+   <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_trial_a"/>
+   <meta-data android:name="widgetStyle" android:value="complication"/>
+   <meta-data android:name="android.appwidget.provider.semConfigureActivity" android:value="fr.selrak.lockstarprobe.NativeConfig"/>
+  </receiver>
+  <receiver android:name=".NativeProbeB" android:label="B — Monotone info · 2×1" android:exported="true">
+   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/></intent-filter>
+   <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_trial_b"/>
+   <meta-data android:name="widgetStyle" android:value="complication"/>
+   <meta-data android:name="android.appwidget.provider.semConfigureActivity" android:value="fr.selrak.lockstarprobe.NativeConfig"/>
+   <meta-data android:name="samsung.appwidget.monotone.info" android:resource="@xml/widget_trial_b_mono"/>
+  </receiver>
+  <receiver android:name=".NativeProbeC" android:label="C — Blur demo · small|medium" android:exported="true">
+   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/></intent-filter>
+   <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_trial_c"/>
+   <meta-data android:name="samsung.appwidget.monotone.info" android:resource="@xml/widget_trial_c_mono"/>
+  </receiver>
+  <receiver android:name=".NativeProbeD" android:label="D — Monotone info · 4×1" android:exported="true">
+   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/></intent-filter>
+   <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_trial_d"/>
+   <meta-data android:name="widgetStyle" android:value="complication"/>
+   <meta-data android:name="android.appwidget.provider.semConfigureActivity" android:value="fr.selrak.lockstarprobe.NativeConfig"/>
+   <meta-data android:name="samsung.appwidget.monotone.info" android:resource="@xml/widget_trial_d_mono"/>
+  </receiver>
+  <receiver android:name=".NativeProbeE" android:label="E — Monotone info · 3×1" android:exported="true">
+   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/></intent-filter>
+   <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_trial_e"/>
+   <meta-data android:name="widgetStyle" android:value="complication"/>
+   <meta-data android:name="android.appwidget.provider.semConfigureActivity" android:value="fr.selrak.lockstarprobe.NativeConfig"/>
+   <meta-data android:name="samsung.appwidget.monotone.info" android:resource="@xml/widget_trial_e_mono"/>
+  </receiver>
+  <receiver android:name=".NativeProbeF" android:label="F — 2×1 redimensionnable" android:exported="true">
+   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/></intent-filter>
+   <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_trial_f"/>
+   <meta-data android:name="widgetStyle" android:value="complication"/>
+   <meta-data android:name="android.appwidget.provider.semConfigureActivity" android:value="fr.selrak.lockstarprobe.NativeConfig"/>
+  </receiver>
+  <receiver android:name=".NativeProbeG" android:label="G — Keyguard · small" android:exported="true">
+   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/></intent-filter>
+   <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_trial_g"/>
+   <meta-data android:name="widgetStyle" android:value="complication"/>
+   <meta-data android:name="android.appwidget.provider.semConfigureActivity" android:value="fr.selrak.lockstarprobe.NativeConfig"/>
+  </receiver>
+  <receiver android:name=".NativeProbeH" android:label="H — Keyguard · small|medium" android:exported="true">
+   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/></intent-filter>
+   <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_trial_h"/>
+   <meta-data android:name="widgetStyle" android:value="complication"/>
+   <meta-data android:name="android.appwidget.provider.semConfigureActivity" android:value="fr.selrak.lockstarprobe.NativeConfig"/>
+  </receiver>
+  <receiver android:name=".NativeProbeI" android:label="I — Monotone multi · 2/3/4" android:exported="true">
+   <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/></intent-filter>
+   <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_trial_i"/>
+   <meta-data android:name="widgetStyle" android:value="complication"/>
+   <meta-data android:name="android.appwidget.provider.semConfigureActivity" android:value="fr.selrak.lockstarprobe.NativeConfig"/>
+   <meta-data android:name="samsung.appwidget.monotone.info" android:resource="@xml/widget_trial_i_mono"/>
+  </receiver>
  <service android:name=".ProbeJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
  </application>
 </manifest>

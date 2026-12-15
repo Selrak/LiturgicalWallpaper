@@ -50,8 +50,8 @@ public final class ProbeActivity extends Activity {
    v.setPadding(in.left,in.top,in.right,in.bottom);return i;
   });
   scroll.addView(content);setContentView(scroll);
-  text("Test LockStar · 0.3.0",23);
-  text("Dans Ajouter des widgets sous l’horloge Samsung (hors LockStar), comparer 2×1 monotone (référence), 3×1 monotone, 4×1 monotone et 2×1 Colorful. Noter ceux qui sont absents. Tous utilisent exactement le même texte et un fond applicatif transparent ; Samsung peut ajouter une capsule. Le widget flottant reste disponible. Aucun changement de fond d’écran ou de calendrier.",15);
+  text("Test LockStar · 0.4.0",23);
+  text("Dans le catalogue Samsung natif sous l’horloge, photographier les variantes A à I proposées. Le 2×1 d’origine et les variantes 0.3.0 sont conservés. Comparer un widget à la fois avec le titre long à 14 sp ; essayer le redimensionnement horizontal pour F, H et I. Le fond applicatif reste transparent. Aucun changement du fond d’écran ou du calendrier.",15);
   sample=choice("Texte de référence",ProbeModel.SAMPLES,ProbeModel.bounded(p.getInt("sample",0),ProbeModel.SAMPLES.length,0));
   String[] sizes=new String[ProbeModel.SIZES.length];for(int i=0;i<sizes.length;i++)sizes[i]=ProbeModel.SIZES[i]+" sp";
   size=choice("Taille",sizes,ProbeModel.bounded(p.getInt("size",3),sizes.length,3));
@@ -62,6 +62,7 @@ public final class ProbeActivity extends Activity {
   button("Test en veille prolongée — changement après 30 min",v->apply(ProbeModel.LONG_DELAY_MS));
   text("Verrouiller immédiatement. Pour le test court, observer après 2 puis 5 minutes ; pour le test long, laisser l’écran éteint 35 minutes. Réveiller sans déverrouiller, observer le texte, puis consulter le diagnostic. Android peut reporter le travail. Ne pas modifier l’optimisation de batterie. Après ces tests, redémarrer et vérifier que le widget et le dernier texte sont toujours présents (le travail en attente n’est pas persistant).",14);
   button("Annuler le test",v->{getSystemService(JobScheduler.class).cancel(ProbeModel.JOB_ID);p.edit().putBoolean("pending",false).putString("result","Test annulé.").commit();showStatus();});
+  button("Copier le diagnostic",v->{showStatus();getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Test LockStar",status.getText()));});
   status=text("",13);
  }
  private void apply(long delay){
@@ -96,11 +97,12 @@ public final class ProbeActivity extends Activity {
    android.appwidget.AppWidgetProviderInfo info=m.getAppWidgetInfo(id);
    s.append("\nType : ").append(info!=null?ProbeWidget.type(this,info.provider):"inconnu");
    if(android.os.Build.VERSION.SDK_INT>=31)s.append(" ; tailles : ").append(o.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES));
+   if(info!=null)s.append(" ; catégorie 0x").append(Integer.toHexString(info.widgetCategory)).append(" ; cellules ").append(android.os.Build.VERSION.SDK_INT>=31?info.targetCellWidth:0).append("×").append(android.os.Build.VERSION.SDK_INT>=31?info.targetCellHeight:0).append(" ; resize ").append(info.resizeMode);
    s.append("\n#").append(id).append(" : ").append(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)).append("–").append(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)).append(" × ").append(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)).append("–").append(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)).append(" dp ; hôte ").append(o.getInt(AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY,0));
   }
   s.append("\n").append(p.getString("result","Pas encore de test.")).append("\nLancé : ").append(time(p.getLong("requested",0))).append("\nExécution : ").append(time(p.getLong("ran",0)));
   if(p.getLong("ran",0)>0)s.append("\nVerrouillé lors de l’exécution : ").append(p.getBoolean("locked",false)?"oui":"non").append(" ; écran interactif : ").append(p.getBoolean("interactive",false)?"oui":"non");
-  if(p.getBoolean("pending",false))s.append("\nTest en attente.");
+  if(p.getBoolean("pending",false))s.append("\nTest en attente ; job présent : ").append(getSystemService(JobScheduler.class).getPendingJob(ProbeModel.JOB_ID)!=null?"oui":"non");
   status.setText(s);
  }
 }

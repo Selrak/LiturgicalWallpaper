@@ -17,13 +17,13 @@ import android.widget.RemoteViews;
 public class ProbeWidget extends AppWidgetProvider {
  static SharedPreferences prefs(Context c){return c.getSharedPreferences("probe",Context.MODE_PRIVATE);}
  static ComponentName component(Context c){return new ComponentName(c,ProbeWidget.class);}
- private static final Class<?>[] NATIVE={NativeProbeWidget.class,NativeWideProbeWidget.class,NativeMediumProbeWidget.class,NativeColorProbeWidget.class};
+ private static final Class<?>[] NATIVE={NativeProbeWidget.class,NativeWideProbeWidget.class,NativeMediumProbeWidget.class,NativeColorProbeWidget.class,NativeProbeA.class,NativeProbeB.class,NativeProbeC.class,NativeProbeD.class,NativeProbeE.class,NativeProbeF.class,NativeProbeG.class,NativeProbeH.class,NativeProbeI.class};
  static boolean isNative(Context c,ComponentName name){
   for(Class<?> type:NATIVE)if(new ComponentName(c,type).equals(name))return true;
   return false;
  }
  static String type(Context c,ComponentName name){
-  String[] labels={"natif 2×1 monotone","natif 3×1 monotone","natif 4×1 monotone","natif 2×1 Colorful"};
+  String[] labels={"natif 2×1 monotone","natif 3×1 monotone","natif 4×1 monotone","natif 2×1 Colorful","A — Catégorie 0x2000 · 2×1","B — Monotone info · 2×1","C — Blur demo · small|medium","D — Monotone info · 4×1","E — Monotone info · 3×1","F — 2×1 redimensionnable","G — Keyguard · small","H — Keyguard · small|medium","I — Monotone multi · 2/3/4"};
   for(int i=0;i<NATIVE.length;i++)if(new ComponentName(c,NATIVE[i]).equals(name))return labels[i];
   return component(c).equals(name)?"flottant":"inconnu";
  }

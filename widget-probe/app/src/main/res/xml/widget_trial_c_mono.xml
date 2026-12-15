@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<samsung-appwidget-info xmlns:app="http://schemas.android.com/apk/res-auto"
+ app:allowMultipleSizes="true" app:targetHost="lock_and_aod|cover" app:widgetSize="small|medium"
+ app:initialLayoutSmall="@layout/widget_medium"
+ app:initialLayoutMedium="@layout/widget_medium"
+ app:previewLayoutSmall="@layout/widget_medium"
+ app:previewLayoutMedium="@layout/widget_medium"
+/>
