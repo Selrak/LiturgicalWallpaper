@@ -239,3 +239,20 @@ test('privileged feria memorials inherit only contextual color, retaining engine
  }
  assert.deepEqual(saint.colors,[]);assert.equal(saint.commemorationColor,undefined);assert.equal(M.colorFor(saint,s),'NEUTRAL');
 });
+
+const C=require('./app/src/main/assets/calendar-model.js');
+test('notification follows explicit celebration, simulated date and shared decoration',()=>{
+ const s=M.migrate({}),day={id:'advent_december_21',name:'21 décembre',rank:'WEEKDAY',precedence:'PRIVILEGED_WEEKDAY_9',colors:['PURPLE']},mem={id:'peter_canisius_priest',name:'Saint Pierre Canisius',rank:'OPTIONAL_MEMORIAL',colors:[]};
+ const view={date:'2026-12-21',contextKey:'2026-12-21',days:[day,mem]};const [f,m]=M.datedEntries(view.days);
+ const a=M.notificationDetails(s,view,C,f);assert.match(a.title,/O Oriens/);assert.equal(a.date,'2026-12-21');assert.equal(a.letter,'f');assert.equal(a.bg,'#724095');
+ const b=M.notificationDetails(s,view,C,m);assert.equal(b.letter,'m');assert.equal(b.bg,'#724095');assert.match(b.rank,/commémoration/);
+ assert.deepEqual(M.notificationDetails(s,view,C,null,m.key),b);assert.deepEqual(mem.colors,[]);
+ const direct=M.notificationDetails(s,{date:'2026-12-16',days:[]},C,{...mem,key:'day:peter_canisius_priest',colors:['WHITE']});assert.equal(direct.bg,'#f5f5f5');
+});
+test('notification uses real resolved date at vespers, gold setting, black and empty discs',()=>{
+ const s=M.migrate({}),d={id:'nativity_of_the_lord',name:'Nativité du Seigneur',rank:'SOLEMNITY',precedence:'PROPER_OF_TIME_SOLEMNITY_2',colors:['WHITE']};const view={date:'2026-12-25',contextKey:'2026-12-24:vespers',days:[d]};
+ assert.equal(M.notificationDetails(s,view,C).date,'2026-12-25');assert.equal(M.notificationDetails(s,view,C).bg,'#e4be60');assert.equal(M.notificationDetails(M.preference(s,'gold',false),view,C).bg,'#f5f5f5');
+ const all={id:'commemoration_of_all_the_faithful_departed',name:'Défunts',rank:'FEAST',colors:['PURPLE','BLACK']};const black=M.notificationDetails(s,{date:'2026-11-02',days:[all]},C);assert.equal(black.letter,'');assert.equal(black.bg,'#171717');
+ const holy=M.notificationDetails(s,{date:'2027-03-27',days:[{id:'holy_saturday',name:'Samedi saint',colors:[]}]},C);assert.equal(holy.letter,'');assert.equal(holy.bg,'#59616d');
+ const period=M.notificationDetails(s,{date:'2026-12-21',days:[d]},C,null,'season:ADVENT');assert.equal(period.title,'Avent');assert.equal(period.letter,'');assert.equal(period.bg,'#724095');
+});

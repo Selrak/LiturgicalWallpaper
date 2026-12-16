@@ -226,7 +226,7 @@ function present(d,apply=false){
  }
  if(d)writeDisplayName($('imageTarget'),d);else $('imageTarget').textContent='Choisir un élément dans la liste.';
  if(mode!=='direct')renderDated();
- renderPreviews();remember();if(apply)applyEffective();
+ renderPreviews();remember();syncNotification();if(apply)applyEffective();
 }
 function chooseDated(key){
  if(busy||!datedContext)return;
@@ -441,7 +441,7 @@ function renderPreviews(){
   $('use'+cap).checked=M.enabled(state,screen);
  }
 }
-function setBusy(v){busy=v;$('mainView').classList.toggle('busy',v);for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','openCalendar','search','preferences','prefMissing','prefTraditional','prefSubdivisions','prefGold','prefThemeSelection','prefVespers','vespersTime','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;$('vespersTime').disabled=v||!M.pref(state,'vespers');}
+function setBusy(v){busy=v;$('mainView').classList.toggle('busy',v);for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','openCalendar','search','preferences','notificationOpen','prefMissing','prefTraditional','prefSubdivisions','prefGold','prefThemeSelection','prefVespers','vespersTime','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;$('vespersTime').disabled=v||!M.pref(state,'vespers');}
 function openFor(screen,slot=slotKey()){
  if(busy||!slot)return;
  const r=state.associations[M.key(screen,slot)];
@@ -734,7 +734,50 @@ canvas.addEventListener('pointerdown',e=>{if(!pointers.size&&draft)framingBefore
 canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const g=gesture(),b=canvas.getBoundingClientRect();if(previous&&g&&g.n===previous.n&&draft&&editorImage&&!busy){const r=draft.record,ratio=g.n===2&&previous.d>1?clamp(r.z*g.d/previous.d,M.MIN_ZOOM,4)/r.z:1;const px=(previous.x-b.left)/b.width-.5,py=(previous.y-b.top)/b.height-.5;r.x=clamp(px+(r.x-px)*ratio+(g.x-previous.x)/b.width,-10,10);r.y=clamp(py+(r.y-py)*ratio+(g.y-previous.y)/b.height,-10,10);r.z=clamp(r.z*ratio,M.MIN_ZOOM,4);paint(canvas,editorImage,r);}previous=g;});
 canvas.addEventListener('pointerup',e=>{pointers.delete(e.pointerId);previous=gesture();if(!pointers.size)framingBeforeGesture=null;});
 for(const evt of ['pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>{if(!pointers.has(e.pointerId))return;if(draft&&framingBeforeGesture){const from={...draft.record},to={...framingBeforeGesture},owner=draft;draft.record=to;animateRollback(t=>{if(draft===owner)paint(canvas,editorImage,G.interpolate(from,to,t));},()=>{if(draft===owner)paint(canvas,editorImage,draft.record);});}pointers.clear();previous=null;framingBeforeGesture=null;});
-window.onSystemBack=()=>{if(guideDraft){closeGuides();return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(menu){$('editMenu').hidden=true;menu=null;return true;}if(draft){closeEditor();return true;}return false;};
+window.onSystemBack=()=>{if(guideDraft){closeGuides();return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('notificationScreen').hidden){closeNotification();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(menu){$('editMenu').hidden=true;menu=null;return true;}if(draft){closeEditor();return true;}return false;};
+// Stateful native settings are independent of the wallpaper library and its Use switches.
+let notificationConfig={enabled:false,importance:2,reminder:0};
+function notificationPayload(){
+ if(!selected)return null;
+ const date=mode==='direct'?dateNow():(datedContext?.effectiveDate||dateNow());
+ return M.notificationDetails(state,{date,days:datedContext?.days||[],contextKey:datedContext?.date||date},CalendarModel,selected);
+}
+function showNotificationStatus(){
+ try{notificationConfig=JSON.parse(Native.notificationStatus());}catch{}
+ const c=notificationConfig;
+ $('notificationEnabled').checked=!!c.enabled;$('notificationImportance').value=String(c.importance===3?3:2);$('notificationReminder').value=String([1,8].includes(c.reminder)?c.reminder:0);
+ $('notificationImportance').disabled=!c.enabled;$('notificationReminder').disabled=!c.enabled;
+ $('notificationPublish').disabled=!c.enabled||!c.allowed||!c.channelEnabled||!selected;
+ $('notificationPermission').hidden=!c.enabled||!!c.allowed;
+ let message=!c.enabled?'Notification désactivée.':!c.allowed?'Autorisation des notifications Android nécessaire.':!c.channelEnabled?'Canal désactivé dans Android.':c.active?'Notification présente.':'Notification absente.';
+ if(c.enabled&&c.allowed&&c.channelEnabled&&c.actualImportance!==c.importance)message+=' L’importance réelle a été modifiée dans Android ('+c.actualImportance+').';
+ if(c.enabled&&c.reminder&&!c.reminderScheduled)message+=' Rappel non planifié.';
+ if(c.enabled&&c.silent===false)message+=' Le canal a été modifié dans Android : vérifier le son et la vibration.';
+ $('notificationStatus').textContent=message;
+ const p=notificationPayload();$('notificationDisc').hidden=!p;
+ if(p){$('notificationDisc').textContent=p.letter;$('notificationDisc').style.backgroundColor=p.bg;$('notificationDisc').style.color=p.fg;}
+ $('notificationPreviewTitle').textContent=p?.title||'Sélection indisponible';$('notificationPreviewRank').textContent=p?.rank||'';
+}
+function syncNotification(manual=false){
+ if(!ready)return;
+ try{
+  const p=notificationPayload();
+  if(notificationConfig.enabled&&p){const ok=Native.notificationUpdate(JSON.stringify(p),manual);if(manual&&!ok){showNotificationStatus();$('notificationStatus').textContent+=' Publication refusée.';return;}}
+  if(!$('notificationScreen').hidden)showNotificationStatus();
+ }catch(e){if(!$('notificationScreen').hidden)$('notificationStatus').textContent='Notification : '+e.message;}
+}
+window.refreshNotification=(manual=false)=>{showNotificationStatus();syncNotification(manual===true);};
+function openNotification(){if(busy)return;showNotificationStatus();$('mainView').inert=true;$('notificationScreen').hidden=false;}
+function closeNotification(){$('notificationScreen').hidden=true;$('mainView').inert=false;$('notificationOpen').focus({preventScroll:true});}
+$('notificationOpen').addEventListener('click',openNotification);$('notificationClose').addEventListener('click',closeNotification);
+for(const id of ['notificationEnabled','notificationImportance','notificationReminder'])$(id).addEventListener('change',()=>{
+ const enabled=$('notificationEnabled').checked,settings={enabled,importance:Number($('notificationImportance').value),reminder:Number($('notificationReminder').value)};
+ if(!Native.notificationConfigure(JSON.stringify(settings))){showNotificationStatus();$('notificationStatus').textContent='Préférences non enregistrées.';return;}
+ showNotificationStatus();syncNotification();
+ if(id==='notificationEnabled'&&enabled&&!notificationConfig.allowed)Native.notificationPermission();
+});
+$('notificationPublish').addEventListener('click',()=>syncNotification(true));
+$('notificationPermission').addEventListener('click',()=>Native.notificationPermission());$('notificationAndroid').addEventListener('click',()=>Native.notificationSettings());
 const prefControls={prefMissing:'missing',prefTraditional:'traditional',prefSubdivisions:'subdivisions',prefGold:'gold',prefThemeSelection:'themeSelection',prefVespers:'vespers'};
 function showAutomation(){try{const a=JSON.parse(Native.automationStatus());$('automationLog').textContent=a.text||'Aucune exécution enregistrée.';}catch(e){$('automationLog').textContent=e.message;}}
 function showPrefs(){showAutomation();if(!$('automationDate').dataset.initialized){try{suggestTestDate();$('automationDate').dataset.initialized='true';}catch{}}for(const [id,p] of Object.entries(prefControls))$(id).checked=M.pref(state,p);$('vespersTime').value=M.vespersTime(state);$('vespersTime').disabled=busy||!M.pref(state,'vespers');}
@@ -778,17 +821,17 @@ for(const [id,p] of Object.entries(prefControls))$(id).addEventListener('change'
  }
  if(p==='themeSelection'){refreshTheme();return;}
  if(p==='vespers')showPrefs();
- if(p==='gold'){refreshTheme();if(mode==='direct')setDirect();else renderDated();return;}
+ if(p==='gold'){refreshTheme();if(mode==='direct')setDirect();else renderDated();syncNotification();return;}
  await update(true);
 });
 $('vespersTime').addEventListener('change',()=>{try{if(commit(M.setVespersTime(state,$('vespersTime').value)))update(true);else showPrefs();}catch(e){showPrefs();status(e.message);}});
-window.refreshReal=()=>{if(!ready)return;Native.syncPersonal();if(!calendarOpen()&&!draft&&!pending&&!busy&&!menu&&!picker){if(mode==='real')update(true);else{try{refreshTheme();}catch(e){status(e.message);}if(mode==='direct'&&dateDetails)setNextDate();else if(mode==='date')applyEffective();}}};
+window.refreshReal=()=>{if(!ready)return;showNotificationStatus();if(mode!=='real')syncNotification();Native.syncPersonal();if(!calendarOpen()&&!draft&&!pending&&!busy&&!menu&&!picker){if(mode==='real')update(true);else{try{refreshTheme();}catch(e){status(e.message);}if(mode==='direct'&&dateDetails)setNextDate();else if(mode==='date')applyEffective();}}};
 async function init(){try{
  const definitions=await Liturgical.definitions();
  all=[...Liturgical.seasons.map(id=>({id,key:'season:'+id,kind:'season',name:label(id,seasonLabels)})),...Liturgical.periods.map(id=>({id,key:'period:'+id,kind:'period',name:label(id,periodLabels)})),...definitions.map(d=>({...d,key:'day:'+d.id})).sort((a,b)=>a.name.localeCompare(b.name,'fr'))];
  const seasonColors={ADVENT:'PURPLE',CHRISTMAS_TIME:'WHITE',LENT:'PURPLE',PASCHAL_TRIDUUM:'RED',EASTER_TIME:'WHITE',ORDINARY_TIME:'GREEN'};
  all.forEach(entry=>{entry.genericDate=M.genericDate(entry);if(entry.kind)entry.colors=[seasonColors[entry.kind==='season'?entry.id:parents[entry.id]]||'WHITE'];});
- confirmedDirect=all.some(a=>a.key===state.ui.direct&&M.available(state,a.key))?state.ui.direct:null;ready=true;showPrefs();showPersonal();setMode(mode);
+ confirmedDirect=all.some(a=>a.key===state.ui.direct&&M.available(state,a.key))?state.ui.direct:null;ready=true;showNotificationStatus();showPrefs();showPersonal();setMode(mode);
 }catch(e){$('today').textContent='Moteur non chargé : '+e.message;status(e.message);}}
 init();
 // Foreground refresh complements the durable Android scheduler; do not touch simulations.

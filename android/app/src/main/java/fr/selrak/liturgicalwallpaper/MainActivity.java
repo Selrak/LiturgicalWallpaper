@@ -36,7 +36,7 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
     private static final String ORIGIN = "https://liturgical.local";
-    private static final int PICK = 42, PICK_GUIDE = 43;
+    private static final int PICK = 42, PICK_GUIDE = 43, NOTIFY_PERMISSION = 44;
     private static final class GuideReference {final String token;final byte[] bytes;GuideReference(String token,byte[] bytes){this.token=token;this.bytes=bytes;}}
     private volatile GuideReference guideReference;
     private volatile int activeGuideRequest;
@@ -386,6 +386,15 @@ public class MainActivity extends Activity {
                 finishApply("onNativeApplied",writes==0?"Fonds déjà à jour ; aucun écrasement.":"Fonds actualisés ("+writes+" écran"+(writes>1?"s":"")+").");
             }}catch(Exception|OutOfMemoryError e){emit("onPersonal",personalState().toString());finishApply("onNativeError",e.toString());}
         }
+        @JavascriptInterface public String notificationStatus(){return LiturgicalNotification.status(MainActivity.this);}
+        @JavascriptInterface public boolean notificationConfigure(String json){return json!=null&&json.length()<1024&&LiturgicalNotification.configure(MainActivity.this,json);}
+        @JavascriptInterface public boolean notificationUpdate(String json,boolean manual){return json!=null&&json.length()<4096&&LiturgicalNotification.publish(MainActivity.this,json,manual?"manual":"real");}
+        @JavascriptInterface public void notificationPermission(){runOnUiThread(()->{
+            if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},NOTIFY_PERMISSION);
+            else notificationSettings();
+        });}
+        @JavascriptInterface public void notificationSettings(){runOnUiThread(()->{try{startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));}catch(Exception ignored){}});}
         @JavascriptInterface public String automationStatus(){return AutomationSchedule.status(MainActivity.this);}
         @JavascriptInterface public boolean automationTest(String date,String kind,int minutes){
             try{return AutomationSchedule.test(MainActivity.this,date,kind,minutes);}catch(Exception e){return false;}
@@ -437,7 +446,8 @@ public class MainActivity extends Activity {
             } catch(Exception|OutOfMemoryError e){if(f!=null)f.delete();emit("onNativeError",e.toString());}
         });
     }
-    @Override protected void onResume(){super.onResume();AutomationSchedule.foreground=true;AutomationSchedule.ensure(this,false);if(web!=null)web.evaluateJavascript("window.refreshReal && window.refreshReal()",null);}
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){super.onRequestPermissionsResult(request,permissions,grants);if(request==NOTIFY_PERMISSION&&web!=null)web.evaluateJavascript("window.refreshNotification && window.refreshNotification("+(grants.length>0&&grants[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)+")",null);}
+    @Override protected void onResume(){super.onResume();AutomationSchedule.foreground=true;LiturgicalNotification.ensureReminder(this);AutomationSchedule.ensure(this,false);if(web!=null)web.evaluateJavascript("window.refreshReal && window.refreshReal()",null);}
     @Override protected void onPause(){AutomationSchedule.foreground=false;super.onPause();}
     @Override protected void onDestroy(){activeGuideRequest=0;guideReference=null;worker.shutdown();if(web!=null){web.removeJavascriptInterface("Native");web.destroy();web=null;}super.onDestroy();}
 }

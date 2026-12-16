@@ -233,10 +233,26 @@
   const palette=colors[colorFor(d,state)]||['#59616d','#fff'];
   return {letter,bg:palette[0],fg:palette[1],title,emptyDisc};
  }
+ // The same presentation and selection drive the notification and the wallpaper.
+ const notificationSeasons={ADVENT:['Avent','PURPLE'],CHRISTMAS_TIME:['Temps de Noël','WHITE'],LENT:['Carême','PURPLE'],PASCHAL_TRIDUUM:['Triduum pascal','RED'],EASTER_TIME:['Temps pascal','WHITE'],ORDINARY_TIME:['Temps ordinaire','GREEN']};
+ const notificationPeriods={CHRISTMAS_OCTAVE:'Octave de Noël',DAYS_BEFORE_EPIPHANY:'Avant l’Épiphanie',DAYS_FROM_EPIPHANY:'À partir de l’Épiphanie',CHRISTMAS_TO_PRESENTATION_OF_THE_LORD:'Noël à la Présentation',PRESENTATION_OF_THE_LORD_TO_HOLY_THURSDAY:'Présentation au Jeudi saint',HOLY_WEEK:'Semaine sainte',EASTER_OCTAVE:'Octave de Pâques',EARLY_ORDINARY_TIME:'Première période du temps ordinaire',LATE_ORDINARY_TIME:'Seconde période du temps ordinaire'};
+ function notificationDetails(state,view,calendar,entry=null,selectedKey=null){
+  const days=datedEntries(view.days||[]).filter(x=>!x.blocked);
+  let d=entry||days.find(x=>x.key===selectedKey);
+  if(!d&&selectedKey){
+   const [kind,id]=selectedKey.split(':');
+   const season=notificationSeasons[kind==='period'?parents[id]:id];
+   if(season&&(kind==='season'||kind==='period')&&available(state,selectedKey))d={kind,id,key:selectedKey,name:kind==='season'?season[0]:notificationPeriods[id],colors:[season[1]]};
+  }
+  if(!d)d=todayChoice(days,state.ui,view.contextKey||view.date);
+  if(!d||d.blocked)return null;
+  const v=decoration(d,state),p=provenance(d);
+  return {date:view.date,id:d.key||d.id,title:calendar.displayName(d)+(p?' ('+p+')':''),rank:d.kind?(d.kind==='season'?'Temps liturgique':'Période liturgique'):v.title,letter:v.letter,bg:v.bg,fg:v.fg};
+ }
  function provenance(d){
   const norm=s=>String(s||'').toLowerCase().replace(/[^a-z]/g,'');
   const id=norm(d.sourceCalendar);
   return id==='franceparis'?'Paris':id==='france'?'France':'';
  }
- return {screens,valid,key,migrate,put,remove,find,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor,isTemporal,fallbackSlots,listScrollTarget,beginDrag,moveDrag,effectiveImage,inheritedImage,vespersTime,setVespersTime,contextKeys,realPlan,datedEntries,isCommemoration};
+ return {screens,valid,key,migrate,put,remove,find,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor,isTemporal,fallbackSlots,listScrollTarget,beginDrag,moveDrag,effectiveImage,inheritedImage,vespersTime,setVespersTime,contextKeys,realPlan,datedEntries,isCommemoration,notificationDetails};
 });

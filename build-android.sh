@@ -13,6 +13,8 @@ TIMING_TEST_DIR=$(mktemp -d)
 trap 'rm -rf "$TIMING_TEST_DIR"' EXIT
 javac -d "$TIMING_TEST_DIR" "$HERE/android/app/src/main/java/fr/selrak/liturgicalwallpaper/AutomationTiming.java" "$HERE/android/AutomationTimingTest.java"
 java -cp "$TIMING_TEST_DIR" fr.selrak.liturgicalwallpaper.AutomationTimingTest
+javac -d "$TIMING_TEST_DIR" "$HERE/android/app/src/main/java/fr/selrak/liturgicalwallpaper/NotificationPolicy.java" "$HERE/android/NotificationPolicyTest.java"
+java -cp "$TIMING_TEST_DIR" fr.selrak.liturgicalwallpaper.NotificationPolicyTest
 npm ci --prefix "$HERE/android/calendar-vendor" --ignore-scripts --no-audit --no-fund
 node --check "$HERE/android/app/src/main/assets/app.js"
 node --check "$HERE/android/app/src/main/assets/calendar-model.js"
@@ -31,5 +33,5 @@ mkdir -p "$HERE/out"
 if $COMPILE_ONLY; then
   cp "$HERE/android/app/build/outputs/apk/debug/app-debug.apk" "$HERE/out/internal-build.apk"
 else
-  LW_SIGNING_CONFIG="$SIGNING_CONFIG" bash "$HERE/android/sign-apk.sh" "$HERE/android/app/build/outputs/apk/debug/app-debug.apk" "$HERE/out/LiturgicalWallpaper-v0.11.8.apk"
+  LW_SIGNING_CONFIG="$SIGNING_CONFIG" bash "$HERE/android/sign-apk.sh" "$HERE/android/app/build/outputs/apk/debug/app-debug.apk" "$HERE/out/LiturgicalWallpaper-v0.12.0.apk"
 fi

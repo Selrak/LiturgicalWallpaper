@@ -296,6 +296,8 @@ for(const [date,id,phase] of eveningCases){
  const view=e.at(date,'18:00'),result=model.realPlan(model.migrate({}),view,e);
  assert.equal(result.selected,'day:'+id,date);
  assert.equal(result.phase,phase,date);
+ const notice=model.notificationDetails(model.migrate({}),view,calendarModel,null,result.selected);
+ assert.equal(notice.id,'day:'+id,date);assert.equal(notice.date,view.date,date);assert.equal(notice.bg,model.decoration(model.datedEntries(view.days)[0],model.migrate({})).bg,date);
 }
 console.log('Background real plan tested against resolved reference evenings.');
 // Keep the upstream license with the distributed code.
