@@ -69,6 +69,18 @@ def locate(xml, title):
     return result.pop()
 
 
+def sleep_countdown(seconds=100, interval=10):
+    """Host-side progress only: no ADB traffic during the natural sleep test."""
+    deadline = time.monotonic() + seconds
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        print(f"ATTENTE Veille : {int(remaining + .999)} s restantes — ne pas toucher au téléphone", flush=True)
+        time.sleep(min(interval, remaining))
+    print("TEST   Veille : attente terminée, vérification du changement", flush=True)
+
+
 class ADB:
     def __init__(self, path, serial):
         self.prefix = [path, "-s", serial]
@@ -101,9 +113,20 @@ class ADB:
         if "Running job" not in msg:
             raise Skip("Commande JobScheduler non confirmée: " + msg[:200])
 
+    def wait_unlocked(self, seconds=60):
+        """Ask for a manual unlock if needed; never change lock settings or enter a PIN."""
+        state = self.probe()
+        if not state["locked"] and state["interactive"]:
+            return state
+        print(f"ACTION Déverrouiller le téléphone et laisser l'écran allumé (attente maximale : {seconds} s)", flush=True)
+        state = self.wait(lambda s: not s["locked"] and s["interactive"], seconds=seconds)
+        if state["locked"] or not state["interactive"]:
+            raise Skip("Écran non déverrouillé/allumé dans le délai ; aucun contournement du PIN")
+        print("OK     Téléphone déverrouillé : reprise automatique", flush=True)
+        return state
+
     def shade(self):
-        if self.probe()["locked"]:
-            raise Skip("Téléphone verrouillé : aucun contournement du PIN")
+        self.wait_unlocked()
         self.shell("cmd", "statusbar", "expand-notifications")
         time.sleep(1)
 
@@ -111,12 +134,24 @@ class ADB:
         self.shell("cmd", "statusbar", "collapse")
 
     def xml(self):
-        tmp = "/data/local/tmp/liturgical-test-" + uuid.uuid4().hex + ".xml"
-        try:
-            self.shell("uiautomator", "dump", tmp, timeout=25)
-            return self.cmd("exec-out", "cat", tmp)
-        finally:
-            self.shell("rm", "-f", tmp)
+        # One UI can momentarily return an empty or malformed hierarchy. Retry
+        # only the read, never the physical swipe; never log the raw hierarchy.
+        for attempt in range(1, 4):
+            tmp = "/data/local/tmp/liturgical-test-" + uuid.uuid4().hex + ".xml"
+            try:
+                self.shell("uiautomator", "dump", tmp, timeout=25)
+                raw = self.cmd("exec-out", "cat", tmp, binary=True)
+                root = ET.fromstring(raw)
+                if root.tag != "hierarchy":
+                    raise ET.ParseError("Unexpected UI hierarchy root")
+                return raw
+            except ET.ParseError:
+                if attempt == 3:
+                    raise Skip("Arbre One UI XML invalide après 3 lectures ; aucun balayage effectué") from None
+                print(f"TEST   Arbre One UI illisible ({attempt}/3), nouvelle lecture dans 1 s", flush=True)
+            finally:
+                self.shell("rm", "-f", tmp)
+            time.sleep(1)
 
     def swipe_title(self, title):
         x1, y1, x2, y2 = locate(self.xml(), title)
@@ -130,6 +165,9 @@ class ADB:
         end = width - 2 if x < width // 2 else 1
         if abs(end - x) < width // 3:
             raise Skip("Balayage trop court")
+        state = self.probe()
+        if state["locked"] or not state["interactive"]:
+            raise Skip("Téléphone verrouillé pendant la lecture ; coordonnées abandonnées")
         self.shell("input", "swipe", x, y, end, y, 350)
 
 
@@ -243,6 +281,7 @@ def notification(adb, report, args):
         report.test(f"Rappel périodique {'1 h' if rem == 1 else '8 h'}", lambda rem=rem: reminder(rem))
 
     def swipe(restore):
+        print(f"TEST   Balayage réel ({'restauration' if restore else 'rappel'}) : lecture du tiroir One UI", flush=True)
         s = config(sample=2, ongoing=restore, restore=restore, reminder=0 if restore else 1)
         adb.shade()
         try:
@@ -263,9 +302,10 @@ def notification(adb, report, args):
         s = adb.probe("schedule")
         require(s["changeScheduled"], "Job non planifié")
         if args.sleep:
+            print("TEST   Veille : extinction de l'écran, attente naturelle de 100 s ; ne pas déverrouiller", flush=True)
             adb.shell("input", "keyevent", "223")
             # No polling during the 100-second natural sleep interval.
-            time.sleep(100)
+            sleep_countdown()
         else:
             adb.force_job(8103)
         after = adb.wait(lambda v: v["ran"] > 0 and v["sample"] == 1, seconds=15)
@@ -314,9 +354,13 @@ def main():
             require("Success" in msg, "Installation non confirmée")
         # No permission changes, clearing data, root, or unlocking.
         adb.shell("am", "start", "--user", adb.user, "-n", PKG + "/.ProbeActivity")
-        state = adb.probe()
+        try:
+            state = adb.wait_unlocked()
+        except Skip as e:
+            raise RuntimeError(f"Précondition de recette : {e}") from None
         require(state["allowed"], "Autoriser une fois les notifications dans le prototype")
         initialized = True
+        print("OK     Écran allumé et déverrouillé : tests en cours, ne pas toucher au téléphone sauf demande explicite", flush=True)
         if args.screenshots:
             try:
                 adb.shade()
