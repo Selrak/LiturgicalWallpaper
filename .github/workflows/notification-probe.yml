@@ -52,8 +52,8 @@ jobs:
           LW_SIGNING_CONFIG: ${{ secrets.LW_SIGNING_CONFIG }}
         run: |
           mkdir -p signed
-          bash android/sign-apk.sh input/internal-probe.apk signed/Test-Notification-liturgique-0.4.0.apk
+          bash android/sign-apk.sh input/internal-probe.apk signed/Test-Notification-liturgique-0.5.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Test-Notification-liturgique-0.4.0-stable
-          path: signed/Test-Notification-liturgique-0.4.0.apk
+          name: Test-Notification-liturgique-0.5.0-stable
+          path: signed/Test-Notification-liturgique-0.5.0.apk
