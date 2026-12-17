@@ -26,6 +26,11 @@ class Skip(Exception):
     pass
 
 
+class TransportLost(RuntimeError):
+    """The selected ADB transport disappeared; not an app/test failure."""
+    pass
+
+
 def execute(args, timeout=30, binary=False):
     p = subprocess.run(args, capture_output=True, timeout=timeout)
     if p.returncode:
@@ -87,12 +92,48 @@ def sleep_countdown(seconds=100, interval=10):
 class ADB:
     def __init__(self, path, serial):
         self.prefix = [path, "-s", serial]
+        self.pending_xml_cleanup = set()
         self.user = self.shell("am", "get-current-user")
         if not self.user.isdecimal():
             raise RuntimeError("Cannot identify active Android user")
 
     def cmd(self, *args, timeout=30, binary=False):
-        return execute(self.prefix + list(args), timeout, binary)
+        try:
+            return execute(self.prefix + list(args), timeout, binary)
+        except RuntimeError as e:
+            if re.search(r"device offline|device ['\"].+?['\"] not found|no devices/emulators found|device unauthorized|connection reset|transport (?:is )?closed",str(e),re.I):
+                raise TransportLost(str(e)) from e
+            raise
+
+    def recover(self, seconds=60):
+        """Reconnect only to the same explicitly selected transport; no daemon restart."""
+        serial=self.prefix[-1]
+        tcp=bool(re.fullmatch(r"(?:[0-9.]+|\[[0-9a-fA-F:]+\]):[0-9]+",serial))
+        deadline=time.monotonic()+seconds
+        print(f"ACTION Transport ADB interrompu ({serial}) — reconnexion pendant {seconds} s maximum",flush=True)
+        last_connect=-float("inf")
+        while time.monotonic()<deadline:
+            try:
+                if self.cmd("get-state",timeout=5)=="device":
+                    # Remove only our own pending temporary UI hierarchy files.
+                    for tmp in tuple(self.pending_xml_cleanup):
+                        self.shell("rm","-f",tmp,timeout=5)
+                        self.pending_xml_cleanup.discard(tmp)
+                    print("OK     ADB reconnecté : reprise du même essai",flush=True)
+                    return
+            except (RuntimeError,subprocess.TimeoutExpired):
+                pass
+            if tcp and time.monotonic()-last_connect>=5:
+                last_connect=time.monotonic()
+                # TCP/IP transport may be stuck offline even though the handset is reachable.
+                # Never disconnect any other serial or kill the daemon.
+                for op in ("disconnect","connect"):
+                    try:
+                        execute([self.prefix[0],op,serial],timeout=5)
+                    except (RuntimeError,subprocess.TimeoutExpired):
+                        pass
+            time.sleep(min(2,max(0,deadline-time.monotonic())))
+        raise TransportLost(f"Transport {serial} non rétabli dans le délai ; recette interrompue")
 
     def shell(self, *args, timeout=30):
         return self.cmd("shell", shlex.join(str(x) for x in args), timeout=timeout)
@@ -141,6 +182,7 @@ class ADB:
         # only the read, never the physical swipe; never log the raw hierarchy.
         for attempt in range(1, 4):
             tmp = "/data/local/tmp/liturgical-test-" + uuid.uuid4().hex + ".xml"
+            self.pending_xml_cleanup.add(tmp)
             try:
                 self.shell("uiautomator", "dump", tmp, timeout=25)
                 raw = self.cmd("exec-out", "cat", tmp, binary=True)
@@ -154,6 +196,7 @@ class ADB:
                 print(f"TEST   Arbre One UI illisible ({attempt}/3), nouvelle lecture dans 1 s", flush=True)
             finally:
                 self.shell("rm", "-f", tmp)
+                self.pending_xml_cleanup.discard(tmp)
             time.sleep(1)
 
     def swipe_title(self, title):
@@ -369,6 +412,16 @@ def visual_crop(adb, title, density):
     return crop(raw,b),method,b
 
 
+def with_reconnect(adb, report, label, fn, seconds=60):
+    """Replay only a read or a deliberately idempotent operation, at most once."""
+    try:
+        return fn()
+    except TransportLost:
+        report.add(label+" — connexion","OBS","Transport ADB interrompu ; tentative de reprise")
+        adb.recover(seconds)
+        return fn()
+
+
 def icon_trials(adb, report, args):
     require("iconTrial" in adb.probe(), "Prototype V0.4.0 requis ; installer l’APK signé avant cette suite")
     setting=lambda: adb.shell("settings","--user",adb.user,"get","system","show_notification_app_icon")
@@ -386,6 +439,8 @@ def icon_trials(adb, report, args):
         # Keep the former native-template experiment as a control with the same color.
         # Run by sample so every case has a comparable R screenshot before it.
         for sample,(color,letter) in SAMPLES.items():
+            if getattr(args,"sample",None) and sample not in args.sample:
+                continue
             reference=None
             for case in ICON_CASES:
                 trial,code,_,_,_=case
@@ -393,13 +448,17 @@ def icon_trials(adb, report, args):
                 print("TEST   "+name,flush=True)
                 state=None
                 try:
-                    adb.probe("configure",sample=sample,mode=1,channel=1,category=1,ongoing=True,iconTrial=trial)
-                    state=adb.wait(lambda v: v["active"] and v.get("iconTrial")==trial and v["sample"]==sample)
+                    def publish_case():
+                        adb.probe("configure",sample=sample,mode=1,channel=1,category=1,ongoing=True,iconTrial=trial)
+                        return adb.wait(lambda v: v["active"] and v.get("iconTrial")==trial and v["sample"]==sample)
+                    state=with_reconnect(adb,report,name+" — publication",publish_case)
                     check_icon_state(state,sample,case)
                     report.add(name+" — publication","PASS","Extras, accent et bitmap publiés ; aucune grande icône",state)
                 except AssertionError as e:
                     # Preserve the actual state even if an extra was stripped by Android.
                     report.add(name+" — publication","FAIL",e,state)
+                except TransportLost:
+                    raise
                 except Exception as e:
                     report.add(name+" — publication","ERROR",e)
                 # A failed technical check can still yield useful visual evidence,
@@ -410,7 +469,7 @@ def icon_trials(adb, report, args):
                     report.add(name+" — rendu","SKIP","Capture non demandée, densité inconnue ou écran verrouillé après attente")
                     continue
                 try:
-                    image,method,rect=visual_crop(adb,state["expectedTitle"],density)
+                    image,method,rect=with_reconnect(adb,report,name+" — rendu",lambda: visual_crop(adb,state["expectedTitle"],density))
                     namefile=f"icon-{sample}-{code}.png"
                     report.folder.mkdir(parents=True,exist_ok=True)
                     (report.folder/namefile).write_bytes(encode_rgb(*image))
@@ -427,12 +486,20 @@ def icon_trials(adb, report, args):
                         status=adb.probe()
                         if status["locked"] or not status["interactive"]:
                             visual_available=False
+                except TransportLost:
+                    raise
                 except Exception as e:
                     report.add(name+" — rendu","ERROR",e)
+    except TransportLost as e:
+        report.add("Matrice interrompue","ERROR",e)
+        report.add("Cas restants","SKIP","Transport indisponible : pas de nouvelles commandes de test")
     finally:
-        after=setting()
-        report.meta["show_notification_app_icon_after"]=after
-        report.add("Réglage Samsung inchangé","PASS" if before==after else "FAIL",f"{before} → {after} (lecture seule)")
+        try:
+            after=setting()
+            report.meta["show_notification_app_icon_after"]=after
+            report.add("Réglage Samsung inchangé","PASS" if before==after else "FAIL",f"{before} → {after} (lecture seule)")
+        except TransportLost:
+            report.add("Réglage Samsung inchangé","SKIP","Lecture finale impossible ; le script n’a effectué aucune écriture du réglage")
     report.add("Rendu écran verrouillé et barre d’état","OBS","Pas déduit du bitmap publié ni des recadrages du tiroir. Contrôle physique ciblé du meilleur candidat.")
 
 
@@ -469,7 +536,10 @@ def main():
     parser.add_argument("--sleep", action="store_true", help="Éteindre écran pour dernier test naturel")
     parser.add_argument("--screenshots", action="store_true", help="Capture locale du tiroir avant recette ; peut montrer des données privées")
     parser.add_argument("--no-crops", action="store_true", help="Suite icons : vérifier seulement les données publiées, sans capture")
+    parser.add_argument("--sample",action="append",type=int,choices=list(SAMPLES),help="Suite icons : limiter à une couleur (0 violet, 2 blanc, 6 vert, 8 noir) ; répétable")
     args = parser.parse_args()
+    if args.sample and args.suite!="icons":
+        parser.error("--sample est réservé à icons")
     if args.suite=="icons" and (args.sleep or args.matrix or args.screenshots):
         parser.error("icons est une suite dédiée ; ne pas combiner avec --sleep, --matrix ou --screenshots")
     folder = args.output or Path("android-test-results") / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")

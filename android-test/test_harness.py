@@ -176,5 +176,43 @@ class IconCaptureTests(unittest.TestCase):
                 with self.assertRaises(AssertionError):
                     check_icon_state(dict(state,actualAccent="ff010203"),sample,case)
 
+class ReconnectTests(unittest.TestCase):
+    def test_transport_error_classification(self):
+        from test_android import TransportLost
+        adb=Mock()
+        adb.prefix=["adb","-s","10.0.0.8:5555"]
+        with patch("test_android.execute",side_effect=RuntimeError("adb: device offline")):
+            with self.assertRaises(TransportLost):
+                ADB.cmd(adb,"get-state")
+        with patch("test_android.execute",side_effect=RuntimeError("permission denied")):
+            with self.assertRaisesRegex(RuntimeError,"permission denied") as caught:
+                ADB.cmd(adb,"get-state")
+            self.assertNotIsInstance(caught.exception,TransportLost)
+
+    def test_only_selected_tcp_reconnect_and_temp_cleanup(self):
+        from test_android import TransportLost
+        adb=Mock()
+        adb.prefix=["adb","-s","10.0.0.8:5555"]
+        adb.pending_xml_cleanup={"/data/local/tmp/liturgical-test-abc.xml"}
+        adb.cmd.side_effect=[TransportLost("offline"),"device"]
+        with patch("test_android.execute") as host,patch("test_android.time.sleep"),patch("builtins.print"):
+            ADB.recover(adb,seconds=60)
+        self.assertEqual([x.args[0] for x in host.call_args_list],
+                         [["adb","disconnect","10.0.0.8:5555"],["adb","connect","10.0.0.8:5555"]])
+        adb.shell.assert_called_once_with("rm","-f","/data/local/tmp/liturgical-test-abc.xml",timeout=5)
+        self.assertFalse(adb.pending_xml_cleanup)
+
+    def test_retry_only_once(self):
+        from test_android import TransportLost,with_reconnect
+        adb,report=Mock(),Mock()
+        fn=Mock(side_effect=[TransportLost("offline"),"result"])
+        self.assertEqual(with_reconnect(adb,report,"case",fn),"result")
+        adb.recover.assert_called_once()
+        self.assertEqual(fn.call_count,2)
+        fn=Mock(side_effect=TransportLost("offline"))
+        with self.assertRaises(TransportLost):
+            with_reconnect(adb,report,"case",fn)
+        self.assertEqual(fn.call_count,2)
+
 if __name__ == "__main__":
     unittest.main()
