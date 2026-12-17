@@ -8,6 +8,7 @@ import android.content.pm.PackageManager;
 import android.graphics.*;
 import android.graphics.drawable.Icon;
 import android.os.Build;
+import android.os.Bundle;
 import org.json.JSONObject;
 
 /** Independent, opt-in notification. No service, polling or access to other apps' notifications. */
@@ -60,18 +61,27 @@ final class LiturgicalNotification {
     static boolean needsReminder(Context c){synchronized(LOCK){return enabled(c)&&reminder(c)>0&&allowed(c)&&!active(c);}}
     static void remind(Context c){synchronized(LOCK){if(needsReminder(c)){String cached=prefs(c).getString("payload",null);if(cached!=null)publish(c,cached,"reminder");}}}
     static void onBoot(Context c){synchronized(LOCK){if(enabled(c))prefs(c).edit().remove("last").commit();ensureReminder(c);}}
-    private static Bitmap disk(String letter,int bg,int fg,boolean glyph){
+    /** White alpha mask only. Android/SystemUI owns the icon shape and contrast. */
+    private static Bitmap smallIcon(String letter){
         Bitmap b=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888);
         Canvas cv=new Canvas(b);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(glyph?Color.WHITE:bg);cv.drawCircle(48,48,41,p);
-        if(!glyph){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);p.setColor(0xff888888);cv.drawCircle(48,48,41,p);p.setStyle(Paint.Style.FILL);}
-        if(!letter.isEmpty()){
-            p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));p.setTextSize(60);p.setTextAlign(Paint.Align.CENTER);
-            float baseline=48-(p.ascent()+p.descent())/2;
-            if(glyph)p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));else p.setColor(fg);
-            cv.drawText(letter,48,baseline,p);
+        p.setColor(Color.WHITE);
+        if(letter.isEmpty()){
+            // A notification must have a visible glyph, even on unlettered days.
+            cv.drawCircle(48,48,13,p);
+        }else{
+            p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));p.setTextSize(68);
+            Rect bounds=new Rect();p.getTextBounds(letter,0,letter.length(),bounds);
+            cv.drawText(letter,48-(bounds.left+bounds.right)/2f,48-(bounds.top+bounds.bottom)/2f,p);
         }
         return b;
+    }
+    private static Bundle smallIconHints(){
+        Bundle hints=new Bundle();
+        hints.putBoolean(NotificationPolicy.PREFER_SMALL_ICON,true);
+        if(NotificationPolicy.useSamsungHint(Build.MANUFACTURER))
+            hints.putBoolean(NotificationPolicy.SAMSUNG_SMALL_ICON,true);
+        return hints;
     }
     // reason: real = changed liturgical content; manual = explicit user publication; reminder = absent only.
     static boolean publish(Context c,String raw,String reason){synchronized(LOCK){try{
@@ -84,16 +94,18 @@ final class LiturgicalNotification {
         JSONObject d=new JSONObject(raw);String date=d.getString("date"),id=d.getString("id"),title=d.getString("title"),rank=d.getString("rank"),letter=d.getString("letter"),bg=d.getString("bg"),fg=d.getString("fg");
         if(!date.matches("\\d{4}-\\d{2}-\\d{2}")||id.length()>200||title.isEmpty()||title.length()>500||rank.length()>300||!letter.matches("[SFfMmD]?")||!bg.matches("#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?")||!fg.matches("#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?"))return false;
         String signature=new org.json.JSONArray().put(date).put(id).put(title).put(rank).put(letter).put(bg).put(fg).put(channel(c)).toString();
-        if(!NotificationPolicy.shouldPost(reason,present,signature.equals(prefs(c).getString("last",""))))return true;
-        int background=parse(bg),foreground=parse(fg);
+        boolean sameAppearance=prefs(c).getInt("appearance",0)==NotificationPolicy.APPEARANCE_VERSION;
+        if(!NotificationPolicy.shouldPost(reason,present,signature.equals(prefs(c).getString("last","")),sameAppearance))return true;
+        int background=parse(bg);
         Intent intent=new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent open=PendingIntent.getActivity(c,910,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification.Builder b=new Notification.Builder(c,channel(c)).setSmallIcon(Icon.createWithBitmap(disk(letter,background,foreground,true))).setLargeIcon(disk(letter,background,foreground,false))
+        Notification.Builder b=new Notification.Builder(c,channel(c)).setSmallIcon(Icon.createWithBitmap(smallIcon(letter)))
+            .setColor(background).addExtras(smallIconHints())
             .setContentTitle(title).setContentText(rank).setStyle(new Notification.BigTextStyle().bigText(rank)).setCategory(Notification.CATEGORY_EVENT)
             .setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true).setOnlyAlertOnce(true).setAutoCancel(false).setShowWhen(false).setContentIntent(open).setWhen(System.currentTimeMillis());
         // Channel changes were cancelled in configure. A content change updates the single notification;
-        // unchanged present or manually dismissed content is never raised by a periodic UI refresh.
-        manager(c).notify(ID,b.build());prefs(c).edit().putString("last",signature).putString("payload",raw).commit();return true;
+        // unchanged content is never raised by a UI refresh, except a present icon requiring a visual migration.
+        manager(c).notify(ID,b.build());prefs(c).edit().putString("last",signature).putString("payload",raw).putInt("appearance",NotificationPolicy.APPEARANCE_VERSION).commit();return true;
     }catch(Exception|OutOfMemoryError e){return false;}}}
     private static int parse(String value){if(value.length()==4)value="#"+value.charAt(1)+value.charAt(1)+value.charAt(2)+value.charAt(2)+value.charAt(3)+value.charAt(3);return Color.parseColor(value);}
 }

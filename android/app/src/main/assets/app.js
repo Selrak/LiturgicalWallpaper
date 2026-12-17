@@ -754,8 +754,8 @@ function showNotificationStatus(){
  if(c.enabled&&c.reminder&&!c.reminderScheduled)message+=' Rappel non planifié.';
  if(c.enabled&&c.silent===false)message+=' Le canal a été modifié dans Android : vérifier le son et la vibration.';
  $('notificationStatus').textContent=message;
- const p=notificationPayload();$('notificationDisc').hidden=!p;
- if(p){$('notificationDisc').textContent=p.letter;$('notificationDisc').style.backgroundColor=p.bg;$('notificationDisc').style.color=p.fg;}
+ const p=notificationPayload();$('notificationIcon').hidden=!p;
+ if(p){$('notificationIcon').textContent=p.letter||'•';$('notificationIcon').style.backgroundColor=p.bg;$('notificationIcon').style.color=p.fg;}
  $('notificationPreviewTitle').textContent=p?.title||'Sélection indisponible';$('notificationPreviewRank').textContent=p?.rank||'';
 }
 function syncNotification(manual=false){
