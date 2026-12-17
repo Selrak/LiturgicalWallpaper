@@ -24,7 +24,7 @@ final class LiturgicalNotification {
     static int reminder(Context c){int h=prefs(c).getInt("reminder",0);return h==1||h==8?h:0;}
     static String neutralMode(Context c){
         String mode=prefs(c).getString("neutralMode",NotificationPolicy.defaultNeutralMode(Build.MANUFACTURER));
-        return NotificationPolicy.validNeutralMode(mode)?mode:NotificationPolicy.defaultNeutralMode(Build.MANUFACTURER);
+        return "pure".equals(mode)?NotificationPolicy.NATIVE:NotificationPolicy.validNeutralMode(mode)?mode:NotificationPolicy.defaultNeutralMode(Build.MANUFACTURER);
     }
     static boolean emptyCross(Context c){return prefs(c).getBoolean("emptyCross",false);}
     static boolean allowed(Context c){return (Build.VERSION.SDK_INT<33||c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)&&manager(c).areNotificationsEnabled();}
@@ -71,16 +71,22 @@ final class LiturgicalNotification {
     private static Bitmap smallIcon(String letter,int background,String mode,boolean cross){
         Bitmap b=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888);
         Canvas cv=new Canvas(b);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        boolean colored=NotificationPolicy.BITMAP.equals(NotificationPolicy.effectiveMode(background,mode));
+        boolean colored=NotificationPolicy.coloredBitmap(background,mode);
         int ink=Color.WHITE;
         if(colored){
             boolean white=NotificationPolicy.neutralKind(background)>0;
-            // Pure interior. A narrow, mildly chromatic edge makes this a genuinely RGB icon
-            // rather than the monochrome mask that One UI recolors.
-            p.setColor(white?0xffdce4f8:0xff181830);
-            cv.drawRoundRect(0,0,96,96,12,12,p);
-            p.setColor(white?Color.WHITE:Color.BLACK);
-            cv.drawRoundRect(5,5,91,91,8,8,p);
+            // Deliberately chromatic variants to diagnose SystemUI's grayscale decision.
+            // A: exact white/black interior with an unmistakably colored frame.
+            // B: the entire field is chromatic, but close to white/black in luminance.
+            p.setColor(NotificationPolicy.bitmapFill(background,mode));
+            if(NotificationPolicy.BITMAP.equals(mode)){
+                p.setColor(NotificationPolicy.FRAME_COLOR);
+                cv.drawRoundRect(0,0,96,96,12,12,p);
+                p.setColor(NotificationPolicy.bitmapFill(background,mode));
+                cv.drawRoundRect(14,14,82,82,7,7,p);
+            }else{
+                cv.drawRoundRect(0,0,96,96,12,12,p);
+            }
             ink=white?Color.BLACK:Color.WHITE;
         }
         p.setColor(ink);
@@ -88,11 +94,16 @@ final class LiturgicalNotification {
             // A valid but transparent bitmap when native and no sign selected.
             // If SystemUI suppresses the icon, the user may select a cross instead.
             if(cross){
-                cv.drawRect(44,13,52,83,p);
-                cv.drawRect(23,33,73,41,p);
+                if(colored&&NotificationPolicy.BITMAP.equals(mode)){
+                    cv.drawRect(44,19,52,77,p);
+                    cv.drawRect(25,35,71,43,p);
+                }else{
+                    cv.drawRect(44,13,52,83,p);
+                    cv.drawRect(23,33,73,41,p);
+                }
             }
         }else{
-            p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));p.setTextSize(68);
+            p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));p.setTextSize(colored&&NotificationPolicy.BITMAP.equals(mode)?58:68);
             Rect bounds=new Rect();p.getTextBounds(letter,0,letter.length(),bounds);
             cv.drawText(letter,48-(bounds.left+bounds.right)/2f,48-(bounds.top+bounds.bottom)/2f,p);
         }
