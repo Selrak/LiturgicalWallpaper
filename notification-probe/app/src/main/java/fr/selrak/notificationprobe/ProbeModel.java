@@ -10,14 +10,24 @@ final class ProbeModel {
  static final String[] MODES={"A — Icône ronde colorée","B — Accent natif","C — Disque dans RemoteViews"};
  // Independent icon-card experiment; 0 preserves all previous rendering modes.
  static final String PREFER_SMALL="android.app.preferSmallIcon", SAMSUNG_SMALL="android.showSmallIcon";
- static final int BAND_CONTROL=6, BAND=7;
- static final String[] ICON_TRIALS={"Historique — modes A/B/C précédents","R — témoin (accent seul)","A — Android standard","B — Samsung","C — Android + Samsung","D — les deux + bitmap couleur","E — carte native, témoin de la bande","F — bande liturgique dans la carte"};
- static final String[] ICON_CODES={"", "R", "A", "B", "C", "D", "E", "F"};
- static boolean standardSmall(int t){return t==2||t==4||t==5||bandTrial(t);}
- static boolean samsungSmall(int t){return t==3||t==4||t==5||bandTrial(t);}
+ static final int BAND_CONTROL=6, BAND=7, FULL=8, FULL_CROSS=9;
+ static final String[] ICON_TRIALS={"Historique — modes A/B/C précédents","R — témoin (accent seul)","A — Android standard","B — Samsung","C — Android + Samsung","D — les deux + bitmap couleur","E — carte native, témoin de la bande","F — bande liturgique dans la carte","G — icône à fond plein","H — icône à fond plein, croix si sans lettre"};
+ static final String[] ICON_CODES={"", "R", "A", "B", "C", "D", "E", "F", "G", "H"};
+ static boolean standardSmall(int t){return t==2||t==4||t==5||pureTrial(t);}
+ static boolean samsungSmall(int t){return t==3||t==4||t==5||pureTrial(t);}
  static boolean bandTrial(int t){return t==BAND_CONTROL||t==BAND;}
+ static boolean fullTrial(int t){return t==FULL||t==FULL_CROSS;}
+ static boolean pureTrial(int t){return bandTrial(t)||fullTrial(t);}
+ // Full-bleed resource, see generate_icons.py.
+ static String fullIcon(int sample,int trial){
+  String color;
+  switch(sample(sample).color){case "Blanc":color="white";break;case "Noir":color="black";break;case "Rouge":color="red";break;case "Rose":color="rose";break;case "Vert":color="green";break;case "Doré":color="gold";break;default:color="purple";}
+  String mark;
+  switch(letter(sample)){case "S":mark="solemnity";break;case "F":mark="feast";break;case "f":mark="feria";break;case "M":mark="memorial";break;case "m":mark="optional";break;case "D":mark="sunday";break;default:mark=trial==FULL_CROSS?"cross":"empty";}
+  return "lit_"+color+"_"+mark;
+ }
  static int trialColor(int sample,int trial){
-  if(!bandTrial(trial))return diskColor(sample);
+  if(!pureTrial(trial))return diskColor(sample);
   String color=sample(sample).color;
   if("Blanc".equals(color))return 0xffffffff;
   if("Noir".equals(color))return 0xff000000;
@@ -26,7 +36,7 @@ final class ProbeModel {
  static boolean coloredSmall(int t){return t==5;}
  static String title(int sample,int trial){
   Sample s=sample(sample);int t=bounded(trial,ICON_TRIALS.length);
-  if(bandTrial(t))return "Essai "+ICON_CODES[t]+" — "+s.title;
+  if(pureTrial(t))return "Essai "+ICON_CODES[t]+" — "+s.title;
   return t==0?s.title:"Essai "+ICON_CODES[t]+" — "+s.color+" "+bounded(sample,SAMPLES.length);
  }
  static final String[] CHANNELS={"Faible (silencieuse)","Normale (sans son ni vibration)","Élevée (sans son ni vibration)"};

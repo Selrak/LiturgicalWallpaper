@@ -15,7 +15,7 @@ public final class ProbeModelTest {
   if(ProbeModel.reminderInterval(0)!=0||ProbeModel.reminderInterval(1)!=3600000L||ProbeModel.reminderInterval(2)!=28800000L)throw new AssertionError("reminder");
   if(!ProbeModel.letter(8).isEmpty()||ProbeModel.diskColor(8)!=0xff171717||!"Noir".equals(ProbeModel.sample(8).color))throw new AssertionError("All Souls");
   boolean[] standard={false,false,true,false,true,true}, samsung={false,false,false,true,true,true};
-  if(ProbeModel.ICON_TRIALS.length!=8||ProbeModel.ICON_CODES.length!=8)throw new AssertionError("icon matrix");
+  if(ProbeModel.ICON_TRIALS.length!=10||ProbeModel.ICON_CODES.length!=10)throw new AssertionError("icon matrix");
   for(int t=0;t<6;t++){
    if(ProbeModel.standardSmall(t)!=standard[t]||ProbeModel.samsungSmall(t)!=samsung[t]||ProbeModel.coloredSmall(t)!=(t==5))throw new AssertionError("icon flags "+t);
    if(t>0&&!ProbeModel.title(0,t).startsWith("Essai "+ProbeModel.ICON_CODES[t]+" — "))throw new AssertionError("isolated title");
@@ -25,6 +25,8 @@ public final class ProbeModelTest {
    if(!ProbeModel.standardSmall(t)||!ProbeModel.samsungSmall(t)||ProbeModel.coloredSmall(t))throw new AssertionError("same monochrome icon");
    if(ProbeModel.trialColor(8,t)!=0xff000000||ProbeModel.trialColor(2,t)!=0xffffffff||ProbeModel.trialColor(0,t)!=0xff724095)throw new AssertionError("matched accents");
   }
+  if(!"lit_white_solemnity".equals(ProbeModel.fullIcon(2,ProbeModel.FULL))||!"lit_black_empty".equals(ProbeModel.fullIcon(8,ProbeModel.FULL))||!"lit_black_cross".equals(ProbeModel.fullIcon(8,ProbeModel.FULL_CROSS))||!"lit_purple_feria".equals(ProbeModel.fullIcon(0,ProbeModel.FULL_CROSS)))throw new AssertionError("full icon");
+  if(ProbeModel.trialColor(8,ProbeModel.FULL)!=0xff000000||!ProbeModel.samsungSmall(ProbeModel.FULL)||ProbeModel.bandTrial(ProbeModel.FULL))throw new AssertionError("full trial");
   System.out.println("ProbeModel: 10 existing checks + icon matrix passed");
  }
 }

@@ -60,7 +60,7 @@ final class Notice {
   int trial=ProbeModel.bounded(p.getInt("iconTrial",0),ProbeModel.ICON_TRIALS.length);
   int sample=p.getInt("sample",0);
   Notification.Builder b=new Notification.Builder(c,channel(c)).setSmallIcon(R.drawable.ic_cross)
-   .setContentTitle(ProbeModel.title(sample,trial)).setContentText(trial==0||ProbeModel.bandTrial(trial)?s.shortText:s.title).setStyle(new Notification.BigTextStyle().bigText(s.expanded()))
+   .setContentTitle(ProbeModel.title(sample,trial)).setContentText(trial==0||ProbeModel.pureTrial(trial)?s.shortText:s.title).setStyle(new Notification.BigTextStyle().bigText(s.expanded()))
    .setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(p.getBoolean("ongoing",true)).setOnlyAlertOnce(true)
    .setAutoCancel(false).setShowWhen(false).setContentIntent(open(c)).setDeleteIntent(deleted(c));
   if(trial!=0){
@@ -69,7 +69,11 @@ final class Notice {
    if(ProbeModel.standardSmall(trial))extras.putBoolean(ProbeModel.PREFER_SMALL,true);
    if(ProbeModel.samsungSmall(trial))extras.putBoolean(ProbeModel.SAMSUNG_SMALL,true);
    b.addExtras(extras).setColor(ProbeModel.trialColor(sample,trial));
-   if(!ProbeModel.bandTrial(trial))b.setSmallIcon(android.graphics.drawable.Icon.createWithBitmap(disk(sample,!ProbeModel.coloredSmall(trial))));
+   if(ProbeModel.fullTrial(trial)){
+    int icon=c.getResources().getIdentifier(ProbeModel.fullIcon(sample,trial),"drawable",c.getPackageName());
+    if(icon==0)return false;
+    b.setSmallIcon(icon);
+   }else if(!ProbeModel.bandTrial(trial))b.setSmallIcon(android.graphics.drawable.Icon.createWithBitmap(disk(sample,!ProbeModel.coloredSmall(trial))));
    if(trial==ProbeModel.BAND){
     b.setStyle(new Notification.DecoratedCustomViewStyle())
      .setCustomContentView(band(c,sample,s)).setCustomBigContentView(band(c,sample,s));
