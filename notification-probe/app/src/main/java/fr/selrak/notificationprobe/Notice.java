@@ -5,6 +5,7 @@ import android.content.*;
 import android.content.pm.PackageManager;
 import android.graphics.*;
 import android.os.Build;
+import android.os.Bundle;
 import android.widget.RemoteViews;
 
 final class Notice {
@@ -44,17 +45,26 @@ final class Notice {
   if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return false;
   SharedPreferences p=prefs(c);ProbeModel.Sample s=ProbeModel.sample(p.getInt("sample",0));
   int mode=ProbeModel.bounded(p.getInt("mode",0),ProbeModel.MODES.length);
+  int trial=ProbeModel.bounded(p.getInt("iconTrial",0),ProbeModel.ICON_TRIALS.length);
+  int sample=p.getInt("sample",0);
   Notification.Builder b=new Notification.Builder(c,channel(c)).setSmallIcon(R.drawable.ic_cross)
-   .setContentTitle(s.title).setContentText(s.shortText).setStyle(new Notification.BigTextStyle().bigText(s.expanded()))
+   .setContentTitle(ProbeModel.title(sample,trial)).setContentText(trial==0?s.shortText:s.title).setStyle(new Notification.BigTextStyle().bigText(s.expanded()))
    .setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(p.getBoolean("ongoing",true)).setOnlyAlertOnce(true)
    .setAutoCancel(false).setShowWhen(false).setContentIntent(open(c)).setDeleteIntent(deleted(c));
-  int sample=p.getInt("sample",0);
-  if(p.getBoolean("dynamicSmall",true))b.setSmallIcon(android.graphics.drawable.Icon.createWithBitmap(disk(sample,true)));
+  if(trial!=0){
+   // Public Bundle API; standard AndroidX key and compatibility key observed on One UI 9.
+   // Isolate the card experiment: same native template, no large icon, no custom view.
+   Bundle extras=new Bundle();
+   if(ProbeModel.standardSmall(trial))extras.putBoolean(ProbeModel.PREFER_SMALL,true);
+   if(ProbeModel.samsungSmall(trial))extras.putBoolean(ProbeModel.SAMSUNG_SMALL,true);
+   b.addExtras(extras).setColor(ProbeModel.diskColor(sample))
+    .setSmallIcon(android.graphics.drawable.Icon.createWithBitmap(disk(sample,!ProbeModel.coloredSmall(trial))));
+  }else if(p.getBoolean("dynamicSmall",true))b.setSmallIcon(android.graphics.drawable.Icon.createWithBitmap(disk(sample,true)));
   String category=ProbeModel.category(p.getInt("category",0));if(category!=null)b.setCategory(category);
   if(p.getBoolean("legacyMax",false))b.setPriority(Notification.PRIORITY_MAX);
-  if(mode==0)b.setLargeIcon(disk(sample,false));
-  if(mode==1)b.setColor(ProbeModel.diskColor(sample));
-  if(mode==2){
+  if(trial==0&&mode==0)b.setLargeIcon(disk(sample,false));
+  if(trial==0&&mode==1)b.setColor(ProbeModel.diskColor(sample));
+  if(trial==0&&mode==2){
    RemoteViews small=new RemoteViews(c.getPackageName(),R.layout.notice_small);
    small.setImageViewBitmap(R.id.disk,disk(sample,false));small.setTextViewText(R.id.title,s.title);small.setTextViewText(R.id.subtitle,s.shortText);
    RemoteViews big=new RemoteViews(c.getPackageName(),R.layout.notice_big);

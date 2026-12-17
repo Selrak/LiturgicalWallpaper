@@ -29,7 +29,7 @@ public final class AdbProbeReceiver extends BroadcastReceiver {
   JobScheduler js=c.getSystemService(JobScheduler.class);
   JSONObject o=new JSONObject();
   o.put("protocol",1).put("allowed",Notice.allowed(c)).put("sample",p.getInt("sample",0)).put("mode",p.getInt("mode",0))
-   .put("expectedTitle",ProbeModel.sample(p.getInt("sample",0)).title).put("letter",ProbeModel.letter(p.getInt("sample",0)))
+   .put("iconTrial",p.getInt("iconTrial",0)).put("expectedTitle",ProbeModel.title(p.getInt("sample",0),p.getInt("iconTrial",0))).put("letter",ProbeModel.letter(p.getInt("sample",0)))
    .put("expectedColor",String.format("%08x",ProbeModel.diskColor(p.getInt("sample",0))))
    .put("enabled",p.getBoolean("enabled",false)).put("when",p.getLong("when",0))
    .put("restored",p.getInt("restored",0)).put("reminded",p.getInt("reminded",0))
@@ -45,8 +45,13 @@ public final class AdbProbeReceiver extends BroadcastReceiver {
    o.put("active",true).put("title",String.valueOf(n.extras.getCharSequence(Notification.EXTRA_TITLE)))
     .put("notificationWhen",n.when).put("postTime",sb.getPostTime()).put("channel",n.getChannelId())
     .put("category",n.category==null?"":n.category).put("priority",n.priority).put("ongoing",(n.flags&Notification.FLAG_ONGOING_EVENT)!=0)
-    .put("smallType",small==null?-1:small.getType()).put("largeType",large==null?-1:large.getType());
-   if(small!=null&&small.getType()==Icon.TYPE_BITMAP)o.put("smallDigest",digest(render(c,small)));
+    .put("smallType",small==null?-1:small.getType()).put("largeType",large==null?-1:large.getType())
+    .put("actualStandardSmall",n.extras.getBoolean(ProbeModel.PREFER_SMALL))
+    .put("actualSamsungSmall",n.extras.getBoolean(ProbeModel.SAMSUNG_SMALL))
+    .put("actualAccent",String.format("%08x",n.color));
+   if(small!=null&&small.getType()==Icon.TYPE_BITMAP){
+    Bitmap b=render(c,small);o.put("smallDigest",digest(b)).put("smallColor",String.format("%08x",b.getPixel(b.getWidth()/6,b.getHeight()/2)));
+   }
    if(large!=null&&large.getType()==Icon.TYPE_BITMAP){
     Bitmap b=render(c,large);o.put("largeColor",String.format("%08x",b.getPixel(b.getWidth()/6,b.getHeight()/2)));
    }
@@ -68,7 +73,8 @@ public final class AdbProbeReceiver extends BroadcastReceiver {
    SharedPreferences p=Notice.prefs(c);String op=i.getStringExtra("op");
    if("configure".equals(op)){
     int sample=val(i,"sample",ProbeModel.SAMPLES.length,0),mode=val(i,"mode",3,0),channel=val(i,"channel",3,1),cat=val(i,"category",4,1),rem=val(i,"reminder",3,0),change=val(i,"change",3,1);
-    stop(c);p.edit().putInt("sample",sample).putInt("mode",mode).putInt("channel",channel).putInt("category",cat)
+    int trial=val(i,"iconTrial",ProbeModel.ICON_TRIALS.length,0);
+    stop(c);p.edit().putInt("iconTrial",trial).putInt("sample",sample).putInt("mode",mode).putInt("channel",channel).putInt("category",cat)
      .putBoolean("ongoing",i.getBooleanExtra("ongoing",false)).putBoolean("restore",i.getBooleanExtra("restore",false))
      .putBoolean("dynamicSmall",true).putBoolean("legacyMax",i.getBooleanExtra("legacy",false)).putInt("reminder",rem).putInt("changeMode",change)
      .putBoolean("enabled",true).putLong("when",System.currentTimeMillis()).putLong("ran",0).putInt("restored",0).putInt("reminded",0).commit();

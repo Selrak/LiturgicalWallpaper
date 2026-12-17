@@ -14,6 +14,13 @@ public final class ProbeModelTest {
   if(!"f".equals(ProbeModel.letter(0))||!"S".equals(ProbeModel.letter(2))||!"D".equals(ProbeModel.letter(6))||ProbeModel.diskColor(0)!=0xff724095)throw new AssertionError("disc");
   if(ProbeModel.reminderInterval(0)!=0||ProbeModel.reminderInterval(1)!=3600000L||ProbeModel.reminderInterval(2)!=28800000L)throw new AssertionError("reminder");
   if(!ProbeModel.letter(8).isEmpty()||ProbeModel.diskColor(8)!=0xff171717||!"Noir".equals(ProbeModel.sample(8).color))throw new AssertionError("All Souls");
-  System.out.println("ProbeModel: 10 checks passed");
+  boolean[] standard={false,false,true,false,true,true}, samsung={false,false,false,true,true,true};
+  if(ProbeModel.ICON_TRIALS.length!=6||ProbeModel.ICON_CODES.length!=6)throw new AssertionError("icon matrix");
+  for(int t=0;t<6;t++){
+   if(ProbeModel.standardSmall(t)!=standard[t]||ProbeModel.samsungSmall(t)!=samsung[t]||ProbeModel.coloredSmall(t)!=(t==5))throw new AssertionError("icon flags "+t);
+   if(t>0&&!ProbeModel.title(0,t).startsWith("Essai "+ProbeModel.ICON_CODES[t]+" — "))throw new AssertionError("isolated title");
+  }
+  if(!ProbeModel.title(0,0).equals(ProbeModel.SAMPLES[0].title)||!ProbeModel.title(0,99).equals(ProbeModel.SAMPLES[0].title))throw new AssertionError("old titles");
+  System.out.println("ProbeModel: 10 existing checks + icon matrix passed");
  }
 }

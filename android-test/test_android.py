@@ -4,6 +4,8 @@ import argparse
 import base64
 import datetime
 import json
+import html
+import zipfile
 from pathlib import Path
 import re
 import shlex
@@ -12,6 +14,7 @@ import sys
 import time
 import uuid
 import xml.etree.ElementTree as ET
+from icon_capture import CropUnavailable, locate_icon, crop, encode_rgb, metrics
 
 PKG = "fr.selrak.notificationprobe"
 COMPONENT = PKG + "/.AdbProbeReceiver"
@@ -328,9 +331,136 @@ def notification(adb, report, args):
     report.add("Redémarrage réel", "SKIP", "Pas de redémarrage automatique du téléphone personnel")
     
 
+# 0 preserves the old recipe; 1..5 are R/A/B/C/D with identical card templates.
+ICON_CASES = [(1,"R",False,False,False),(2,"A",True,False,False),
+              (3,"B",False,True,False),(4,"C",True,True,False),(5,"D",True,True,True)]
+
+
+def check_icon_state(state, sample, case):
+    trial,code,standard,samsung,colored=case
+    col,letter=SAMPLES[sample]
+    for key in ("iconTrial","actualStandardSmall","actualSamsungSmall","actualAccent","smallColor"):
+        require(key in state, "Pont V0.4.0 requis (champ "+key+" absent)")
+    require(state["active"] and state["title"]==state["expectedTitle"], "Notification publiée absente ou titre incorrect")
+    require(state["sample"]==sample and state["iconTrial"]==trial, "Échantillon ou essai incorrect")
+    require(state["smallType"]==1 and bool(state.get("smallDigest")), "Petite icône bitmap absente")
+    require(state["largeType"]==-1, "Grande icône encore présente")
+    require(state["actualStandardSmall"]==standard and state["actualSamsungSmall"]==samsung, "Extras Android/Samsung reçus incorrects")
+    require(state["actualAccent"]==col, "Accent transmis incorrect")
+    require(state["smallColor"]==(col if colored else "ffffffff"), "Couleur du bitmap source incorrecte")
+    require(state["letter"]==letter, "Lettre source incorrecte")
+
+
+def visual_crop(adb, title, density):
+    # UI coordinates are only accepted when the same target geometry is observed
+    # on both sides of the screenshot, with the device continuously checked unlocked.
+    adb.shade()
+    b,method,t=locate_icon(adb.xml(),title,density)
+    state=adb.probe()
+    if state["locked"] or not state["interactive"]:
+        raise Skip("Écran verrouillé/éteint pendant le repérage")
+    raw=adb.cmd("exec-out","screencap","-p",binary=True)
+    again=locate_icon(adb.xml(),title,density)
+    state=adb.probe()
+    if state["locked"] or not state["interactive"]:
+        raise Skip("Écran verrouillé/éteint pendant la capture")
+    if again!=(b,method,t) or state.get("title")!=title or not state["active"]:
+        raise CropUnavailable("Carte déplacée ou notification changée pendant la capture")
+    return crop(raw,b),method,b
+
+
+def icon_trials(adb, report, args):
+    require("iconTrial" in adb.probe(), "Prototype V0.4.0 requis ; installer l’APK signé avant cette suite")
+    setting=lambda: adb.shell("settings","--user",adb.user,"get","system","show_notification_app_icon")
+    before=setting()
+    report.meta["show_notification_app_icon_before"]=before
+    if before=="0":
+        report.add("Réglage Samsung", "SKIP", "Icônes d’application désactivées : recette sans modification du réglage impossible. Aucun réglage changé.")
+        return
+    report.add("Réglage Samsung","OBS","Activé (1)" if before=="1" else "Valeur "+before+" : réglage effectif non établi ; One UI 9 a une valeur par défaut de 1.")
+    density_result=re.findall(r"(?m)^(?:Physical|Override) density:\s*(\d+)\s*$",adb.shell("wm","density"))
+    density=int(density_result[-1]) if density_result else 0
+    report.meta["density"]=density
+    visual_available=not args.no_crops and density>0
+    try:
+        # Keep the former native-template experiment as a control with the same color.
+        # Run by sample so every case has a comparable R screenshot before it.
+        for sample,(color,letter) in SAMPLES.items():
+            reference=None
+            for case in ICON_CASES:
+                trial,code,_,_,_=case
+                name=f"{code} — exemple {sample} / #{color[-6:]}"
+                print("TEST   "+name,flush=True)
+                state=None
+                try:
+                    adb.probe("configure",sample=sample,mode=1,channel=1,category=1,ongoing=True,iconTrial=trial)
+                    state=adb.wait(lambda v: v["active"] and v.get("iconTrial")==trial and v["sample"]==sample)
+                    check_icon_state(state,sample,case)
+                    report.add(name+" — publication","PASS","Extras, accent et bitmap publiés ; aucune grande icône",state)
+                except AssertionError as e:
+                    # Preserve the actual state even if an extra was stripped by Android.
+                    report.add(name+" — publication","FAIL",e,state)
+                except Exception as e:
+                    report.add(name+" — publication","ERROR",e)
+                # A failed technical check can still yield useful visual evidence,
+                # but only for the unambiguously correct, active test notification.
+                if not state or not state.get("active") or state.get("iconTrial")!=trial or state.get("sample")!=sample or state.get("title")!=state.get("expectedTitle"):
+                    continue
+                if not visual_available:
+                    report.add(name+" — rendu","SKIP","Capture non demandée, densité inconnue ou écran verrouillé après attente")
+                    continue
+                try:
+                    image,method,rect=visual_crop(adb,state["expectedTitle"],density)
+                    namefile=f"icon-{sample}-{code}.png"
+                    report.folder.mkdir(parents=True,exist_ok=True)
+                    (report.folder/namefile).write_bytes(encode_rgb(*image))
+                    m=metrics(image,color,reference)
+                    if code=="R":
+                        reference=image
+                    detail=f"{method} ; pixels couleur exacte {m['exactPercent']} %, proches {m['nearPercent']} %"
+                    if "deltaControlMean" in m:
+                        detail+=f" ; distance RGB au témoin {m['deltaControlMean']}"
+                    report.add(name+" — rendu","OBS",detail,{"image":namefile,"method":method,"bounds":rect,"target":color,"metrics":m})
+                except (CropUnavailable,Skip) as e:
+                    report.add(name+" — rendu","SKIP",e)
+                    if isinstance(e,Skip):
+                        status=adb.probe()
+                        if status["locked"] or not status["interactive"]:
+                            visual_available=False
+                except Exception as e:
+                    report.add(name+" — rendu","ERROR",e)
+    finally:
+        after=setting()
+        report.meta["show_notification_app_icon_after"]=after
+        report.add("Réglage Samsung inchangé","PASS" if before==after else "FAIL",f"{before} → {after} (lecture seule)")
+    report.add("Rendu écran verrouillé et barre d’état","OBS","Pas déduit du bitmap publié ni des recadrages du tiroir. Contrôle physique ciblé du meilleur candidat.")
+
+
+def save_icon_bundle(report):
+    """Only derived icon crops and our own report; never package full screen captures."""
+    images=[]
+    for row in report.rows:
+        e=row.get("evidence")
+        if isinstance(e,dict) and re.fullmatch(r"icon-\d+-[RABCD]\.png",e.get("image","")):
+            images.append((row,e))
+    page=["<!doctype html><meta charset=utf-8><title>Recette icônes liturgiques</title>",
+          "<style>body{font:16px system-ui;margin:1.5rem}section{display:flex;flex-wrap:wrap;gap:12px}article{width:180px;border:1px solid #ccc;padding:12px;border-radius:8px}img{width:96px;height:96px;object-fit:contain;image-rendering:auto}small{display:block}</style>",
+          "<h1>Icônes — comparaison R/A/B/C/D</h1><p>Recadrages du tiroir. Les mesures sont indicatives ; les fonds et formes One UI peuvent altérer les couleurs.</p><section>"]
+    for row,e in images:
+        b64=base64.b64encode((report.folder/e["image"]).read_bytes()).decode()
+        page.append(f'<article><b>{html.escape(row["test"])}</b><br><img src="data:image/png;base64,{b64}"><small>{html.escape(row["detail"])}</small></article>')
+    page.append("</section>")
+    (report.folder/"icons.html").write_text("\n".join(page),encoding="utf-8")
+    bundle=report.folder/"report-icons.zip"
+    with zipfile.ZipFile(bundle,"w",compression=zipfile.ZIP_DEFLATED) as z:
+        for name in ["report.json","report.md","icons.html"]+[e["image"] for _,e in images]:
+            z.write(report.folder/name,arcname=name)
+    print("À transmettre après contrôle des recadrages : "+str(bundle),flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("suite", choices=["notification"])
+    parser.add_argument("suite", choices=["notification","icons"])
     parser.add_argument("--adb", default="adb")
     parser.add_argument("--serial")
     parser.add_argument("--apk", type=Path, help="APK stable signé local, installation -r")
@@ -338,7 +468,10 @@ def main():
     parser.add_argument("--matrix", action="store_true", help="24 combinaisons de canal/catégorie/priorité")
     parser.add_argument("--sleep", action="store_true", help="Éteindre écran pour dernier test naturel")
     parser.add_argument("--screenshots", action="store_true", help="Capture locale du tiroir avant recette ; peut montrer des données privées")
+    parser.add_argument("--no-crops", action="store_true", help="Suite icons : vérifier seulement les données publiées, sans capture")
     args = parser.parse_args()
+    if args.suite=="icons" and (args.sleep or args.matrix or args.screenshots):
+        parser.error("icons est une suite dédiée ; ne pas combiner avec --sleep, --matrix ou --screenshots")
     folder = args.output or Path("android-test-results") / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     report = Report(folder)
     adb = None
@@ -370,7 +503,10 @@ def main():
                 report.add("Capture locale", "SKIP", e)
             finally:
                 adb.collapse()
-        notification(adb, report, args)
+        if args.suite=="icons":
+            icon_trials(adb,report,args)
+        else:
+            notification(adb, report, args)
     except Exception as e:
         report.add("Initialisation/exécution", "ERROR", e)
     finally:
@@ -381,7 +517,10 @@ def main():
                     adb.collapse()
             except Exception as e:
                 report.add("Nettoyage", "ERROR", e)
-    return report.save()
+    result=report.save()
+    if args.suite=="icons":
+        save_icon_bundle(report)
+    return result
 
 
 if __name__ == "__main__":

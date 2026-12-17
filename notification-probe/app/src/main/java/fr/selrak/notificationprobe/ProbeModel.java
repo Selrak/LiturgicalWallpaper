@@ -8,6 +8,17 @@ final class ProbeModel {
  static int diskColor(int i){return new int[]{0xff724095,0xff724095,0xfff5f5f5,0xfff5f5f5,0xffa82b32,0xffdf9aae,0xff287543,0xffe4be60,0xff171717}[bounded(i,SAMPLES.length)];}
  static int ink(int i){return new int[]{-1,-1,0xff202020,0xff202020,-1,0xff222222,-1,0xff222222,-1}[bounded(i,SAMPLES.length)];}
  static final String[] MODES={"A — Icône ronde colorée","B — Accent natif","C — Disque dans RemoteViews"};
+ // Independent icon-card experiment; 0 preserves all previous rendering modes.
+ static final String PREFER_SMALL="android.app.preferSmallIcon", SAMSUNG_SMALL="android.showSmallIcon";
+ static final String[] ICON_TRIALS={"Historique — modes A/B/C précédents","R — témoin (accent seul)","A — Android standard","B — Samsung","C — Android + Samsung","D — les deux + bitmap couleur"};
+ static final String[] ICON_CODES={"", "R", "A", "B", "C", "D"};
+ static boolean standardSmall(int t){return t==2||t==4||t==5;}
+ static boolean samsungSmall(int t){return t==3||t==4||t==5;}
+ static boolean coloredSmall(int t){return t==5;}
+ static String title(int sample,int trial){
+  Sample s=sample(sample);int t=bounded(trial,ICON_TRIALS.length);
+  return t==0?s.title:"Essai "+ICON_CODES[t]+" — "+s.color+" "+bounded(sample,SAMPLES.length);
+ }
  static final String[] CHANNELS={"Faible (silencieuse)","Normale (sans son ni vibration)","Élevée (sans son ni vibration)"};
  static final String[] CATEGORIES={"Aucune — référence","EVENT — événement","REMINDER — rappel","STATUS — état"};
  static final String[] CATEGORY_VALUES={null,"event","reminder","status"};
