@@ -4,6 +4,28 @@ const M=require('./app/src/main/assets/model.js');
 const a={id:'11111111-1111-1111-1111-111111111111',x:.1,y:-.2,z:1.5};
 const b={id:'22222222-2222-2222-2222-222222222222',x:0,y:0,z:1};
 const advent='season:ADVENT', wed='day:advent_2_wednesday', holy='period:HOLY_WEEK';
+test('notification settings report Do Not Disturb without assuming a card is visible',()=>{
+ const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'app/src/main/assets/app.js'),'utf8');
+ const start=src.indexOf('function showNotificationStatus()');
+ const end=src.indexOf('function syncNotification(',start);
+ const elements=new Map();
+ let config={enabled:true,allowed:true,channelEnabled:true};
+ const show=require('node:vm').runInNewContext(src.slice(start,end)+';showNotificationStatus',{
+  Native:{notificationStatus:()=>JSON.stringify(config)},notificationConfig:{},notificationPayload:()=>null,selected:null,
+  $:id=>{if(!elements.has(id))elements.set(id,{});return elements.get(id);}
+ });
+ show();
+ const dnd=elements.get('notificationDndStatus');
+ assert.equal(dnd.hidden,true);
+ config={...config,dndActive:true};show();
+ assert.equal(dnd.hidden,false);
+ assert.match(dnd.textContent,/Si la carte est masquée/);
+ config={...config,dndChannelAllowed:true};show();
+ assert.match(dnd.textContent,/canal actuel est autorisé en mode Priorité/);
+ config={...config,enabled:false};show();
+ assert.equal(dnd.hidden,true);
+ assert.equal(dnd.textContent,'');
+});
 test('migrates V0.1 and splits both, explicit screen wins',()=>{let s=M.migrate({'home|season:ADVENT':a,'both|season:ADVENT':b});assert.deepEqual(s.associations['home|season:ADVENT'],a);assert.deepEqual(s.associations['lock|season:ADVENT'],b);s=M.migrate({'both|season:ADVENT':b,'home|season:ADVENT':a});assert.deepEqual(s.associations['home|season:ADVENT'],a);});
 test('persistence round trip with distinct choices',()=>{let s=M.migrate({});s=M.put(s,'home',advent,a);s=M.put(s,'home',wed,b);s=M.put(s,'lock',wed,a);s.ui={mode:'direct',direct:'day:advent_2_wednesday',slot:wed};assert.deepEqual(M.migrate(JSON.parse(JSON.stringify(s))),s);});
 test('draft does not mutate saved record',()=>{let s=M.put(M.migrate({}),'home',advent,a);const draft={...s.associations['home|season:ADVENT']};draft.x=5;assert.equal(s.associations['home|season:ADVENT'].x,.1);});

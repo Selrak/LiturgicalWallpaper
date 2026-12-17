@@ -37,10 +37,14 @@ final class LiturgicalNotification {
     }
     private static void channels(Context c){channel(c,LOW,"Liturgie — faible (silencieuse)",NotificationManager.IMPORTANCE_LOW);channel(c,NORMAL,"Liturgie — normale (silencieuse)",NotificationManager.IMPORTANCE_DEFAULT);}
     static String status(Context c){synchronized(LOCK){try{
-        NotificationChannel ch=manager(c).getNotificationChannel(channel(c));
+        NotificationManager nm=manager(c);
+        NotificationChannel ch=nm.getNotificationChannel(channel(c));
+        int filter=nm.getCurrentInterruptionFilter();
+        boolean dndActive=filter!=NotificationManager.INTERRUPTION_FILTER_ALL&&filter!=NotificationManager.INTERRUPTION_FILTER_UNKNOWN;
         return new JSONObject().put("enabled",enabled(c)).put("importance",importance(c)).put("reminder",reminder(c)).put("neutralMode",neutralMode(c)).put("emptyCross",emptyCross(c)).put("allowed",allowed(c)).put("active",active(c))
             .put("channelEnabled",ch==null||ch.getImportance()!=NotificationManager.IMPORTANCE_NONE)
             .put("actualImportance",ch==null?importance(c):ch.getImportance()).put("silent",ch==null||(ch.getSound()==null&&!ch.shouldVibrate()))
+            .put("dndActive",dndActive).put("dndChannelAllowed",filter==NotificationManager.INTERRUPTION_FILTER_PRIORITY&&ch!=null&&ch.canBypassDnd())
             .put("reminderScheduled",AutomationSchedule.scheduler(c).getPendingJob(REMINDER)!=null).toString();
     }catch(Exception e){return "{}";}}}
     static boolean configure(Context c,String raw){synchronized(LOCK){try{

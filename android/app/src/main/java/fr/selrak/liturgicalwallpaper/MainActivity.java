@@ -2,6 +2,7 @@ package fr.selrak.liturgicalwallpaper;
 
 import android.app.Activity;
 import android.app.WallpaperManager;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.os.Environment;
 import android.os.ParcelFileDescriptor;
@@ -395,6 +396,13 @@ public class MainActivity extends Activity {
             else notificationSettings();
         });}
         @JavascriptInterface public void notificationSettings(){runOnUiThread(()->{try{startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));}catch(Exception ignored){}});}
+        @JavascriptInterface public void notificationDndSettings(){runOnUiThread(()->{
+            try{startActivity(new Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS));}
+            catch(ActivityNotFoundException|SecurityException e){
+                try{startActivity(new Intent(Settings.ACTION_SOUND_SETTINGS));}
+                catch(ActivityNotFoundException|SecurityException unavailable){notificationSettings();}
+            }
+        });}
         @JavascriptInterface public String automationStatus(){return AutomationSchedule.status(MainActivity.this);}
         @JavascriptInterface public boolean automationTest(String date,String kind,int minutes){
             try{return AutomationSchedule.test(MainActivity.this,date,kind,minutes);}catch(Exception e){return false;}

@@ -756,6 +756,11 @@ function showNotificationStatus(){
  if(c.enabled&&c.reminder&&!c.reminderScheduled)message+=' Rappel non planifié.';
  if(c.enabled&&c.silent===false)message+=' Le canal a été modifié dans Android : vérifier le son et la vibration.';
  $('notificationStatus').textContent=message;
+ const dnd=$('notificationDndStatus');
+ dnd.hidden=!c.enabled||!c.dndActive;
+ dnd.textContent=dnd.hidden?'':c.dndChannelAllowed
+  ?'« Ne pas déranger » est actif. Android signale que le canal actuel est autorisé en mode Priorité.'
+  :'« Ne pas déranger » est actif. Si la carte est masquée, vérifiez l’exception de Fond liturgique.';
  const p=notificationPayload();$('notificationIcon').hidden=!p;
  if(p){
   const bg=p.bg.toLowerCase(),white=['#f5f5f5','#ffffff','#fff'].includes(bg),black=['#171717','#000000','#000'].includes(bg);
@@ -787,6 +792,7 @@ for(const id of ['notificationEnabled','notificationImportance','notificationRem
 });
 $('notificationPublish').addEventListener('click',()=>syncNotification(true));
 $('notificationPermission').addEventListener('click',()=>Native.notificationPermission());$('notificationAndroid').addEventListener('click',()=>Native.notificationSettings());
+$('notificationDnd').addEventListener('click',()=>Native.notificationDndSettings());
 const prefControls={prefMissing:'missing',prefTraditional:'traditional',prefSubdivisions:'subdivisions',prefGold:'gold',prefThemeSelection:'themeSelection',prefVespers:'vespers'};
 function showAutomation(){try{const a=JSON.parse(Native.automationStatus());$('automationLog').textContent=a.text||'Aucune exécution enregistrée.';}catch(e){$('automationLog').textContent=e.message;}}
 function showPrefs(){showAutomation();if(!$('automationDate').dataset.initialized){try{suggestTestDate();$('automationDate').dataset.initialized='true';}catch{}}for(const [id,p] of Object.entries(prefControls))$(id).checked=M.pref(state,p);$('vespersTime').value=M.vespersTime(state);$('vespersTime').disabled=busy||!M.pref(state,'vespers');}
