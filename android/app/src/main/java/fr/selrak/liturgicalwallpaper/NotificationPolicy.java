@@ -2,18 +2,23 @@ package fr.selrak.liturgicalwallpaper;
 
 /** Pure decisions; a reminder must not reorder a present notification. */
 final class NotificationPolicy {
-    static final int APPEARANCE_VERSION=3;
+    static final int APPEARANCE_VERSION=4;
     static final String PREFER_SMALL_ICON="android.app.preferSmallIcon";
     static final String SAMSUNG_SMALL_ICON="android.showSmallIcon";
     static boolean useSamsungHint(String manufacturer){
         return "samsung".equalsIgnoreCase(manufacturer);
     }
-    static final String NATIVE="native", SHADE="shade", BITMAP="bitmap";
+    static final String NATIVE="native", ADAPTIVE="adaptive", OPAQUE="opaque";
     static boolean validNeutralMode(String mode){
-        return NATIVE.equals(mode)||SHADE.equals(mode)||BITMAP.equals(mode);
+        return NATIVE.equals(mode)||ADAPTIVE.equals(mode)||OPAQUE.equals(mode);
     }
     static String defaultNeutralMode(String manufacturer){
-        return useSamsungHint(manufacturer)?BITMAP:NATIVE;
+        return useSamsungHint(manufacturer)?ADAPTIVE:NATIVE;
+    }
+    static String migrateNeutralMode(String mode,String manufacturer){
+        if("pure".equals(mode))return NATIVE;
+        if("bitmap".equals(mode)||"shade".equals(mode))return ADAPTIVE;
+        return validNeutralMode(mode)?mode:defaultNeutralMode(manufacturer);
     }
     // Only the two explicit liturgical palette colors, not the gray for an unknown color.
     static int neutralKind(int color){
@@ -27,18 +32,20 @@ final class NotificationPolicy {
     static boolean coloredBitmap(int color,String mode){
         return !NATIVE.equals(effectiveMode(color,mode));
     }
-    static int bitmapFill(int color,String mode){
-        boolean white=neutralKind(color)>0;
-        if(SHADE.equals(mode))return white?0xfffff8cc:0xff09002e;
-        return white?0xffffffff:0xff000000;
+    static boolean adaptiveBitmap(int color,String mode){
+        return ADAPTIVE.equals(effectiveMode(color,mode));
     }
-    static final int FRAME_COLOR=0xff6528b2;
+    static int bitmapFill(int color){
+        return neutralKind(color)>0?0xffffffff:0xff000000;
+    }
     static int accent(int color,String mode){
         if(NATIVE.equals(effectiveMode(color,mode)))return color;
         return neutralKind(color)>0?0xffffffff:0xff000000;
     }
     static String appearanceKey(int color,String mode,String letter,boolean cross){
-        return APPEARANCE_VERSION+":"+effectiveMode(color,mode)+":"+
+        String effective=effectiveMode(color,mode);
+        // Native pixels and publication logic are unchanged since v3.
+        return (NATIVE.equals(effective)?3:APPEARANCE_VERSION)+":"+effective+":"+
             (letter.isEmpty()?(cross?"cross":"empty"):"letter");
     }
     static boolean shouldPost(String reason,boolean present,boolean sameContent,boolean sameAppearance){

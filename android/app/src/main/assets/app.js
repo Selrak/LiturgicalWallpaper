@@ -747,7 +747,7 @@ function showNotificationStatus(){
  const c=notificationConfig;
  $('notificationEnabled').checked=!!c.enabled;$('notificationImportance').value=String(c.importance===3?3:2);$('notificationReminder').value=String([1,8].includes(c.reminder)?c.reminder:0);
  $('notificationImportance').disabled=!c.enabled;$('notificationReminder').disabled=!c.enabled;
- $('notificationNeutralMode').value=['native','shade','bitmap'].includes(c.neutralMode)?c.neutralMode:'native';
+ $('notificationNeutralMode').value=['native','adaptive','opaque'].includes(c.neutralMode)?c.neutralMode:'native';
  $('notificationEmptyCross').value=String(!!c.emptyCross);
  $('notificationPublish').disabled=!c.enabled||!c.allowed||!c.channelEnabled||!selected;
  $('notificationPermission').hidden=!c.enabled||!!c.allowed;
@@ -759,10 +759,10 @@ function showNotificationStatus(){
  const p=notificationPayload();$('notificationIcon').hidden=!p;
  if(p){
   const bg=p.bg.toLowerCase(),white=['#f5f5f5','#ffffff','#fff'].includes(bg),black=['#171717','#000000','#000'].includes(bg);
-  const pure=(white||black)&&['shade','bitmap'].includes(c.neutralMode);
+  const pure=(white||black)&&['adaptive','opaque'].includes(c.neutralMode);
   $('notificationIcon').textContent=p.letter||(c.emptyCross?'✝':'');
-  $('notificationIcon').style.backgroundColor=pure?(c.neutralMode==='shade'?(white?'#fff8cc':'#09002e'):(white?'#fff':'#000')):p.bg;
-  $('notificationIcon').style.boxShadow=pure&&c.neutralMode==='bitmap'?'inset 0 0 0 5px #6528b2':'none';
+  $('notificationIcon').style.backgroundColor=pure?(white?'#fff':'#000'):p.bg;
+  $('notificationIcon').style.boxShadow='none';
   $('notificationIcon').style.color=pure?(white?'#000':'#fff'):p.fg;
  }
  $('notificationPreviewTitle').textContent=p?.title||'Sélection indisponible';$('notificationPreviewRank').textContent=p?.rank||'';

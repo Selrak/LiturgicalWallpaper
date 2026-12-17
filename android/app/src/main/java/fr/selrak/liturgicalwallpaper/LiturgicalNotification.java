@@ -24,7 +24,7 @@ final class LiturgicalNotification {
     static int reminder(Context c){int h=prefs(c).getInt("reminder",0);return h==1||h==8?h:0;}
     static String neutralMode(Context c){
         String mode=prefs(c).getString("neutralMode",NotificationPolicy.defaultNeutralMode(Build.MANUFACTURER));
-        return "pure".equals(mode)?NotificationPolicy.NATIVE:NotificationPolicy.validNeutralMode(mode)?mode:NotificationPolicy.defaultNeutralMode(Build.MANUFACTURER);
+        return NotificationPolicy.migrateNeutralMode(mode,Build.MANUFACTURER);
     }
     static boolean emptyCross(Context c){return prefs(c).getBoolean("emptyCross",false);}
     static boolean allowed(Context c){return (Build.VERSION.SDK_INT<33||c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)&&manager(c).areNotificationsEnabled();}
@@ -67,47 +67,40 @@ final class LiturgicalNotification {
     static boolean needsReminder(Context c){synchronized(LOCK){return enabled(c)&&reminder(c)>0&&allowed(c)&&!active(c);}}
     static void remind(Context c){synchronized(LOCK){if(needsReminder(c)){String cached=prefs(c).getString("payload",null);if(cached!=null)publish(c,cached,"reminder");}}}
     static void onBoot(Context c){synchronized(LOCK){if(enabled(c))prefs(c).edit().remove("last").commit();ensureReminder(c);}}
-    /** Monochrome mask by default; neutral color bitmap is a reversible rendering trial. */
-    private static Bitmap smallIcon(String letter,int background,String mode,boolean cross){
+    /** Native alpha mask for chromatic colors, two public-API neutral icon trials. */
+    private static Icon smallIcon(String letter,int background,String mode,boolean cross){
         Bitmap b=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888);
-        Canvas cv=new Canvas(b);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         boolean colored=NotificationPolicy.coloredBitmap(background,mode);
+        boolean adaptive=NotificationPolicy.adaptiveBitmap(background,mode);
         int ink=Color.WHITE;
         if(colored){
-            boolean white=NotificationPolicy.neutralKind(background)>0;
-            // Deliberately chromatic variants to diagnose SystemUI's grayscale decision.
-            // A: exact white/black interior with an unmistakably colored frame.
-            // B: the entire field is chromatic, but close to white/black in luminance.
-            p.setColor(NotificationPolicy.bitmapFill(background,mode));
-            if(NotificationPolicy.BITMAP.equals(mode)){
-                p.setColor(NotificationPolicy.FRAME_COLOR);
-                cv.drawRoundRect(0,0,96,96,12,12,p);
-                p.setColor(NotificationPolicy.bitmapFill(background,mode));
-                cv.drawRoundRect(14,14,82,82,7,7,p);
-            }else{
-                cv.drawRoundRect(0,0,96,96,12,12,p);
-            }
-            ink=white?Color.BLACK:Color.WHITE;
+            // Every pixel, including the corners, must be opaque. Samsung's ImageUtils
+            // treats even achromatic fully opaque bitmaps as non-grayscale.
+            b.eraseColor(NotificationPolicy.bitmapFill(background));
+            ink=NotificationPolicy.neutralKind(background)>0?Color.BLACK:Color.WHITE;
         }
+        Canvas cv=new Canvas(b);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setColor(ink);
         if(letter.isEmpty()){
-            // A valid but transparent bitmap when native and no sign selected.
-            // If SystemUI suppresses the icon, the user may select a cross instead.
+            // No mark by default; a transparent mask is valid in native mode.
             if(cross){
-                if(colored&&NotificationPolicy.BITMAP.equals(mode)){
-                    cv.drawRect(44,19,52,77,p);
-                    cv.drawRect(25,35,71,43,p);
+                if(adaptive){
+                    // Fit the cross inside the adaptive icon safe area.
+                    cv.drawRect(45,26,51,70,p);
+                    cv.drawRect(32,38,64,44,p);
                 }else{
                     cv.drawRect(44,13,52,83,p);
                     cv.drawRect(23,33,73,41,p);
                 }
             }
         }else{
-            p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));p.setTextSize(colored&&NotificationPolicy.BITMAP.equals(mode)?58:68);
+            // Adaptive icons are masked and cropped by Android; keep the glyph centered.
+            p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));p.setTextSize(adaptive?44:68);
             Rect bounds=new Rect();p.getTextBounds(letter,0,letter.length(),bounds);
             cv.drawText(letter,48-(bounds.left+bounds.right)/2f,48-(bounds.top+bounds.bottom)/2f,p);
         }
-        return b;
+        // Do not pre-round the bitmap: that would reintroduce transparent corners.
+        return adaptive?Icon.createWithAdaptiveBitmap(b):Icon.createWithBitmap(b);
     }
     private static Bundle smallIconHints(){
         Bundle hints=new Bundle();
@@ -134,7 +127,7 @@ final class LiturgicalNotification {
         if(!NotificationPolicy.shouldPost(reason,present,signature.equals(prefs(c).getString("last","")),sameAppearance))return true;
         Intent intent=new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent open=PendingIntent.getActivity(c,910,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification.Builder b=new Notification.Builder(c,channel(c)).setSmallIcon(Icon.createWithBitmap(smallIcon(letter,background,mode,cross)))
+        Notification.Builder b=new Notification.Builder(c,channel(c)).setSmallIcon(smallIcon(letter,background,mode,cross))
             .setColor(NotificationPolicy.accent(background,mode)).addExtras(smallIconHints())
             .setContentTitle(title).setContentText(rank).setStyle(new Notification.BigTextStyle().bigText(rank)).setCategory(Notification.CATEGORY_EVENT)
             .setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true).setOnlyAlertOnce(true).setAutoCancel(false).setShowWhen(false).setContentIntent(open).setWhen(System.currentTimeMillis());
