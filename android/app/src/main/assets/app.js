@@ -736,7 +736,7 @@ canvas.addEventListener('pointerup',e=>{pointers.delete(e.pointerId);previous=ge
 for(const evt of ['pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>{if(!pointers.has(e.pointerId))return;if(draft&&framingBeforeGesture){const from={...draft.record},to={...framingBeforeGesture},owner=draft;draft.record=to;animateRollback(t=>{if(draft===owner)paint(canvas,editorImage,G.interpolate(from,to,t));},()=>{if(draft===owner)paint(canvas,editorImage,draft.record);});}pointers.clear();previous=null;framingBeforeGesture=null;});
 window.onSystemBack=()=>{if(guideDraft){closeGuides();return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('notificationScreen').hidden){closeNotification();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(menu){$('editMenu').hidden=true;menu=null;return true;}if(draft){closeEditor();return true;}return false;};
 // Stateful native settings are independent of the wallpaper library and its Use switches.
-let notificationConfig={enabled:false,importance:2,reminder:0};
+let notificationConfig={enabled:false,importance:2,reminder:0,neutralMode:"native",emptyCross:false};
 function notificationPayload(){
  if(!selected)return null;
  const date=mode==='direct'?dateNow():(datedContext?.effectiveDate||dateNow());
@@ -747,6 +747,8 @@ function showNotificationStatus(){
  const c=notificationConfig;
  $('notificationEnabled').checked=!!c.enabled;$('notificationImportance').value=String(c.importance===3?3:2);$('notificationReminder').value=String([1,8].includes(c.reminder)?c.reminder:0);
  $('notificationImportance').disabled=!c.enabled;$('notificationReminder').disabled=!c.enabled;
+ $('notificationNeutralMode').value=['native','pure','bitmap'].includes(c.neutralMode)?c.neutralMode:'native';
+ $('notificationEmptyCross').value=String(!!c.emptyCross);
  $('notificationPublish').disabled=!c.enabled||!c.allowed||!c.channelEnabled||!selected;
  $('notificationPermission').hidden=!c.enabled||!!c.allowed;
  let message=!c.enabled?'Notification désactivée.':!c.allowed?'Autorisation des notifications Android nécessaire.':!c.channelEnabled?'Canal désactivé dans Android.':c.active?'Notification présente.':'Notification absente.';
@@ -755,14 +757,20 @@ function showNotificationStatus(){
  if(c.enabled&&c.silent===false)message+=' Le canal a été modifié dans Android : vérifier le son et la vibration.';
  $('notificationStatus').textContent=message;
  const p=notificationPayload();$('notificationIcon').hidden=!p;
- if(p){$('notificationIcon').textContent=p.letter||'•';$('notificationIcon').style.backgroundColor=p.bg;$('notificationIcon').style.color=p.fg;}
+ if(p){
+  const bg=p.bg.toLowerCase(),white=['#f5f5f5','#ffffff','#fff'].includes(bg),black=['#171717','#000000','#000'].includes(bg);
+  const pure=(white||black)&&['pure','bitmap'].includes(c.neutralMode);
+  $('notificationIcon').textContent=p.letter||(c.emptyCross?'✝':'');
+  $('notificationIcon').style.backgroundColor=pure?(white?'#fff':'#000'):p.bg;
+  $('notificationIcon').style.color=pure?(white?'#000':'#fff'):p.fg;
+ }
  $('notificationPreviewTitle').textContent=p?.title||'Sélection indisponible';$('notificationPreviewRank').textContent=p?.rank||'';
 }
 function syncNotification(manual=false){
  if(!ready)return;
  try{
   const p=notificationPayload();
-  if(notificationConfig.enabled&&p){const ok=Native.notificationUpdate(JSON.stringify(p),manual);if(manual&&!ok){showNotificationStatus();$('notificationStatus').textContent+=' Publication refusée.';return;}}
+  if(notificationConfig.enabled&&p){const ok=Native.notificationUpdate(JSON.stringify(p),manual);if(!ok&&(manual||(!($('notificationScreen').hidden)&&notificationConfig.allowed&&notificationConfig.channelEnabled))){showNotificationStatus();$('notificationStatus').textContent+=' Publication refusée.';return;}}
   if(!$('notificationScreen').hidden)showNotificationStatus();
  }catch(e){if(!$('notificationScreen').hidden)$('notificationStatus').textContent='Notification : '+e.message;}
 }
@@ -770,8 +778,8 @@ window.refreshNotification=(manual=false)=>{showNotificationStatus();syncNotific
 function openNotification(){if(busy)return;showNotificationStatus();$('mainView').inert=true;$('notificationScreen').hidden=false;}
 function closeNotification(){$('notificationScreen').hidden=true;$('mainView').inert=false;$('notificationOpen').focus({preventScroll:true});}
 $('notificationOpen').addEventListener('click',openNotification);$('notificationClose').addEventListener('click',closeNotification);
-for(const id of ['notificationEnabled','notificationImportance','notificationReminder'])$(id).addEventListener('change',()=>{
- const enabled=$('notificationEnabled').checked,settings={enabled,importance:Number($('notificationImportance').value),reminder:Number($('notificationReminder').value)};
+for(const id of ['notificationEnabled','notificationImportance','notificationReminder','notificationNeutralMode','notificationEmptyCross'])$(id).addEventListener('change',()=>{
+ const enabled=$('notificationEnabled').checked,settings={enabled,importance:Number($('notificationImportance').value),reminder:Number($('notificationReminder').value),neutralMode:$('notificationNeutralMode').value,emptyCross:$('notificationEmptyCross').value==='true'};
  if(!Native.notificationConfigure(JSON.stringify(settings))){showNotificationStatus();$('notificationStatus').textContent='Préférences non enregistrées.';return;}
  showNotificationStatus();syncNotification();
  if(id==='notificationEnabled'&&enabled&&!notificationConfig.allowed)Native.notificationPermission();

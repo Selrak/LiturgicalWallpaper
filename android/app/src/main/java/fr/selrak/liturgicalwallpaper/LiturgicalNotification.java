@@ -22,6 +22,11 @@ final class LiturgicalNotification {
     static boolean enabled(Context c){return prefs(c).getBoolean("enabled",false);}
     static int importance(Context c){return prefs(c).getInt("importance",2)==3?3:2;}
     static int reminder(Context c){int h=prefs(c).getInt("reminder",0);return h==1||h==8?h:0;}
+    static String neutralMode(Context c){
+        String mode=prefs(c).getString("neutralMode",NotificationPolicy.defaultNeutralMode(Build.MANUFACTURER));
+        return NotificationPolicy.validNeutralMode(mode)?mode:NotificationPolicy.defaultNeutralMode(Build.MANUFACTURER);
+    }
+    static boolean emptyCross(Context c){return prefs(c).getBoolean("emptyCross",false);}
     static boolean allowed(Context c){return (Build.VERSION.SDK_INT<33||c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)&&manager(c).areNotificationsEnabled();}
     private static String channel(Context c){return importance(c)==3?NORMAL:LOW;}
     static boolean active(Context c){for(android.service.notification.StatusBarNotification n:manager(c).getActiveNotifications())if(n.getId()==ID)return true;return false;}
@@ -33,16 +38,17 @@ final class LiturgicalNotification {
     private static void channels(Context c){channel(c,LOW,"Liturgie — faible (silencieuse)",NotificationManager.IMPORTANCE_LOW);channel(c,NORMAL,"Liturgie — normale (silencieuse)",NotificationManager.IMPORTANCE_DEFAULT);}
     static String status(Context c){synchronized(LOCK){try{
         NotificationChannel ch=manager(c).getNotificationChannel(channel(c));
-        return new JSONObject().put("enabled",enabled(c)).put("importance",importance(c)).put("reminder",reminder(c)).put("allowed",allowed(c)).put("active",active(c))
+        return new JSONObject().put("enabled",enabled(c)).put("importance",importance(c)).put("reminder",reminder(c)).put("neutralMode",neutralMode(c)).put("emptyCross",emptyCross(c)).put("allowed",allowed(c)).put("active",active(c))
             .put("channelEnabled",ch==null||ch.getImportance()!=NotificationManager.IMPORTANCE_NONE)
             .put("actualImportance",ch==null?importance(c):ch.getImportance()).put("silent",ch==null||(ch.getSound()==null&&!ch.shouldVibrate()))
             .put("reminderScheduled",AutomationSchedule.scheduler(c).getPendingJob(REMINDER)!=null).toString();
     }catch(Exception e){return "{}";}}}
     static boolean configure(Context c,String raw){synchronized(LOCK){try{
         JSONObject q=new JSONObject(raw);boolean on=q.getBoolean("enabled");int level=q.getInt("importance"),hours=q.getInt("reminder");
-        if((level!=2&&level!=3)||(hours!=0&&hours!=1&&hours!=8))return false;
+        String mode=q.optString("neutralMode",neutralMode(c));boolean cross=q.optBoolean("emptyCross",emptyCross(c));
+        if((level!=2&&level!=3)||(hours!=0&&hours!=1&&hours!=8)||!NotificationPolicy.validNeutralMode(mode))return false;
         boolean changed=!enabled(c)||importance(c)!=level;
-        SharedPreferences.Editor edit=prefs(c).edit().putBoolean("enabled",on).putInt("importance",level).putInt("reminder",hours);
+        SharedPreferences.Editor edit=prefs(c).edit().putBoolean("enabled",on).putInt("importance",level).putInt("reminder",hours).putString("neutralMode",mode).putBoolean("emptyCross",cross);
         if(!on||changed)edit.remove("last");
         if(!edit.commit())return false;
         if(!on||changed)manager(c).cancel(ID);
@@ -61,14 +67,30 @@ final class LiturgicalNotification {
     static boolean needsReminder(Context c){synchronized(LOCK){return enabled(c)&&reminder(c)>0&&allowed(c)&&!active(c);}}
     static void remind(Context c){synchronized(LOCK){if(needsReminder(c)){String cached=prefs(c).getString("payload",null);if(cached!=null)publish(c,cached,"reminder");}}}
     static void onBoot(Context c){synchronized(LOCK){if(enabled(c))prefs(c).edit().remove("last").commit();ensureReminder(c);}}
-    /** White alpha mask only. Android/SystemUI owns the icon shape and contrast. */
-    private static Bitmap smallIcon(String letter){
+    /** Monochrome mask by default; neutral color bitmap is a reversible rendering trial. */
+    private static Bitmap smallIcon(String letter,int background,String mode,boolean cross){
         Bitmap b=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888);
         Canvas cv=new Canvas(b);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(Color.WHITE);
+        boolean colored=NotificationPolicy.BITMAP.equals(NotificationPolicy.effectiveMode(background,mode));
+        int ink=Color.WHITE;
+        if(colored){
+            boolean white=NotificationPolicy.neutralKind(background)>0;
+            // Pure interior. A narrow, mildly chromatic edge makes this a genuinely RGB icon
+            // rather than the monochrome mask that One UI recolors.
+            p.setColor(white?0xffdce4f8:0xff181830);
+            cv.drawRoundRect(0,0,96,96,12,12,p);
+            p.setColor(white?Color.WHITE:Color.BLACK);
+            cv.drawRoundRect(5,5,91,91,8,8,p);
+            ink=white?Color.BLACK:Color.WHITE;
+        }
+        p.setColor(ink);
         if(letter.isEmpty()){
-            // A notification must have a visible glyph, even on unlettered days.
-            cv.drawCircle(48,48,13,p);
+            // A valid but transparent bitmap when native and no sign selected.
+            // If SystemUI suppresses the icon, the user may select a cross instead.
+            if(cross){
+                cv.drawRect(44,13,52,83,p);
+                cv.drawRect(23,33,73,41,p);
+            }
         }else{
             p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));p.setTextSize(68);
             Rect bounds=new Rect();p.getTextBounds(letter,0,letter.length(),bounds);
@@ -94,18 +116,20 @@ final class LiturgicalNotification {
         JSONObject d=new JSONObject(raw);String date=d.getString("date"),id=d.getString("id"),title=d.getString("title"),rank=d.getString("rank"),letter=d.getString("letter"),bg=d.getString("bg"),fg=d.getString("fg");
         if(!date.matches("\\d{4}-\\d{2}-\\d{2}")||id.length()>200||title.isEmpty()||title.length()>500||rank.length()>300||!letter.matches("[SFfMmD]?")||!bg.matches("#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?")||!fg.matches("#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?"))return false;
         String signature=new org.json.JSONArray().put(date).put(id).put(title).put(rank).put(letter).put(bg).put(fg).put(channel(c)).toString();
-        boolean sameAppearance=prefs(c).getInt("appearance",0)==NotificationPolicy.APPEARANCE_VERSION;
-        if(!NotificationPolicy.shouldPost(reason,present,signature.equals(prefs(c).getString("last","")),sameAppearance))return true;
         int background=parse(bg);
+        String mode=neutralMode(c);boolean cross=emptyCross(c);
+        String visual=NotificationPolicy.appearanceKey(background,mode,letter,cross);
+        boolean sameAppearance=visual.equals(prefs(c).getString("visual",""));
+        if(!NotificationPolicy.shouldPost(reason,present,signature.equals(prefs(c).getString("last","")),sameAppearance))return true;
         Intent intent=new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent open=PendingIntent.getActivity(c,910,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification.Builder b=new Notification.Builder(c,channel(c)).setSmallIcon(Icon.createWithBitmap(smallIcon(letter)))
-            .setColor(background).addExtras(smallIconHints())
+        Notification.Builder b=new Notification.Builder(c,channel(c)).setSmallIcon(Icon.createWithBitmap(smallIcon(letter,background,mode,cross)))
+            .setColor(NotificationPolicy.accent(background,mode)).addExtras(smallIconHints())
             .setContentTitle(title).setContentText(rank).setStyle(new Notification.BigTextStyle().bigText(rank)).setCategory(Notification.CATEGORY_EVENT)
             .setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true).setOnlyAlertOnce(true).setAutoCancel(false).setShowWhen(false).setContentIntent(open).setWhen(System.currentTimeMillis());
         // Channel changes were cancelled in configure. A content change updates the single notification;
         // unchanged content is never raised by a UI refresh, except a present icon requiring a visual migration.
-        manager(c).notify(ID,b.build());prefs(c).edit().putString("last",signature).putString("payload",raw).putInt("appearance",NotificationPolicy.APPEARANCE_VERSION).commit();return true;
+        manager(c).notify(ID,b.build());prefs(c).edit().putString("last",signature).putString("payload",raw).putInt("appearance",NotificationPolicy.APPEARANCE_VERSION).putString("visual",visual).commit();return true;
     }catch(Exception|OutOfMemoryError e){return false;}}}
     private static int parse(String value){if(value.length()==4)value="#"+value.charAt(1)+value.charAt(1)+value.charAt(2)+value.charAt(2)+value.charAt(3)+value.charAt(3);return Color.parseColor(value);}
 }

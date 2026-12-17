@@ -18,6 +18,28 @@ public final class NotificationPolicyTest {
         check(!NotificationPolicy.useSamsungHint(null));
         check(NotificationPolicy.PREFER_SMALL_ICON.equals("android.app.preferSmallIcon"));
         check(NotificationPolicy.SAMSUNG_SMALL_ICON.equals("android.showSmallIcon"));
+        check(NotificationPolicy.defaultNeutralMode("Samsung").equals("bitmap"));
+        check(NotificationPolicy.defaultNeutralMode("Google").equals("native"));
+        check(NotificationPolicy.validNeutralMode("native"));
+        check(NotificationPolicy.validNeutralMode("pure"));
+        check(NotificationPolicy.validNeutralMode("bitmap"));
+        check(!NotificationPolicy.validNeutralMode("invalid"));
+        for(int color:new int[]{0xff724095,0xff287543,0xffa82b32,0xffdf9aae,0xffe4be60,0xff59616d}){
+            check(NotificationPolicy.neutralKind(color)==0);
+            check(NotificationPolicy.effectiveMode(color,"bitmap").equals("native"));
+            check(NotificationPolicy.accent(color,"pure")==color);
+            check(NotificationPolicy.appearanceKey(color,"bitmap","f",true).equals(NotificationPolicy.appearanceKey(color,"native","f",false)));
+        }
+        for(int color:new int[]{0xfff5f5f5,0xffffffff,0xff171717,0xff000000}){
+            check(NotificationPolicy.neutralKind(color)!=0);
+            check(NotificationPolicy.accent(color,"native")==color);
+            check(NotificationPolicy.effectiveMode(color,"bitmap").equals("bitmap"));
+            check(NotificationPolicy.accent(color,"pure")== (NotificationPolicy.neutralKind(color)>0?0xffffffff:0xff000000));
+            check(NotificationPolicy.accent(color,"bitmap")==NotificationPolicy.accent(color,"pure"));
+            check(!NotificationPolicy.appearanceKey(color,"bitmap","S",false).equals(NotificationPolicy.appearanceKey(color,"native","S",false)));
+            check(!NotificationPolicy.appearanceKey(color,"native","",true).equals(NotificationPolicy.appearanceKey(color,"native","",false)));
+        }
+        check(NotificationPolicy.appearanceKey(0xff724095,"native","f",true).equals(NotificationPolicy.appearanceKey(0xff724095,"native","f",false)));
         System.out.println("Notification policy tests OK");
     }
 }
