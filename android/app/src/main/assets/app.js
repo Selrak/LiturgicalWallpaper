@@ -747,7 +747,7 @@ function showNotificationStatus(){
  const c=notificationConfig;
  $('notificationEnabled').checked=!!c.enabled;$('notificationImportance').value=String(c.importance===3?3:2);$('notificationReminder').value=String([1,8].includes(c.reminder)?c.reminder:0);
  $('notificationImportance').disabled=!c.enabled;$('notificationReminder').disabled=!c.enabled;
- $('notificationNeutralMode').value=['native','adaptive','opaque'].includes(c.neutralMode)?c.neutralMode:'native';
+ $('notificationNeutralMode').value=['native','adaptive','opaque','band'].includes(c.neutralMode)?c.neutralMode:'native';
  $('notificationEmptyCross').value=String(!!c.emptyCross);
  $('notificationPublish').disabled=!c.enabled||!c.allowed||!c.channelEnabled||!selected;
  $('notificationPermission').hidden=!c.enabled||!!c.allowed;
@@ -761,7 +761,7 @@ function showNotificationStatus(){
  dnd.textContent=dnd.hidden?'':c.dndChannelAllowed
   ?'« Ne pas déranger » est actif. Android signale que le canal actuel est autorisé en mode Priorité.'
   :'« Ne pas déranger » est actif. Si la carte est masquée, vérifiez l’exception de Fond liturgique.';
- const p=notificationPayload();$('notificationIcon').hidden=!p;
+ const p=notificationPayload();$('notificationIcon').hidden=!p;$('notificationBand').hidden=true;
  if(p){
   const bg=p.bg.toLowerCase(),white=['#f5f5f5','#ffffff','#fff'].includes(bg),black=['#171717','#000000','#000'].includes(bg);
   const pure=(white||black)&&['adaptive','opaque'].includes(c.neutralMode);
@@ -769,6 +769,11 @@ function showNotificationStatus(){
   $('notificationIcon').style.backgroundColor=pure?(white?'#fff':'#000'):p.bg;
   $('notificationIcon').style.boxShadow='none';
   $('notificationIcon').style.color=pure?(white?'#000':'#fff'):p.fg;
+  if((white||black)&&c.neutralMode==='band'){
+   // One UI corrects both pure accents to the same gray; the stripe carries the color.
+   $('notificationIcon').style.backgroundColor='#757575';$('notificationIcon').style.color='#fff';
+   $('notificationBand').hidden=false;$('notificationBand').style.backgroundColor=white?'#fff':'#000';
+  }
  }
  $('notificationPreviewTitle').textContent=p?.title||'Sélection indisponible';$('notificationPreviewRank').textContent=p?.rank||'';
 }

@@ -9,6 +9,7 @@ import android.graphics.*;
 import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.Bundle;
+import android.widget.RemoteViews;
 import org.json.JSONObject;
 
 /** Independent, opt-in notification. No service, polling or access to other apps' notifications. */
@@ -23,8 +24,8 @@ final class LiturgicalNotification {
     static int importance(Context c){return prefs(c).getInt("importance",2)==3?3:2;}
     static int reminder(Context c){int h=prefs(c).getInt("reminder",0);return h==1||h==8?h:0;}
     static String neutralMode(Context c){
-        String mode=prefs(c).getString("neutralMode",NotificationPolicy.defaultNeutralMode(Build.MANUFACTURER));
-        return NotificationPolicy.migrateNeutralMode(mode,Build.MANUFACTURER);
+        String mode=prefs(c).getString("neutralMode",null);
+        return NotificationPolicy.storedNeutralMode(mode,prefs(c).getBoolean("neutralBand",false),Build.MANUFACTURER);
     }
     static boolean emptyCross(Context c){return prefs(c).getBoolean("emptyCross",false);}
     static boolean allowed(Context c){return (Build.VERSION.SDK_INT<33||c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)&&manager(c).areNotificationsEnabled();}
@@ -52,7 +53,7 @@ final class LiturgicalNotification {
         String mode=q.optString("neutralMode",neutralMode(c));boolean cross=q.optBoolean("emptyCross",emptyCross(c));
         if((level!=2&&level!=3)||(hours!=0&&hours!=1&&hours!=8)||!NotificationPolicy.validNeutralMode(mode))return false;
         boolean changed=!enabled(c)||importance(c)!=level;
-        SharedPreferences.Editor edit=prefs(c).edit().putBoolean("enabled",on).putInt("importance",level).putInt("reminder",hours).putString("neutralMode",mode).putBoolean("emptyCross",cross);
+        SharedPreferences.Editor edit=prefs(c).edit().putBoolean("enabled",on).putInt("importance",level).putInt("reminder",hours).putString("neutralMode",mode).putBoolean("neutralBand",true).putBoolean("emptyCross",cross);
         if(!on||changed)edit.remove("last");
         if(!edit.commit())return false;
         if(!on||changed)manager(c).cancel(ID);
@@ -113,6 +114,15 @@ final class LiturgicalNotification {
             hints.putBoolean(NotificationPolicy.SAMSUNG_SMALL_ICON,true);
         return hints;
     }
+    /** White/black only. Android keeps the icon, the frame and the expand button (DecoratedCustomViewStyle). */
+    private static RemoteViews bandView(Context c,int layout,int color,String title,String rank){
+        Bitmap fill=Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888);fill.eraseColor(color);
+        RemoteViews v=new RemoteViews(c.getPackageName(),layout);
+        v.setImageViewBitmap(R.id.band,fill);
+        v.setContentDescription(R.id.band,color==Color.WHITE?"Couleur liturgique : blanc":"Couleur liturgique : noir");
+        v.setTextViewText(R.id.title,title);v.setTextViewText(R.id.rank,rank);
+        return v;
+    }
     // reason: real = changed liturgical content; manual = explicit user publication; reminder = absent only.
     static boolean publish(Context c,String raw,String reason){synchronized(LOCK){try{
         if(!enabled(c)||!allowed(c))return false;
@@ -135,6 +145,12 @@ final class LiturgicalNotification {
             .setColor(NotificationPolicy.accent(background,mode)).addExtras(smallIconHints())
             .setContentTitle(title).setContentText(rank).setStyle(new Notification.BigTextStyle().bigText(rank)).setCategory(Notification.CATEGORY_EVENT)
             .setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true).setOnlyAlertOnce(true).setAutoCancel(false).setShowWhen(false).setContentIntent(open).setWhen(System.currentTimeMillis());
+        if(NotificationPolicy.band(background,mode)){
+            int fill=NotificationPolicy.bitmapFill(background);
+            b.setStyle(new Notification.DecoratedCustomViewStyle())
+                .setCustomContentView(bandView(c,R.layout.notification_band,fill,title,rank))
+                .setCustomBigContentView(bandView(c,R.layout.notification_band_big,fill,title,rank));
+        }
         // Channel changes were cancelled in configure. A content change updates the single notification;
         // unchanged content is never raised by a UI refresh, except a present icon requiring a visual migration.
         manager(c).notify(ID,b.build());prefs(c).edit().putString("last",signature).putString("payload",raw).putInt("appearance",NotificationPolicy.APPEARANCE_VERSION).putString("visual",visual).commit();return true;

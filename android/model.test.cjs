@@ -26,6 +26,23 @@ test('notification settings report Do Not Disturb without assuming a card is vis
  assert.equal(dnd.hidden,true);
  assert.equal(dnd.textContent,'');
 });
+test('notification preview shows the stripe only for white and black in band mode',()=>{
+ const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'app/src/main/assets/app.js'),'utf8');
+ const start=src.indexOf('function showNotificationStatus()'),end=src.indexOf('function syncNotification(',start);
+ const preview=(bg,neutralMode)=>{
+  const elements=new Map();
+  require('node:vm').runInNewContext(src.slice(start,end)+';showNotificationStatus()',{
+   Native:{notificationStatus:()=>JSON.stringify({enabled:true,allowed:true,channelEnabled:true,neutralMode})},
+   notificationConfig:{},notificationPayload:()=>({title:'T',rank:'R',letter:'S',bg,fg:'#fff'}),selected:{},
+   $:id=>{if(!elements.has(id))elements.set(id,{style:{}});return elements.get(id);}
+  });
+  return {mode:elements.get('notificationNeutralMode').value,hidden:elements.get('notificationBand').hidden,band:elements.get('notificationBand').style.backgroundColor,icon:elements.get('notificationIcon').style.backgroundColor};
+ };
+ assert.deepEqual(preview('#f5f5f5','band'),{mode:'band',hidden:false,band:'#fff',icon:'#757575'});
+ assert.deepEqual(preview('#171717','band'),{mode:'band',hidden:false,band:'#000',icon:'#757575'});
+ for(const bg of ['#724095','#e4be60','#59616d'])assert.deepEqual(preview(bg,'band'),{mode:'band',hidden:true,band:undefined,icon:bg});
+ assert.equal(preview('#171717','adaptive').hidden,true);assert.equal(preview('#171717','native').icon,'#171717');
+});
 test('migrates V0.1 and splits both, explicit screen wins',()=>{let s=M.migrate({'home|season:ADVENT':a,'both|season:ADVENT':b});assert.deepEqual(s.associations['home|season:ADVENT'],a);assert.deepEqual(s.associations['lock|season:ADVENT'],b);s=M.migrate({'both|season:ADVENT':b,'home|season:ADVENT':a});assert.deepEqual(s.associations['home|season:ADVENT'],a);});
 test('persistence round trip with distinct choices',()=>{let s=M.migrate({});s=M.put(s,'home',advent,a);s=M.put(s,'home',wed,b);s=M.put(s,'lock',wed,a);s.ui={mode:'direct',direct:'day:advent_2_wednesday',slot:wed};assert.deepEqual(M.migrate(JSON.parse(JSON.stringify(s))),s);});
 test('draft does not mutate saved record',()=>{let s=M.put(M.migrate({}),'home',advent,a);const draft={...s.associations['home|season:ADVENT']};draft.x=5;assert.equal(s.associations['home|season:ADVENT'].x,.1);});

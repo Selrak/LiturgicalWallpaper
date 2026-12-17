@@ -40,6 +40,12 @@ La CI signe l'APK dans un job isolé après compilation, sans exposer la clé au
 V0.2 : [CI réussie](https://github.com/Selrak/LiturgicalWallpaper/actions/runs/48263362756), [artefact](https://github.com/Selrak/LiturgicalWallpaper/actions/runs/48263362756/artifacts/16264935221) de signature temporaire. Livrer l'APK extrait, sans ZIP si possible, conformément à SPEC.MD §14.
 
 ## Signature obligatoire (remplace le repli debug ci-dessus)
+Signature et installation locales via ADB (même clé que la CI, conservée hors dépôt dans `~/.config/liturgical-wallpaper/signing-secret.json`, mode 600) :
+
+    bash install-local.sh
+
+Le script lance les mêmes tests et la même compilation que `build-android.sh`, signe, puis exécute `adb install -r` (données conservées). `--probe` vise la sonde de notification et `--no-install` signe seulement. Avec plusieurs appareils, définir `ANDROID_SERIAL`.
+
 Créer une seule fois le [secret Actions LW_SIGNING_CONFIG](https://github.com/Selrak/LiturgicalWallpaper/settings/secrets/actions/new) contenant le JSON privé fourni hors dépôt. Conserver une copie sécurisée. Le job de signature échoue si le secret est absent ou si le certificat ne correspond pas à android/signing-cert.sha256. Seul l'artefact final suffixé stable est destiné à l'installation. L'artefact internal-build-not-for-install est temporaire, non destiné à l'utilisateur. En local, définir LW_SIGNING_CONFIG puis lancer bash build-android.sh ; --compile-only permet uniquement de compiler/tester. Aucun changement de clé ni de package entre les mises à jour.
 
 ## V0.3
