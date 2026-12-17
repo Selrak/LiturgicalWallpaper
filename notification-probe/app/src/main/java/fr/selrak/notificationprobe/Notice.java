@@ -38,6 +38,18 @@ final class Notice {
  }
  private static PendingIntent open(Context c){return PendingIntent.getActivity(c,0,new Intent(c,ProbeActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);}
  private static PendingIntent deleted(Context c){return PendingIntent.getBroadcast(c,1,new Intent(c,ProbeReceiver.class).setAction("fr.selrak.notificationprobe.DISMISSED"),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);}
+ private static RemoteViews band(Context c,int sample,ProbeModel.Sample s){
+  Bitmap stripe=Bitmap.createBitmap(12,72,Bitmap.Config.ARGB_8888);
+  stripe.eraseColor(0xff808080);
+  Paint paint=new Paint();paint.setColor(ProbeModel.trialColor(sample,ProbeModel.BAND));
+  new Canvas(stripe).drawRect(1,1,11,71,paint);
+  RemoteViews view=new RemoteViews(c.getPackageName(),R.layout.notice_band);
+  view.setImageViewBitmap(R.id.liturgical_band,stripe);
+  view.setContentDescription(R.id.liturgical_band,"Couleur liturgique : "+s.color);
+  view.setTextViewText(R.id.title,ProbeModel.title(sample,ProbeModel.BAND));
+  view.setTextViewText(R.id.subtitle,s.shortText);
+  return view;
+ }
  static boolean active(Context c){for(android.service.notification.StatusBarNotification n:manager(c).getActiveNotifications())if(n.getId()==ProbeModel.NOTICE)return true;return false;}
  static boolean post(Context c){
   channels(c);
@@ -48,17 +60,20 @@ final class Notice {
   int trial=ProbeModel.bounded(p.getInt("iconTrial",0),ProbeModel.ICON_TRIALS.length);
   int sample=p.getInt("sample",0);
   Notification.Builder b=new Notification.Builder(c,channel(c)).setSmallIcon(R.drawable.ic_cross)
-   .setContentTitle(ProbeModel.title(sample,trial)).setContentText(trial==0?s.shortText:s.title).setStyle(new Notification.BigTextStyle().bigText(s.expanded()))
+   .setContentTitle(ProbeModel.title(sample,trial)).setContentText(trial==0||ProbeModel.bandTrial(trial)?s.shortText:s.title).setStyle(new Notification.BigTextStyle().bigText(s.expanded()))
    .setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(p.getBoolean("ongoing",true)).setOnlyAlertOnce(true)
    .setAutoCancel(false).setShowWhen(false).setContentIntent(open(c)).setDeleteIntent(deleted(c));
   if(trial!=0){
    // Public Bundle API; standard AndroidX key and compatibility key observed on One UI 9.
-   // Isolate the card experiment: same native template, no large icon, no custom view.
    Bundle extras=new Bundle();
    if(ProbeModel.standardSmall(trial))extras.putBoolean(ProbeModel.PREFER_SMALL,true);
    if(ProbeModel.samsungSmall(trial))extras.putBoolean(ProbeModel.SAMSUNG_SMALL,true);
-   b.addExtras(extras).setColor(ProbeModel.diskColor(sample))
-    .setSmallIcon(android.graphics.drawable.Icon.createWithBitmap(disk(sample,!ProbeModel.coloredSmall(trial))));
+   b.addExtras(extras).setColor(ProbeModel.trialColor(sample,trial));
+   if(!ProbeModel.bandTrial(trial))b.setSmallIcon(android.graphics.drawable.Icon.createWithBitmap(disk(sample,!ProbeModel.coloredSmall(trial))));
+   if(trial==ProbeModel.BAND){
+    b.setStyle(new Notification.DecoratedCustomViewStyle())
+     .setCustomContentView(band(c,sample,s)).setCustomBigContentView(band(c,sample,s));
+   }
   }else if(p.getBoolean("dynamicSmall",true))b.setSmallIcon(android.graphics.drawable.Icon.createWithBitmap(disk(sample,true)));
   String category=ProbeModel.category(p.getInt("category",0));if(category!=null)b.setCategory(category);
   if(p.getBoolean("legacyMax",false))b.setPriority(Notification.PRIORITY_MAX);

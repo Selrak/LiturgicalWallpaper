@@ -10,13 +10,23 @@ final class ProbeModel {
  static final String[] MODES={"A — Icône ronde colorée","B — Accent natif","C — Disque dans RemoteViews"};
  // Independent icon-card experiment; 0 preserves all previous rendering modes.
  static final String PREFER_SMALL="android.app.preferSmallIcon", SAMSUNG_SMALL="android.showSmallIcon";
- static final String[] ICON_TRIALS={"Historique — modes A/B/C précédents","R — témoin (accent seul)","A — Android standard","B — Samsung","C — Android + Samsung","D — les deux + bitmap couleur"};
- static final String[] ICON_CODES={"", "R", "A", "B", "C", "D"};
- static boolean standardSmall(int t){return t==2||t==4||t==5;}
- static boolean samsungSmall(int t){return t==3||t==4||t==5;}
+ static final int BAND_CONTROL=6, BAND=7;
+ static final String[] ICON_TRIALS={"Historique — modes A/B/C précédents","R — témoin (accent seul)","A — Android standard","B — Samsung","C — Android + Samsung","D — les deux + bitmap couleur","E — carte native, témoin de la bande","F — bande liturgique dans la carte"};
+ static final String[] ICON_CODES={"", "R", "A", "B", "C", "D", "E", "F"};
+ static boolean standardSmall(int t){return t==2||t==4||t==5||bandTrial(t);}
+ static boolean samsungSmall(int t){return t==3||t==4||t==5||bandTrial(t);}
+ static boolean bandTrial(int t){return t==BAND_CONTROL||t==BAND;}
+ static int trialColor(int sample,int trial){
+  if(!bandTrial(trial))return diskColor(sample);
+  String color=sample(sample).color;
+  if("Blanc".equals(color))return 0xffffffff;
+  if("Noir".equals(color))return 0xff000000;
+  return diskColor(sample);
+ }
  static boolean coloredSmall(int t){return t==5;}
  static String title(int sample,int trial){
   Sample s=sample(sample);int t=bounded(trial,ICON_TRIALS.length);
+  if(bandTrial(t))return "Essai "+ICON_CODES[t]+" — "+s.title;
   return t==0?s.title:"Essai "+ICON_CODES[t]+" — "+s.color+" "+bounded(sample,SAMPLES.length);
  }
  static final String[] CHANNELS={"Faible (silencieuse)","Normale (sans son ni vibration)","Élevée (sans son ni vibration)"};

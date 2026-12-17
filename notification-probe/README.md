@@ -40,3 +40,9 @@ Recette ADB : `python3 android-test/test_android.py icons --apk /chemin/Test-Not
 Le premier essai physique sur violet, documenté dans la spec V0.12.1, a donné le même résultat pour R et A. B et C ont remplacé l’icône applicative et affiché un fond dominant `#945FB9` pour un accent demandé `#724095`. D a restitué des pixels de la couleur demandée avec un disque superposé, écarté pour l’intégration. Ces cinq publications portaient uniquement sur le violet.
 
 Le relevé distinct de la V0.12.4 de production confirme l’autre contrepartie du chemin non monochrome sur ce firmware. L’icône adaptative noire conserve ses pixels noirs mais reçoit un aplat Samsung `#FAFAFA` autour. [Compte rendu de production](https://github.com/Selrak/LiturgicalWallpaper/blob/v0.10-calendar/SPEC.MD#essai-adb-v0124)
+
+## 0.5.0 — bande de couleur liturgique
+
+E affiche la carte native. F utilise `DecoratedCustomViewStyle` avec une bande verticale, dans les vues repliée et dépliée. Les deux utilisent la même petite croix monochrome, les mêmes extras de sélection de la petite icône, le même accent et le même canal. La bande utilise le noir pur, le blanc pur et le violet de référence, avec un filet gris pour distinguer la bande noire du fond sombre. Les modes historiques et R/A/B/C/D restent disponibles. Android garde la maîtrise de l’icône à gauche et de l’encadrement. [Documentation des cartes Android personnalisées](https://developer.android.com/develop/ui/views/notifications/custom-notification)
+
+Dans le prototype, choisir E ou F sous « Essai de l’icône à gauche de la carte », puis publier les exemples Avent, Immaculée Conception et Défunts. Contrôler dans le volet et sur l’écran verrouillé la couleur de la bande, la taille et la teinte du fond de la petite icône, ainsi que la lisibilité du texte. Conserver les préférences globales Samsung. Fonds liturgiques reste indépendant du prototype.

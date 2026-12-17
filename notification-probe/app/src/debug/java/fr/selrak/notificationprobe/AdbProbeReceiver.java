@@ -30,7 +30,7 @@ public final class AdbProbeReceiver extends BroadcastReceiver {
   JSONObject o=new JSONObject();
   o.put("protocol",1).put("allowed",Notice.allowed(c)).put("sample",p.getInt("sample",0)).put("mode",p.getInt("mode",0))
    .put("iconTrial",p.getInt("iconTrial",0)).put("expectedTitle",ProbeModel.title(p.getInt("sample",0),p.getInt("iconTrial",0))).put("letter",ProbeModel.letter(p.getInt("sample",0)))
-   .put("expectedColor",String.format("%08x",ProbeModel.diskColor(p.getInt("sample",0))))
+   .put("expectedColor",String.format("%08x",ProbeModel.trialColor(p.getInt("sample",0),p.getInt("iconTrial",0))))
    .put("enabled",p.getBoolean("enabled",false)).put("when",p.getLong("when",0))
    .put("restored",p.getInt("restored",0)).put("reminded",p.getInt("reminded",0))
    .put("ran",p.getLong("ran",0)).put("ranLocked",p.getBoolean("locked",false)).put("ranInteractive",p.getBoolean("interactive",true))
@@ -48,7 +48,7 @@ public final class AdbProbeReceiver extends BroadcastReceiver {
     .put("smallType",small==null?-1:small.getType()).put("largeType",large==null?-1:large.getType())
     .put("actualStandardSmall",n.extras.getBoolean(ProbeModel.PREFER_SMALL))
     .put("actualSamsungSmall",n.extras.getBoolean(ProbeModel.SAMSUNG_SMALL))
-    .put("actualAccent",String.format("%08x",n.color));
+    .put("actualAccent",String.format("%08x",n.color)).put("customContent",n.contentView!=null).put("customExpanded",n.bigContentView!=null);
    if(small!=null&&small.getType()==Icon.TYPE_BITMAP){
     Bitmap b=render(c,small);o.put("smallDigest",digest(b)).put("smallColor",String.format("%08x",b.getPixel(b.getWidth()/6,b.getHeight()/2)));
    }
