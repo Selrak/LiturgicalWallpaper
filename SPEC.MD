@@ -876,7 +876,7 @@ Discussion du 18/12/2026 entre l'utilisateur et l'agent. Les décisions ci-desso
    - Contenu : bibliothèque, images copiées, repères, références des fonds personnels, état des rotations, préférences (notification, intitulé incrusté, widgets).
    - Format : un `.zip`, enregistré et ouvert avec le sélecteur de fichiers d'Android.
    - La restauration **remplace tout**, après une confirmation claire. Pas de fusion.
-   - Proposition : avant de remplacer, l'app enregistre automatiquement une sauvegarde de sécurité de l'état actuel.
+   - Décision (18/12/2026) : avant de remplacer, l'app enregistre automatiquement une sauvegarde de sécurité de l'état actuel. On peut y revenir depuis les Préférences.
    - La sauvegarde automatique d'Android ne suffit pas (25 Mo par app).
 3. **Écran « À propos »** :
    - version ;
@@ -899,3 +899,73 @@ Discussion du 18/12/2026 entre l'utilisateur et l'agent. Les décisions ci-desso
 - Formats d'écran : tablette, téléphone pliable, paysage, petit écran.
 - Exécution en arrière-plan sur les marques qui tuent les tâches agressivement (Xiaomi, Huawei, Oppo…).
 - Positions de l'intitulé incrusté, mesurées sur le Galaxy S25 seulement.
+
+### 44.1. V0.15.0 — implémentation (18 décembre 2026)
+
+**Sauvegarde et restauration** (Préférences, section « Sauvegarde »).
+- Archive `.zip` (`fond-liturgique-AAAA-MM-JJ.zip`), enregistrée et ouverte avec le sélecteur de fichiers d'Android. Contenu :
+  - `manifest.json` : format `fond-liturgique-sauvegarde`, version 1, version de l'app, date, et les fichiers de préférences avec le type de chaque valeur ;
+  - `images/<uuid>` : uniquement les images utilisées par la bibliothèque, stockées sans recompression ;
+  - `guides/guide-reference-{home,lock}.jpg` : captures de référence des repères.
+- Préférences sauvegardées :
+  - `library` (bibliothèque et réglages de l'interface) ;
+  - `rotation` ;
+  - `framing_guides` ;
+  - `liturgical_notification`, limitée aux choix de l'utilisateur : `enabled`, `importance`, `reminder`, `iconMode`, `emptyCross`.
+- **Non sauvegardé, car lié au téléphone** :
+  - références des fonds personnels et état de protection ;
+  - styles des widgets (liés aux identifiants de widgets d'Android) ;
+  - planification et journal d'automatisation ;
+  - état de publication de la notification ;
+  - mode développeur.
+
+  Écart assumé avec la liste du §44 : restaurer les références personnelles d'un autre téléphone serait incohérent avec ses identifiants de fonds.
+- Restauration :
+  1. Elle extrait l'archive dans un dossier temporaire et la vérifie entièrement. Seules les entrées attendues sont acceptées, sans chemin ni remontée de dossier ; chaque fichier fait au plus 60 Mo et l'ensemble au plus 4 Go. Le format est contrôlé, la bibliothèque doit être en version 2 à 4, et chaque image qu'elle utilise doit être présente et décodable.
+  2. Elle écrit ensuite la sauvegarde de sécurité de l'état actuel (`files/safety/avant-restauration.zip`, remplacée seulement une fois complète).
+  3. Puis elle remplace tout : images, captures et préférences. Les images des références personnelles de ce téléphone sont gardées.
+  4. Enfin, elle relance la planification et recharge l'interface, qui réapplique les fonds.
+- Le bouton « Revenir à l'état d'avant la dernière restauration (date) » restaure la sauvegarde de sécurité de la même façon. Comme l'état courant devient à son tour la sauvegarde de sécurité, deux retours successifs ramènent au point de départ.
+- Tests JVM (`android/BackupFormatTest.java`, lancé par `build-android.sh`) :
+  - entrées acceptées et refusées (chemins, remontées, majuscules, dossiers) ;
+  - extraction des identifiants d'images ;
+  - clés de notification sauvegardées.
+
+**Mode développeur.**
+- Il s'active et se désactive par 7 touchers sur la version, dans « À propos » ; à partir du 4ᵉ toucher, un compte à rebours s'affiche. Il est mémorisé hors de la bibliothèque (préférences `app`) et n'est pas sauvegardé.
+- Il affiche le diagnostic d'automatisation dans les Préférences.
+- Il active les widgets de test « Liturgie A/B ». Ils sont désactivés dans le manifeste et activés par `setComponentEnabledSetting`. Vérifié par ADB : ils ne sont plus proposés, et le widget bandeau placé est conservé.
+
+**« À propos »** (bouton dans les Préférences). Il présente :
+- la version ;
+- le calendrier de l'archidiocèse de Paris ;
+- la mention « Calendrier fourni à titre indicatif. Il ne se substitue pas au missel ni au droit canonique en vigueur. » ;
+- Romcal (version figée, corrections locales sourcées) ;
+- le bouton « Signaler un problème », qui ouvre les issues GitHub du projet (seules les pages du projet peuvent être ouvertes) ;
+- la confidentialité et les autorisations ;
+- les licences : Romcal MIT, flatpickr MIT, icônes Material Apache 2.0.
+
+La politique de confidentialité figure aussi dans `PRIVACY.md`. L'application n'a pas l'autorisation INTERNET.
+
+**Icône changeante.**
+- Elle n'est proposée que si le lanceur par défaut est celui de Samsung (`com.sec.android.app.launcher`, via une requête `queries` HOME).
+- Ailleurs, le choix est masqué et l'icône est traitée comme le disque. Le choix enregistré est conservé, si l'on revient plus tard sur One UI.
+
+**Carte « Pour commencer ».** Elle s'affiche tant que la bibliothèque est vide : une phrase d'explication et le bouton « Ajouter une première image ». Celui-ci crée un album lié pour la célébration sélectionnée.
+
+**Version.** 0.15.0 (versionCode 39).
+
+**Vérifié par ADB sur le S25 (18/12/2026), avec l'accord de l'utilisateur :**
+- Export : 107 Mo, 148 images, la capture de repères du verrouillage et les quatre fichiers de préférences. Le sélecteur de fichiers propose `fond-liturgique-2026-12-18.zip` dans Téléchargements.
+- Restauration de ce fichier : l'archive est vérifiée, la sauvegarde de sécurité est créée, puis l'interface se recharge (45 albums, « fonds déjà à jour »).
+- Second export, comparé au premier : 149 entrées identiques, octet pour octet, et un manifeste identique, hormis la date.
+- « Revenir à l'état d'avant la dernière restauration » : la bibliothèque est identique à celle du premier export, et la nouvelle sauvegarde de sécurité est datée de ce retour.
+- Écran « À propos » affiché ; widgets de test absents de la liste ; lanceur Samsung détecté.
+
+Les deux fichiers de test (`fond-liturgique-2026-12-18.zip`, `fond-liturgique-test2.zip`) sont restés dans les Téléchargements du téléphone.
+
+**Non vérifié physiquement :**
+- restauration sur un autre téléphone ;
+- masquage de l'icône changeante sur un lanceur non Samsung ;
+- carte « Pour commencer » avec une bibliothèque vide ;
+- bascule du mode développeur par 7 touchers.

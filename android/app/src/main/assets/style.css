@@ -203,3 +203,5 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 .editorBottom{align-items:flex-end}
 #editor .editorScreens[hidden]{display:none}
 #editor .editorScreens{gap:0}#editor .editorScreens button+button{border-left:1.5px solid rgba(0,0,0,.4)!important}
+#aboutScreen{position:fixed;inset:0;z-index:25;background:var(--bg);color:var(--fg);overflow:auto;overscroll-behavior:contain}#aboutScreen .heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 12px 8px}#aboutScreen main{padding:0 10px 20px}.aboutLicences{padding-left:18px;margin:0}
+#notificationScreen [hidden],#preferencesDialog [hidden],section[hidden]{display:none!important}

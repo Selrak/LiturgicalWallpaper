@@ -16,6 +16,13 @@ final class LauncherIcon {
     static volatile boolean uiVisible=false;
     /** Set by the visible activity: asked to restart itself so the icon can change at once. */
     static volatile Runnable onDeferred;
+    /** True when Samsung's One UI launcher is the default home app: the only host where the changing icon was validated. */
+    static boolean supported(Context c){
+        try{
+            android.content.pm.ResolveInfo r=c.getPackageManager().resolveActivity(new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME),android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+            return r!=null&&r.activityInfo!=null&&"com.sec.android.app.launcher".equals(r.activityInfo.packageName);
+        }catch(Exception e){return false;}
+    }
     private static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("launcher_icon",Context.MODE_PRIVATE);}
     /** @return true if the launcher icon changed now (not deferred, not already active). */
     static boolean apply(Context c,String alias){synchronized(LOCK){

@@ -21,7 +21,8 @@ final class LiturgicalNotification {
     static boolean enabled(Context c){return prefs(c).getBoolean("enabled",false);}
     static int importance(Context c){return prefs(c).getInt("importance",2)==3?3:2;}
     static int reminder(Context c){int h=prefs(c).getInt("reminder",0);return h==1||h==8?h:0;}
-    static String iconMode(Context c){return NotificationPolicy.iconMode(prefs(c).getString("iconMode",null));}
+    // Changing icon outside One UI: automatically back to the disc (the stored choice is kept for a later return).
+    static String iconMode(Context c){String m=NotificationPolicy.iconMode(prefs(c).getString("iconMode",null));return NotificationPolicy.DYNAMIC.equals(m)&&!LauncherIcon.supported(c)?NotificationPolicy.DISC:m;}
     static boolean emptyCross(Context c){return prefs(c).getBoolean("emptyCross",false);}
     static boolean allowed(Context c){return (Build.VERSION.SDK_INT<33||c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)&&manager(c).areNotificationsEnabled();}
     private static String channel(Context c){return importance(c)==3?NORMAL:LOW;}

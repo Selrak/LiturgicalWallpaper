@@ -37,7 +37,7 @@ import java.util.concurrent.Executors;
 
 public class AppActivity extends Activity {
     private static final String ORIGIN = "https://liturgical.local";
-    private static final int PICK = 42, PICK_GUIDE = 43, NOTIFY_PERMISSION = 44;
+    private static final int PICK = 42, PICK_GUIDE = 43, NOTIFY_PERMISSION = 44, BACKUP_EXPORT = 45, BACKUP_RESTORE = 46;
     private static final class GuideReference {final String token;final byte[] bytes;GuideReference(String token,byte[] bytes){this.token=token;this.bytes=bytes;}}
     private volatile GuideReference guideReference;
     private volatile int activeGuideRequest;
@@ -401,6 +401,39 @@ public class AppActivity extends Activity {
         });}
         /** Same presentation as the notification, independent of its activation. */
         @JavascriptInterface public void widgetUpdate(String json){if(json!=null&&json.length()<4096)LiturgicalWidget.update(AppActivity.this,json);}
+        // Backup: export to a file the user chooses; restore replaces everything after a safety backup.
+        @JavascriptInterface public void backupExport(){runOnUiThread(()->{
+            String name="fond-liturgique-"+new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.FRANCE).format(new java.util.Date())+".zip";
+            try{startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip").putExtra(Intent.EXTRA_TITLE,name),BACKUP_EXPORT);}
+            catch(Exception e){emit("onBackupResult","Erreur : "+e.getMessage());}
+        });}
+        @JavascriptInterface public void backupRestore(){runOnUiThread(()->{
+            try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/zip","application/x-zip-compressed","application/octet-stream"}),BACKUP_RESTORE);}
+            catch(Exception e){emit("onBackupResult","Erreur : "+e.getMessage());}
+        });}
+        @JavascriptInterface public void backupUndo(){
+            File f=Backup.safetyFile(AppActivity.this);
+            if(!f.isFile()){emit("onBackupResult","Aucune sauvegarde de sécurité.");return;}
+            worker.execute(()->{try(InputStream in=new FileInputStream(f)){restoreFrom(in);}catch(Exception e){emit("onBackupResult","Erreur : "+e.getMessage());}});
+        }
+        /** Date of the safety backup made before the last restore, or "". */
+        @JavascriptInterface public String backupSafety(){File f=Backup.safetyFile(AppActivity.this);return f.isFile()?new java.text.SimpleDateFormat("d MMMM yyyy 'à' HH:mm",java.util.Locale.FRANCE).format(new java.util.Date(f.lastModified())):"";}
+        @JavascriptInterface public String appVersion(){return versionName();}
+        /** Opens only the project's own pages (issues, privacy) in the browser. */
+        @JavascriptInterface public void openLink(String url){
+            if(url==null||!url.startsWith("https://github.com/Selrak/LiturgicalWallpaper"))return;
+            runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception ignored){}});
+        }
+        // Developer mode: diagnostics in the app and the test lock widgets in the widget list.
+        @JavascriptInterface public boolean developer(){return getSharedPreferences("app",MODE_PRIVATE).getBoolean("developer",false);}
+        @JavascriptInterface public boolean setDeveloper(boolean on){
+            boolean ok=getSharedPreferences("app",MODE_PRIVATE).edit().putBoolean("developer",on).commit();
+            for(Class<?> t:new Class<?>[]{LiturgicalWidget.LockA.class,LiturgicalWidget.LockB.class})
+                getPackageManager().setComponentEnabledSetting(new android.content.ComponentName(AppActivity.this,t),on?android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED:android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,android.content.pm.PackageManager.DONT_KILL_APP);
+            return ok;
+        }
+        /** The changing app icon is a One UI behaviour: only offered when Samsung's launcher is the home app. */
+        @JavascriptInterface public boolean dynamicIconSupported(){return LauncherIcon.supported(AppActivity.this);}
         @JavascriptInterface public String automationStatus(){return AutomationSchedule.status(AppActivity.this);}
         @JavascriptInterface public boolean automationTest(String date,String kind,int minutes){
             try{return AutomationSchedule.test(AppActivity.this,date,kind,minutes);}catch(Exception e){return false;}
@@ -427,8 +460,31 @@ public class AppActivity extends Activity {
             }
         });
     }
+    private String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "";}}
+    private void restoreFrom(InputStream in) throws Exception {
+        File staged=Backup.stage(this,in);
+        synchronized(personalLock){Backup.writeSafety(this,versionName());Backup.apply(this,staged);}
+        runOnUiThread(()->{
+            AutomationSchedule.ensure(this,false);
+            android.widget.Toast.makeText(this,"Sauvegarde restaurée. L’état précédent est gardé comme sauvegarde de sécurité.",android.widget.Toast.LENGTH_LONG).show();
+            if(web!=null)web.reload();
+        });
+    }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==BACKUP_EXPORT||request==BACKUP_RESTORE){
+            if(result!=RESULT_OK||data==null||data.getData()==null){emit("onBackupResult","Annulé.");return;}
+            Uri uri=data.getData();
+            worker.execute(()->{
+                try{
+                    if(request==BACKUP_EXPORT){
+                        try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException("Fichier inaccessible");synchronized(personalLock){Backup.write(this,out,versionName());}}
+                        emit("onBackupResult","Sauvegarde enregistrée.");
+                    }else try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("Fichier inaccessible");restoreFrom(in);}
+                }catch(Exception|OutOfMemoryError e){emit("onBackupResult","Erreur : "+e.getMessage());}
+            });
+            return;
+        }
         if(request==PICK_GUIDE){
             picking=false;final int requestId=pickedGuideRequest;
             if(activeGuideRequest!=requestId||requestId<=0)return;

@@ -544,6 +544,7 @@ function renderPreviews(){
   }
   $('use'+cap).checked=M.enabled(state,screen);
  }
+ $('gettingStarted').hidden=Object.keys(state.associations).length>0;
  // Chains: between the main previews for this celebration's linked album, and between the smaller
  // fallback previews when both screens inherit the same linked album.
  const fl=inheritedFor('lock'),fh=inheritedFor('home'),own=!!slot&&M.linked(state,slot);
@@ -1120,7 +1121,7 @@ canvas.addEventListener('pointerdown',e=>{if(!pointers.size&&draft)framingBefore
 canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const g=gesture(),b=canvas.getBoundingClientRect();if(previous&&g&&g.n===previous.n&&draft&&editorImage&&!busy){const r=draft.record,ratio=g.n===2&&previous.d>1?clamp(r.z*g.d/previous.d,M.MIN_ZOOM,4)/r.z:1;const px=(previous.x-b.left)/b.width-.5,py=(previous.y-b.top)/b.height-.5;r.x=clamp(px+(r.x-px)*ratio+(g.x-previous.x)/b.width,-10,10);r.y=clamp(py+(r.y-py)*ratio+(g.y-previous.y)/b.height,-10,10);r.z=clamp(r.z*ratio,M.MIN_ZOOM,4);paint(canvas,editorImage,r);}previous=g;});
 canvas.addEventListener('pointerup',e=>{pointers.delete(e.pointerId);previous=gesture();if(!pointers.size){if(framingBeforeGesture)pushUndo(framingBeforeGesture);framingBeforeGesture=null;}});
 for(const evt of ['pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>{if(!pointers.has(e.pointerId))return;if(draft&&framingBeforeGesture){const from={...draft.record},to={...framingBeforeGesture},owner=draft;draft.record=to;animateRollback(t=>{if(draft===owner)paint(canvas,editorImage,G.interpolate(from,to,t));},()=>{if(draft===owner)paint(canvas,editorImage,draft.record);});}pointers.clear();previous=null;framingBeforeGesture=null;});
-window.onSystemBack=()=>{if(choiceEnd){choiceEnd(null);return true;}if(draft&&document.querySelector('#editor .menuToggle[aria-expanded=true]')){closeEditorMenus(null);return true;}if(guideDraft){closeGuides();return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('notificationScreen').hidden){closeNotification();return true;}if(!$('captionScreen').hidden){closeCaption();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(draft){if(!editorDirty()||confirm(draft.dest.pid?'Quitter l’éditeur sans enregistrer le cadrage ?':'Quitter sans ajouter l’image choisie ?'))closeEditor();return true;}if(menu&&albumMulti){setAlbumMulti(false);return true;}if(menu){closeAlbum();return true;}return false;};
+window.onSystemBack=()=>{if(!$('aboutScreen').hidden){closeAbout();return true;}if(choiceEnd){choiceEnd(null);return true;}if(draft&&document.querySelector('#editor .menuToggle[aria-expanded=true]')){closeEditorMenus(null);return true;}if(guideDraft){closeGuides();return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('notificationScreen').hidden){closeNotification();return true;}if(!$('captionScreen').hidden){closeCaption();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(draft){if(!editorDirty()||confirm(draft.dest.pid?'Quitter l’éditeur sans enregistrer le cadrage ?':'Quitter sans ajouter l’image choisie ?'))closeEditor();return true;}if(menu&&albumMulti){setAlbumMulti(false);return true;}if(menu){closeAlbum();return true;}return false;};
 // Stateful native settings are independent of the wallpaper library and its Use switches.
 let notificationConfig={enabled:false,importance:2,reminder:0,iconMode:"disc",emptyCross:false};
 function notificationPayload(){
@@ -1167,7 +1168,9 @@ function syncNotification(manual=false){
  }catch(e){if(!$('notificationScreen').hidden)$('notificationStatus').textContent='Notification : '+e.message;}
 }
 window.refreshNotification=(manual=false)=>{showNotificationStatus();syncNotification(manual===true);};
-function openNotification(){if(busy)return;showNotificationStatus();$('mainView').inert=true;$('notificationScreen').hidden=false;}
+// Changing icon only on Samsung One UI: elsewhere the choice is hidden (the app falls back to the disc).
+function iconModeAvailability(){let ok=true;try{ok=Native.dynamicIconSupported();}catch{}for(const id of ['notificationIconModeLabel','notificationIconMode','notificationIconModeNote'])$(id).hidden=!ok;}
+function openNotification(){if(busy)return;iconModeAvailability();showNotificationStatus();$('mainView').inert=true;$('notificationScreen').hidden=false;}
 function closeNotification(){$('notificationScreen').hidden=true;$('mainView').inert=false;$('notificationOpen').focus({preventScroll:true});}
 $('notificationOpen').addEventListener('click',openNotification);$('notificationClose').addEventListener('click',closeNotification);
 for(const id of ['notificationEnabled','notificationImportance','notificationReminder','notificationIconMode','notificationEmptyCross'])$(id).addEventListener('change',()=>{
@@ -1203,7 +1206,37 @@ $('captionAlpha').addEventListener('input',e=>{$('captionAlphaValue').textConten
 $('captionAlpha').addEventListener('change',e=>captionChanged(M.setCaptionStyle(state,{alpha:Number(e.target.value)})));
 $('captionInk').addEventListener('change',e=>captionChanged(M.setCaptionStyle(state,{ink:e.target.value})));
 function showPrefs(){showAutomation();if(!$('automationDate').dataset.initialized){try{suggestTestDate();$('automationDate').dataset.initialized='true';}catch{}}for(const [id,p] of Object.entries(prefControls))$(id).checked=M.pref(state,p);$('vespersTime').value=M.vespersTime(state);$('vespersTime').disabled=busy||!M.pref(state,'vespers');}
-$('preferences').addEventListener('click',()=>{if(!busy){showPrefs();$('preferencesDialog').hidden=false;}});
+$('preferences').addEventListener('click',()=>{if(!busy){showPrefs();refreshBackupUi();$('devTools').hidden=!developerMode();$('preferencesDialog').hidden=false;}});
+// Developer mode (hidden): diagnostics here and the test lock widgets; toggled by 7 taps on the version in À propos.
+function developerMode(){try{return !!Native.developer();}catch{return false;}}
+// Backup: export, restore (replaces everything after a safety backup), and return to the state before the last restore.
+function refreshBackupUi(){let when='';try{when=Native.backupSafety();}catch{}$('backupUndo').hidden=!when;if(when)$('backupUndo').textContent='Revenir à l’état d’avant la dernière restauration ('+when+')';}
+function backupBusy(text){$('backupStatus').textContent=text;for(const id of ['backupExport','backupRestore','backupUndo'])$(id).disabled=true;}
+window.onBackupResult=text=>{$('backupStatus').textContent=text;for(const id of ['backupExport','backupRestore','backupUndo'])$(id).disabled=false;refreshBackupUi();};
+$('backupExport').addEventListener('click',()=>{backupBusy('Choisir où enregistrer la sauvegarde…');Native.backupExport();});
+$('backupRestore').addEventListener('click',()=>{
+ if(!confirm('Restaurer une sauvegarde remplace toutes les images, albums, cadrages, repères et réglages actuels. L’état actuel est d’abord gardé comme sauvegarde de sécurité. Continuer ?'))return;
+ backupBusy('Restauration en cours… L’application se recharge à la fin.');Native.backupRestore();
+});
+$('backupUndo').addEventListener('click',()=>{
+ if(!confirm('Revenir à l’état d’avant la dernière restauration ? L’état actuel devient à son tour la sauvegarde de sécurité.'))return;
+ backupBusy('Retour en cours… L’application se recharge à la fin.');Native.backupUndo();
+});
+// À propos: version, notices, privacy, licences; 7 taps on the version toggle the developer mode.
+let aboutTaps=0;
+function openAbout(){$('preferencesDialog').hidden=true;$('aboutVersion').textContent='Version '+(Native.appVersion?.()||'')+(developerMode()?' · mode développeur':'');$('aboutDeveloper').textContent='';aboutTaps=0;$('mainView').inert=true;$('aboutScreen').hidden=false;}
+function closeAbout(){$('aboutScreen').hidden=true;$('mainView').inert=false;}
+$('aboutOpen').addEventListener('click',openAbout);
+$('aboutClose').addEventListener('click',closeAbout);
+$('aboutIssues').addEventListener('click',()=>Native.openLink('https://github.com/Selrak/LiturgicalWallpaper/issues'));
+$('aboutVersion').addEventListener('click',()=>{
+ if(++aboutTaps<7){if(aboutTaps>=4)$('aboutDeveloper').textContent=(7-aboutTaps)+' touchers de plus pour '+(developerMode()?'quitter':'activer')+' le mode développeur.';return;}
+ aboutTaps=0;const on=!developerMode();
+ try{Native.setDeveloper(on);}catch{}
+ $('aboutVersion').textContent='Version '+(Native.appVersion?.()||'')+(on?' · mode développeur':'');
+ $('aboutDeveloper').textContent=on?'Mode développeur activé : diagnostic dans les Préférences, widgets de test dans la liste des widgets.':'Mode développeur désactivé.';
+});
+$('gettingStartedAdd').addEventListener('click',()=>openFor('lock'));
 function suggestTestDate(){
  const base=new Date(dateNow()+'T12:00:00');
  for(let i=0;i<32;i++){

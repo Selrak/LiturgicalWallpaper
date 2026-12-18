@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.SET_WALLPAPER"/>
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Default home app, to offer the changing icon only on Samsung One UI. -->
+    <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent></queries>
     <application android:label="Fond liturgique" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="false">
         <service android:name=".AutomationJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
         <receiver android:name=".AutomationSchedule$Receiver" android:exported="false">
@@ -30,12 +32,12 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_band"/>
         </receiver>
-        <receiver android:name=".LiturgicalWidget$LockA" android:label="Liturgie A · 2×1 ou 2×2 (verrouillage)" android:exported="true">
+        <receiver android:name=".LiturgicalWidget$LockA" android:enabled="false" android:label="Liturgie A · 2×1 ou 2×2 (verrouillage)" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_lock_a"/>
             <meta-data android:name="widgetStyle" android:value="complication"/>
         </receiver>
-        <receiver android:name=".LiturgicalWidget$LockB" android:label="Liturgie B · 2×2 (verrouillage)" android:exported="true">
+        <receiver android:name=".LiturgicalWidget$LockB" android:enabled="false" android:label="Liturgie B · 2×2 (verrouillage)" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_lock_b"/>
             <meta-data android:name="widgetStyle" android:value="complication"/>
