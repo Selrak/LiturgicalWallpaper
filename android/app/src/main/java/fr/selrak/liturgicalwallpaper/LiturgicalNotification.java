@@ -98,11 +98,17 @@ final class LiturgicalNotification {
         return b;
     }
     /** Fixed icon unless the notification is enabled in changing-icon mode with a known presentation. */
-    static void syncLauncher(Context c,String raw){
+    static boolean syncLauncher(Context c,String raw){
         String bg=null,letter="";
         try{if(raw!=null){JSONObject d=new JSONObject(raw);bg=d.getString("bg");letter=d.getString("letter");}}catch(Exception ignored){}
-        LauncherIcon.apply(c,NotificationPolicy.launcherAlias(iconMode(c),enabled(c),bg,letter,emptyCross(c)));
+        return LauncherIcon.apply(c,NotificationPolicy.launcherAlias(iconMode(c),enabled(c),bg,letter,emptyCross(c)));
     }
+    /** After a deferred icon change: replace a present notification with a fresh row, so SystemUI shows the new icon. */
+    static void repostAfterIconChange(Context c){synchronized(LOCK){
+        String raw=prefs(c).getString("payload",null);
+        if(!enabled(c)||raw==null||!active(c))return;
+        manager(c).cancel(ID);publish(c,raw,"manual");
+    }}
     // reason: real = changed liturgical content; manual = explicit user publication; reminder = absent only.
     static boolean publish(Context c,String raw,String reason){synchronized(LOCK){try{
         if(!enabled(c)||!allowed(c))return false;
@@ -116,10 +122,11 @@ final class LiturgicalNotification {
         String signature=new org.json.JSONArray().put(date).put(id).put(title).put(rank).put(letter).put(bg).put(fg).put(channel(c)).toString();
         int background=parse(bg);
         String mode=iconMode(c);boolean cross=emptyCross(c),withDisc=NotificationPolicy.DISC.equals(mode);
-        if(!"reminder".equals(reason))syncLauncher(c,raw);
+        // SystemUI caches the app icon of a notification row: after an icon change, post a fresh row.
+        boolean iconChanged=!"reminder".equals(reason)&&syncLauncher(c,raw);
         String visual=NotificationPolicy.appearanceKey(mode,letter,cross);
         boolean sameAppearance=visual.equals(prefs(c).getString("visual",""));
-        if(!NotificationPolicy.shouldPost(reason,present,signature.equals(prefs(c).getString("last","")),sameAppearance))return true;
+        if(!(iconChanged&&present)&&!NotificationPolicy.shouldPost(reason,present,signature.equals(prefs(c).getString("last","")),sameAppearance))return true;
         Intent intent=new Intent(c,AppActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent open=PendingIntent.getActivity(c,910,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b=new Notification.Builder(c,channel(c)).setSmallIcon(smallIcon(letter,cross))
@@ -129,6 +136,7 @@ final class LiturgicalNotification {
         if(withDisc)b.setLargeIcon(disc(letter,background,parse(fg),cross));
         // Channel changes were cancelled in configure. A content change updates the single notification;
         // unchanged content is never raised by a UI refresh, except a present icon requiring a visual migration.
+        if(iconChanged&&present)manager(c).cancel(ID);
         manager(c).notify(ID,b.build());prefs(c).edit().putString("last",signature).putString("payload",raw).putInt("appearance",NotificationPolicy.APPEARANCE_VERSION).putString("visual",visual).commit();return true;
     }catch(Exception|OutOfMemoryError e){return false;}}}
     private static int parse(String value){if(value.length()==4)value="#"+value.charAt(1)+value.charAt(1)+value.charAt(2)+value.charAt(2)+value.charAt(3)+value.charAt(3);return Color.parseColor(value);}

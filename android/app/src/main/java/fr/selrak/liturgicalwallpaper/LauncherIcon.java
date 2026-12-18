@@ -15,19 +15,20 @@ final class LauncherIcon {
     /** Visible activity: disabling the alias it was launched from makes Android finish it. */
     static volatile boolean uiVisible=false;
     private static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("launcher_icon",Context.MODE_PRIVATE);}
-    static void apply(Context c,String alias){synchronized(LOCK){
-        if(uiVisible){prefs(c).edit().putString("pending",alias).commit();return;}
+    /** @return true if the launcher icon changed now (not deferred, not already active). */
+    static boolean apply(Context c,String alias){synchronized(LOCK){
+        if(uiVisible){prefs(c).edit().putString("pending",alias).commit();return false;}
         prefs(c).edit().remove("pending").commit();
-        switchTo(c,alias);
+        return switchTo(c,alias);
     }}
     /** Called once the activity is no longer visible. */
-    static void applyPending(Context c){synchronized(LOCK){
+    static boolean applyPending(Context c){synchronized(LOCK){
         String alias=prefs(c).getString("pending",null);
-        if(alias==null||uiVisible)return;
+        if(alias==null||uiVisible)return false;
         prefs(c).edit().remove("pending").commit();
-        switchTo(c,alias);
+        return switchTo(c,alias);
     }}
-    private static void switchTo(Context c,String alias){try{
+    private static boolean switchTo(Context c,String alias){try{
         PackageManager pm=c.getPackageManager();String pkg=c.getPackageName();
         PackageInfo info=pm.getPackageInfo(pkg,PackageManager.GET_ACTIVITIES|PackageManager.MATCH_DISABLED_COMPONENTS);
         String wanted=pkg+"."+alias;boolean known=false;
@@ -41,8 +42,8 @@ final class LauncherIcon {
             if(a.name.equals(wanted)){known=true;if(!on)enable.add(cn);}
             else if(on)disable.add(cn);
         }
-        if(!known){AutomationSchedule.log(c,System.currentTimeMillis(),"icône","Alias inconnu : "+alias);return;}
-        if(enable.isEmpty()&&disable.isEmpty())return;
+        if(!known){AutomationSchedule.log(c,System.currentTimeMillis(),"icône","Alias inconnu : "+alias);return false;}
+        if(enable.isEmpty()&&disable.isEmpty())return false;
         int flags=PackageManager.DONT_KILL_APP;
         if(Build.VERSION.SDK_INT>=33){
             // One atomic change, so the launcher never shows two icons or none.
@@ -55,5 +56,6 @@ final class LauncherIcon {
             for(ComponentName cn:disable)pm.setComponentEnabledSetting(cn,PackageManager.COMPONENT_ENABLED_STATE_DISABLED,flags);
         }
         AutomationSchedule.log(c,System.currentTimeMillis(),"icône","Icône du lanceur : "+alias);
-    }catch(Exception e){AutomationSchedule.log(c,System.currentTimeMillis(),"icône","Changement d’icône : "+e);}}
+        return true;
+    }catch(Exception e){AutomationSchedule.log(c,System.currentTimeMillis(),"icône","Changement d’icône : "+e);return false;}}
 }

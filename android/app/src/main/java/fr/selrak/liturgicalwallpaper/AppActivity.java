@@ -459,6 +459,13 @@ public class AppActivity extends Activity {
     @Override protected void onPause(){AutomationSchedule.foreground=false;super.onPause();}
     // The launcher icon changes only while the screen is not visible, otherwise Android would close it.
     @Override protected void onStart(){super.onStart();LauncherIcon.uiVisible=true;}
-    @Override protected void onStop(){LauncherIcon.uiVisible=false;super.onStop();LauncherIcon.applyPending(this);}
+    @Override protected void onStop(){
+        LauncherIcon.uiVisible=false;super.onStop();
+        if(LauncherIcon.applyPending(this)){
+            // Let LauncherApps see the new alias before SystemUI reloads the notification icon.
+            final android.content.Context app=getApplicationContext();
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->LiturgicalNotification.repostAfterIconChange(app),500);
+        }
+    }
     @Override protected void onDestroy(){activeGuideRequest=0;guideReference=null;worker.shutdown();if(web!=null){web.removeJavascriptInterface("Native");web.destroy();web=null;}super.onDestroy();}
 }
