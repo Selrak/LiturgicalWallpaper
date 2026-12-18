@@ -495,3 +495,7 @@ Recette ADB sur l’écran verrouillé, en thème clair (matin) : Android reçoi
 ### Objectif ultime — maîtrise complète de l’icône de la notification
 
 Objectif de l’utilisateur, sans échéance : maîtriser totalement l’icône de la notification (fond uniforme de la couleur liturgique exacte, y compris le blanc et le noir, avec la lettre, rien ou une croix), indépendamment de l’icône du lanceur et des autres applications. Il est hors de portée sur le S25 / One UI 9 avec les API publiques ; le disque de la V0.12.7 est le compromis retenu. Pistes déjà écartées, à ne pas refaire sans élément nouveau : plaque native corrigée vers le gris (contraste 4,5:1 de `ContrastColorUtil`), bitmap ou icône adaptative (plaque `#FAFAFA` de One UI, V0.12.2–0.12.4), calques à retraits négatifs (rognés à 28 dp, sonde 0.6.0), bande dans une carte personnalisée (V0.12.6, refusée), icône d’application dynamique (non lue par la notification avec `colortheme_app_icon=0`). Reprendre ce chantier seulement si une idée réalisable apparaît (nouvelle version de One UI, API publique nouvelle, autre catégorie de notification), en la confrontant d’abord à ces relevés.
+
+### Livraison locale — décision utilisateur (18 décembre 2026)
+
+GitHub Actions n’est plus nécessaire à la livraison. La livraison passe par `install-local.sh` : tests, compilation, signature avec la clé locale (même certificat épinglé) et installation via ADB. Le workflow CI reste en place, se déclenche à chaque push comme contrôle indépendant, et n’est plus attendu. Règle de §14 et AGENTS.md adaptée.

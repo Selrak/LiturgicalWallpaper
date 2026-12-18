@@ -8,10 +8,10 @@
 - Préserver les modes de simulation indépendants de l'horloge réelle, les images originales et les cadrages individuels. Vérifier la compatibilité Android/Samsung sur la cible.
 - Ne jamais committer de secrets, données personnelles ou images privées. Garder les commits ciblés et les instructions de build à jour.
 
-- Pour chaque livraison Android, viser un build terminé et vérifié avant de clore la réponse, fournir le lien de téléchargement de l'APK brut (extraire le ZIP Actions si possible), préciser la signature et les éventuels blocages. Voir SPEC.MD §14.
+- Pour chaque livraison Android, viser un build terminé et vérifié avant de clore la réponse. Depuis le 18 décembre 2026, la livraison se fait en local : `bash install-local.sh` lance les tests, compile, signe avec la clé locale et installe via ADB. Fournir le chemin de l'APK local, préciser la signature, l'installation et les éventuels blocages. GitHub Actions continue de se lancer à chaque push comme contrôle indépendant, mais ne pas l'attendre. Voir SPEC.MD §14.
 
 - Signature Android : ne livrer que l'APK dont le certificat unique correspond à android/signing-cert.sha256. Ne jamais substituer une clé debug ou modifier cette empreinte sans décision explicite de l'utilisateur. Voir SPEC.MD §15.
 
 - À chaque livraison d'une nouvelle version, fournir un questionnaire interactif de validation physique (OK / KO / non testé, remarques), limité aux nouveautés de la version. Couvrir les risques de régression par des tests unitaires proportionnés, sans émulateur Android pour l’instant. Les régressions des fonctions déjà validées sont signalées au fil de l’usage. Consigner ensuite les résultats physiques dans SPEC.MD.
 
-- Ne pas présenter de questionnaire de validation avant de fournir le lien de téléchargement de l'APK terminé, signé et vérifié de la version concernée.
+- Ne pas présenter de questionnaire de validation avant d'avoir fourni l'APK terminé, signé et vérifié de la version concernée, et de l'avoir installé. Vérifier d'abord par ADB tout ce qui peut l'être, et limiter le questionnaire au reste.
