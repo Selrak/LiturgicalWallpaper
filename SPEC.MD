@@ -854,3 +854,48 @@ Décision utilisateur : tout est validé, et le développement de la notificatio
 ### Consolidation des branches — 18 décembre 2026
 
 Décision utilisateur : `v0.10-calendar` (V0.10 à V0.12.8) est fusionnée dans `main`, avec les modifications d’outillage locales jusque-là non committées (détection de `work/toolchain/` par `build.sh` et `build-android.sh`, section README). Seul conflit : la spec, où les deux textes ont été conservés (décision du 2 novembre de `main`, puis sections §31 et suivantes). `v0.10-calendar` et `experiment-lockstar-widget`, entièrement contenue dans `experiment-notification`, sont supprimées. `experiment-notification` est conservée comme archive des bancs d’essai (sondes de notification et LockStar, recette ADB) et de leurs relevés. Le développement continue sur `main`.
+
+## 44. Diffusion à d'autres utilisateurs — décisions (18 décembre 2026)
+
+Discussion du 18/12/2026 entre l'utilisateur et l'agent. Les décisions ci-dessous sont celles de l'utilisateur. Le reste est noté comme proposition ou comme report.
+
+**Canal retenu.**
+- APK signé publié sur GitHub Releases, mis à jour par les utilisateurs avec Obtainium. La signature locale et le certificat épinglé restent inchangés (§15).
+- Pas de Play Store pour l'instant : Play App Signing changerait le certificat de distribution et imposerait de revoir l'épinglage.
+- La clé de signature (`~/.config/liturgical-wallpaper/signing-secret.json`) doit être sauvegardée hors du Mac, par l'utilisateur lui-même :
+  - une note sécurisée avec le fichier joint, dans un gestionnaire de mots de passe ;
+  - une copie chiffrée hors ligne (`openssl enc -aes-256-cbc -pbkdf2`), dont la restauration a été testée.
+
+  Le secret GitHub `LW_SIGNING_CONFIG` ne peut pas être relu : ce n'est pas une sauvegarde. Si la clé est perdue, les mises à jour sont impossibles sans désinstaller l'app, ce qui fait perdre ses données.
+
+**À faire avant une bêta.**
+1. **Mode développeur** (caché, activable). Il masque :
+   - le diagnostic d'automatisation des Préférences ;
+   - les widgets de test « Liturgie A/B » de la liste des widgets (composants Android activés ou désactivés).
+2. **Sauvegarde et restauration** (chantier 6) :
+   - Contenu : bibliothèque, images copiées, repères, références des fonds personnels, état des rotations, préférences (notification, intitulé incrusté, widgets).
+   - Format : un `.zip`, enregistré et ouvert avec le sélecteur de fichiers d'Android.
+   - La restauration **remplace tout**, après une confirmation claire. Pas de fusion.
+   - Proposition : avant de remplacer, l'app enregistre automatiquement une sauvegarde de sécurité de l'état actuel.
+   - La sauvegarde automatique d'Android ne suffit pas (25 Mo par app).
+3. **Écran « À propos »** :
+   - version ;
+   - licences : Romcal, flatpickr, icônes Material (Apache 2.0) ;
+   - mention « Calendrier fourni à titre indicatif (rite romain, archidiocèse de Paris). Ne se substitue pas au missel ni au droit canonique en vigueur. » ;
+   - lien pour signaler un problème.
+4. **Politique de confidentialité** courte : l'app ne collecte aucune donnée et n'utilise pas le réseau.
+5. **Icône changeante** désactivée et masquée automatiquement si le lanceur par défaut n'est pas celui de Samsung (One UI) ; la notification repasse alors au mode disque.
+6. **Prise en main très simple** :
+   - pas d'assistant de premier lancement ;
+   - une carte « Pour commencer » sur l'écran principal tant qu'aucun album n'existe, avec deux ou trois phrases et un bouton « Ajouter une première image ».
+
+**Décisions de non-changement.**
+- Pas de fonds générés par défaut : le PIP joue ce rôle.
+- Calendrier : Paris seulement pour l'instant. Passer en « France » est possible (calendrier Romcal existant), mais il faudrait une préférence, des tests de non-régression et revoir la mention « (Paris) ». Nos corrections sourcées et l'audit ne couvrent que Paris.
+- Langue : français seulement.
+- Icône de l'app : inchangée.
+
+**À traiter selon les retours des utilisateurs.**
+- Formats d'écran : tablette, téléphone pliable, paysage, petit écran.
+- Exécution en arrière-plan sur les marques qui tuent les tâches agressivement (Xiaomi, Huawei, Oppo…).
+- Positions de l'intitulé incrusté, mesurées sur le Galaxy S25 seulement.
