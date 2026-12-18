@@ -25,3 +25,6 @@ Sources internes : SPEC.MD §§28–43, audit.json, notification-probe/README.md
 
 ## Mise à jour V0.11.8
 Correctif de présentation des mémoires sur féries privilégiées (Pierre Canisius, 21 décembre) : couleur de la férie et disque m, libellé de commémoration, modèle commun réutilisable par notification ; couleurs brutes Romcal intactes. CI et validation physique à relever.
+
+## Objectif ultime (non planifié)
+Maîtrise complète de l’icône de la notification : fond uniforme de la couleur liturgique exacte, lettre, rien ou croix, indépendamment du lanceur. Hors de portée sur One UI 9 avec les API publiques ; V0.12.7 utilise un disque dans la notification. Voir SPEC « Objectif ultime » pour les pistes déjà écartées avant toute nouvelle tentative.

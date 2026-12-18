@@ -18,9 +18,23 @@ public final class NotificationPolicyTest {
         check(!NotificationPolicy.useSamsungHint(null));
         check(NotificationPolicy.PREFER_SMALL_ICON.equals("android.app.preferSmallIcon"));
         check(NotificationPolicy.SAMSUNG_SMALL_ICON.equals("android.showSmallIcon"));
-        check(NotificationPolicy.defaultNeutralMode("Samsung").equals("band"));
+        check(NotificationPolicy.defaultNeutralMode("Samsung").equals("native"));
+        for(String old:new String[]{null,"native","adaptive","opaque","pure","bitmap","band"})
+            for(String maker:new String[]{"samsung","Google"})check(NotificationPolicy.storedNeutralMode(old,false,maker).equals("native"));
+        for(String mode:new String[]{"native","adaptive","opaque"})check(NotificationPolicy.storedNeutralMode(mode,true,"samsung").equals(mode));
+        check(NotificationPolicy.storedNeutralMode("band",true,"samsung").equals("native"));
+        check(!NotificationPolicy.validNeutralMode("band"));
+        for(int color:new int[]{0xff724095,0xfff5f5f5,0xff171717}){
+            for(String letter:new String[]{"S","f",""}){
+                String plain=NotificationPolicy.appearanceKey(color,"native",letter,false);
+                check(NotificationPolicy.appearanceKey(color,"native",letter,false,false).equals(plain));
+                check(NotificationPolicy.appearanceKey(color,"native",letter,false,true).startsWith("6:disc:"+plain));
+            }
+            check(!NotificationPolicy.appearanceKey(color,"native","S",false,true).equals(NotificationPolicy.appearanceKey(color,"native","f",false,true)));
+            check(!NotificationPolicy.appearanceKey(color,"native","",true,true).equals(NotificationPolicy.appearanceKey(color,"native","",false,true)));
+        }
         check(NotificationPolicy.defaultNeutralMode("Google").equals("native"));
-        for(String mode:new String[]{"native","adaptive","opaque","band"}){
+        for(String mode:new String[]{"native","adaptive","opaque"}){
             check(NotificationPolicy.validNeutralMode(mode));
             check(NotificationPolicy.migrateNeutralMode(mode,"Samsung").equals(mode));
         }
@@ -31,20 +45,12 @@ public final class NotificationPolicyTest {
         check(NotificationPolicy.migrateNeutralMode("bitmap","Samsung").equals("adaptive"));
         check(NotificationPolicy.migrateNeutralMode("shade","Samsung").equals("adaptive"));
         check(NotificationPolicy.migrateNeutralMode(null,"Google").equals("native"));
-        check(NotificationPolicy.migrateNeutralMode("invalid","Samsung").equals("band"));
-        for(String old:new String[]{null,"native","adaptive","opaque","pure","bitmap"}){
-            check(NotificationPolicy.storedNeutralMode(old,false,"samsung").equals("band"));
-            check(!NotificationPolicy.storedNeutralMode(old,false,"Google").equals("band"));
-        }
-        for(String mode:new String[]{"native","adaptive","opaque","band"})
-            for(String maker:new String[]{"samsung","Google"})
-                check(NotificationPolicy.storedNeutralMode(mode,true,maker).equals(mode));
+        check(NotificationPolicy.migrateNeutralMode("invalid","Samsung").equals("native"));
         check(NotificationPolicy.bitmapFill(0xfff5f5f5)==0xffffffff);
         check(NotificationPolicy.bitmapFill(0xff171717)==0xff000000);
         for(int color:new int[]{0xff724095,0xff287543,0xffa82b32,0xffdf9aae,0xffe4be60,0xff59616d}){
             check(NotificationPolicy.neutralKind(color)==0);
-            for(String mode:new String[]{"adaptive","opaque","native","band"}){
-                check(!NotificationPolicy.band(color,mode));
+            for(String mode:new String[]{"adaptive","opaque","native"}){
                 check(NotificationPolicy.effectiveMode(color,mode).equals("native"));
                 check(!NotificationPolicy.coloredBitmap(color,mode));
                 check(!NotificationPolicy.adaptiveBitmap(color,mode));
@@ -58,13 +64,6 @@ public final class NotificationPolicyTest {
             int pure=NotificationPolicy.neutralKind(color)>0?0xffffffff:0xff000000;
             check(NotificationPolicy.bitmapFill(color)==pure);
             check(NotificationPolicy.accent(color,"native")==color);
-            check(NotificationPolicy.band(color,"band"));
-            check(!NotificationPolicy.coloredBitmap(color,"band"));
-            check(!NotificationPolicy.adaptiveBitmap(color,"band"));
-            check(NotificationPolicy.accent(color,"band")==pure);
-            check(NotificationPolicy.appearanceKey(color,"band","S",false).equals("5:band:letter"));
-            check(NotificationPolicy.appearanceKey(color,"band","",false).equals("5:band:empty"));
-            for(String mode:new String[]{"adaptive","opaque","native"})check(!NotificationPolicy.band(color,mode));
             for(String mode:new String[]{"adaptive","opaque"}){
                 check(NotificationPolicy.effectiveMode(color,mode).equals(mode));
                 check(NotificationPolicy.coloredBitmap(color,mode));

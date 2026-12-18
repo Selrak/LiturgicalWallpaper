@@ -8,20 +8,20 @@ final class NotificationPolicy {
     static boolean useSamsungHint(String manufacturer){
         return "samsung".equalsIgnoreCase(manufacturer);
     }
-    static final String NATIVE="native", ADAPTIVE="adaptive", OPAQUE="opaque", BAND="band";
-    static final int BAND_VERSION=5;
+    static final String NATIVE="native", ADAPTIVE="adaptive", OPAQUE="opaque";
     static boolean validNeutralMode(String mode){
-        return NATIVE.equals(mode)||ADAPTIVE.equals(mode)||OPAQUE.equals(mode)||BAND.equals(mode);
+        return NATIVE.equals(mode)||ADAPTIVE.equals(mode)||OPAQUE.equals(mode);
     }
     static String defaultNeutralMode(String manufacturer){
-        return useSamsungHint(manufacturer)?BAND:NATIVE;
+        return NATIVE;
     }
-    /** Choices saved before V0.12.6 were icon trials: Samsung moves once to the band, later choices are kept. */
-    static String storedNeutralMode(String mode,boolean chosenSinceBand,String manufacturer){
-        return !chosenSinceBand&&useSamsungHint(manufacturer)?BAND:migrateNeutralMode(mode,manufacturer);
+    /** Choices saved before V0.12.7 were icon trials or the stripe: they return once to native, the disc carries the color. */
+    static String storedNeutralMode(String mode,boolean chosenSinceDisc,String manufacturer){
+        return chosenSinceDisc?migrateNeutralMode(mode,manufacturer):NATIVE;
     }
+    static final int DISC_VERSION=6;
     static String migrateNeutralMode(String mode,String manufacturer){
-        if("pure".equals(mode))return NATIVE;
+        if("pure".equals(mode)||"band".equals(mode))return NATIVE;
         if("bitmap".equals(mode)||"shade".equals(mode))return ADAPTIVE;
         return validNeutralMode(mode)?mode:defaultNeutralMode(manufacturer);
     }
@@ -35,15 +35,10 @@ final class NotificationPolicy {
         return neutralKind(color)!=0&&validNeutralMode(mode)?mode:NATIVE;
     }
     static boolean coloredBitmap(int color,String mode){
-        String effective=effectiveMode(color,mode);
-        return ADAPTIVE.equals(effective)||OPAQUE.equals(effective);
+        return !NATIVE.equals(effectiveMode(color,mode));
     }
     static boolean adaptiveBitmap(int color,String mode){
         return ADAPTIVE.equals(effectiveMode(color,mode));
-    }
-    /** Exact color stripe inside the card; the small icon stays the native mask. */
-    static boolean band(int color,String mode){
-        return BAND.equals(effectiveMode(color,mode));
     }
     static int bitmapFill(int color){
         return neutralKind(color)>0?0xffffffff:0xff000000;
@@ -52,10 +47,15 @@ final class NotificationPolicy {
         if(NATIVE.equals(effectiveMode(color,mode)))return color;
         return neutralKind(color)>0?0xffffffff:0xff000000;
     }
+    /** The exact-color disc is a large icon, so its key is versioned separately from the small icon. */
+    static String appearanceKey(int color,String mode,String letter,boolean cross,boolean disc){
+        String key=appearanceKey(color,mode,letter,cross);
+        return disc?DISC_VERSION+":disc:"+key+(letter.isEmpty()?"":":"+letter):key;
+    }
     static String appearanceKey(int color,String mode,String letter,boolean cross){
         String effective=effectiveMode(color,mode);
         // Native pixels and publication logic are unchanged since v3.
-        return (NATIVE.equals(effective)?3:BAND.equals(effective)?BAND_VERSION:APPEARANCE_VERSION)+":"+effective+":"+
+        return (NATIVE.equals(effective)?3:APPEARANCE_VERSION)+":"+effective+":"+
             (letter.isEmpty()?(cross?"cross":"empty"):"letter");
     }
     static boolean shouldPost(String reason,boolean present,boolean sameContent,boolean sameAppearance){

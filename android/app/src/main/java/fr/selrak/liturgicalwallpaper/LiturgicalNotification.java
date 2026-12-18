@@ -9,7 +9,6 @@ import android.graphics.*;
 import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.Bundle;
-import android.widget.RemoteViews;
 import org.json.JSONObject;
 
 /** Independent, opt-in notification. No service, polling or access to other apps' notifications. */
@@ -25,8 +24,9 @@ final class LiturgicalNotification {
     static int reminder(Context c){int h=prefs(c).getInt("reminder",0);return h==1||h==8?h:0;}
     static String neutralMode(Context c){
         String mode=prefs(c).getString("neutralMode",null);
-        return NotificationPolicy.storedNeutralMode(mode,prefs(c).getBoolean("neutralBand",false),Build.MANUFACTURER);
+        return NotificationPolicy.storedNeutralMode(mode,prefs(c).getBoolean("neutralDisc",false),Build.MANUFACTURER);
     }
+    static boolean disc(Context c){return prefs(c).getBoolean("disc",true);}
     static boolean emptyCross(Context c){return prefs(c).getBoolean("emptyCross",false);}
     static boolean allowed(Context c){return (Build.VERSION.SDK_INT<33||c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)&&manager(c).areNotificationsEnabled();}
     private static String channel(Context c){return importance(c)==3?NORMAL:LOW;}
@@ -42,7 +42,7 @@ final class LiturgicalNotification {
         NotificationChannel ch=nm.getNotificationChannel(channel(c));
         int filter=nm.getCurrentInterruptionFilter();
         boolean dndActive=filter!=NotificationManager.INTERRUPTION_FILTER_ALL&&filter!=NotificationManager.INTERRUPTION_FILTER_UNKNOWN;
-        return new JSONObject().put("enabled",enabled(c)).put("importance",importance(c)).put("reminder",reminder(c)).put("neutralMode",neutralMode(c)).put("emptyCross",emptyCross(c)).put("allowed",allowed(c)).put("active",active(c))
+        return new JSONObject().put("enabled",enabled(c)).put("importance",importance(c)).put("reminder",reminder(c)).put("neutralMode",neutralMode(c)).put("emptyCross",emptyCross(c)).put("disc",disc(c)).put("allowed",allowed(c)).put("active",active(c))
             .put("channelEnabled",ch==null||ch.getImportance()!=NotificationManager.IMPORTANCE_NONE)
             .put("actualImportance",ch==null?importance(c):ch.getImportance()).put("silent",ch==null||(ch.getSound()==null&&!ch.shouldVibrate()))
             .put("dndActive",dndActive).put("dndChannelAllowed",filter==NotificationManager.INTERRUPTION_FILTER_PRIORITY&&ch!=null&&ch.canBypassDnd())
@@ -50,10 +50,10 @@ final class LiturgicalNotification {
     }catch(Exception e){return "{}";}}}
     static boolean configure(Context c,String raw){synchronized(LOCK){try{
         JSONObject q=new JSONObject(raw);boolean on=q.getBoolean("enabled");int level=q.getInt("importance"),hours=q.getInt("reminder");
-        String mode=q.optString("neutralMode",neutralMode(c));boolean cross=q.optBoolean("emptyCross",emptyCross(c));
+        String mode=q.optString("neutralMode",neutralMode(c));boolean cross=q.optBoolean("emptyCross",emptyCross(c)),disc=q.optBoolean("disc",disc(c));
         if((level!=2&&level!=3)||(hours!=0&&hours!=1&&hours!=8)||!NotificationPolicy.validNeutralMode(mode))return false;
         boolean changed=!enabled(c)||importance(c)!=level;
-        SharedPreferences.Editor edit=prefs(c).edit().putBoolean("enabled",on).putInt("importance",level).putInt("reminder",hours).putString("neutralMode",mode).putBoolean("neutralBand",true).putBoolean("emptyCross",cross);
+        SharedPreferences.Editor edit=prefs(c).edit().putBoolean("enabled",on).putInt("importance",level).putInt("reminder",hours).putString("neutralMode",mode).putBoolean("neutralDisc",true).putBoolean("emptyCross",cross).putBoolean("disc",disc);
         if(!on||changed)edit.remove("last");
         if(!edit.commit())return false;
         if(!on||changed)manager(c).cancel(ID);
@@ -107,21 +107,29 @@ final class LiturgicalNotification {
         // Do not pre-round the bitmap: that would reintroduce transparent corners.
         return adaptive?Icon.createWithAdaptiveBitmap(b):Icon.createWithBitmap(b);
     }
+    /** Same convention as the in-app rank discs: exact color, rank letter, nothing or an optional cross. */
+    static Bitmap disc(String letter,int background,int ink,boolean cross){
+        Bitmap b=Bitmap.createBitmap(192,192,Bitmap.Config.ARGB_8888);
+        Canvas cv=new Canvas(b);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(background);cv.drawCircle(96,96,90,p);
+        // A neutral outline keeps black visible on dark cards and white on light cards.
+        p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(4);p.setColor(0xff8a8a8a);cv.drawCircle(96,96,90,p);
+        p.setStyle(Paint.Style.FILL);p.setColor(ink);
+        if(letter.isEmpty()){
+            if(cross){cv.drawRect(88,40,104,152,p);cv.drawRect(56,68,136,84,p);}
+        }else{
+            p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));p.setTextSize(118);
+            Rect bounds=new Rect();p.getTextBounds(letter,0,letter.length(),bounds);
+            cv.drawText(letter,96-(bounds.left+bounds.right)/2f,96-(bounds.top+bounds.bottom)/2f,p);
+        }
+        return b;
+    }
     private static Bundle smallIconHints(){
         Bundle hints=new Bundle();
         hints.putBoolean(NotificationPolicy.PREFER_SMALL_ICON,true);
         if(NotificationPolicy.useSamsungHint(Build.MANUFACTURER))
             hints.putBoolean(NotificationPolicy.SAMSUNG_SMALL_ICON,true);
         return hints;
-    }
-    /** White/black only. Android keeps the icon, the frame and the expand button (DecoratedCustomViewStyle). */
-    private static RemoteViews bandView(Context c,int layout,int color,String title,String rank){
-        Bitmap fill=Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888);fill.eraseColor(color);
-        RemoteViews v=new RemoteViews(c.getPackageName(),layout);
-        v.setImageViewBitmap(R.id.band,fill);
-        v.setContentDescription(R.id.band,color==Color.WHITE?"Couleur liturgique : blanc":"Couleur liturgique : noir");
-        v.setTextViewText(R.id.title,title);v.setTextViewText(R.id.rank,rank);
-        return v;
     }
     // reason: real = changed liturgical content; manual = explicit user publication; reminder = absent only.
     static boolean publish(Context c,String raw,String reason){synchronized(LOCK){try{
@@ -135,8 +143,8 @@ final class LiturgicalNotification {
         if(!date.matches("\\d{4}-\\d{2}-\\d{2}")||id.length()>200||title.isEmpty()||title.length()>500||rank.length()>300||!letter.matches("[SFfMmD]?")||!bg.matches("#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?")||!fg.matches("#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?"))return false;
         String signature=new org.json.JSONArray().put(date).put(id).put(title).put(rank).put(letter).put(bg).put(fg).put(channel(c)).toString();
         int background=parse(bg);
-        String mode=neutralMode(c);boolean cross=emptyCross(c);
-        String visual=NotificationPolicy.appearanceKey(background,mode,letter,cross);
+        String mode=neutralMode(c);boolean cross=emptyCross(c),withDisc=disc(c);
+        String visual=NotificationPolicy.appearanceKey(background,mode,letter,cross,withDisc);
         boolean sameAppearance=visual.equals(prefs(c).getString("visual",""));
         if(!NotificationPolicy.shouldPost(reason,present,signature.equals(prefs(c).getString("last","")),sameAppearance))return true;
         Intent intent=new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -145,12 +153,7 @@ final class LiturgicalNotification {
             .setColor(NotificationPolicy.accent(background,mode)).addExtras(smallIconHints())
             .setContentTitle(title).setContentText(rank).setStyle(new Notification.BigTextStyle().bigText(rank)).setCategory(Notification.CATEGORY_EVENT)
             .setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true).setOnlyAlertOnce(true).setAutoCancel(false).setShowWhen(false).setContentIntent(open).setWhen(System.currentTimeMillis());
-        if(NotificationPolicy.band(background,mode)){
-            int fill=NotificationPolicy.bitmapFill(background);
-            b.setStyle(new Notification.DecoratedCustomViewStyle())
-                .setCustomContentView(bandView(c,R.layout.notification_band,fill,title,rank))
-                .setCustomBigContentView(bandView(c,R.layout.notification_band_big,fill,title,rank));
-        }
+        if(withDisc)b.setLargeIcon(disc(letter,background,parse(fg),cross));
         // Channel changes were cancelled in configure. A content change updates the single notification;
         // unchanged content is never raised by a UI refresh, except a present icon requiring a visual migration.
         manager(c).notify(ID,b.build());prefs(c).edit().putString("last",signature).putString("payload",raw).putInt("appearance",NotificationPolicy.APPEARANCE_VERSION).putString("visual",visual).commit();return true;

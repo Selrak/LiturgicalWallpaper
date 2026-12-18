@@ -1,2 +1,0 @@
-<!-- One UI drops the dark blur behind custom cards on the lock screen. -->
-<resources><color name="notification_shadow">#CC000000</color></resources>
