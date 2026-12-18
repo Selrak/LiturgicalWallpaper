@@ -393,6 +393,80 @@ Build local : 90 tests JS, lint et signature au certificat épinglé.
 
 **Retours physiques de l'utilisateur le 18/12/2026** (pas de questionnaire formel) : écran d'album utilisé (sélection, Masquer/Montrer, Ajouter, état en erreur) ; les défauts signalés ont été corrigés au fil de l'eau (boutons collés, sélection cumulative, sélecteur masqué, miniatures floues puis clignotantes, aperçu de repli disparu). **Non vérifié physiquement** : glisser-déposer, sélection multiple dans les sélecteurs, rotation horaire réelle et passage réel de minuit ou des vêpres avec un album. Toutes ces livraisons ont gardé versionName 0.13.0 / versionCode 37 (installations `adb install -r` successives) ; à incrémenter avant la prochaine livraison distincte.
 
+### 32.3. Albums liés entre verrouillage et accueil — spécification close (18 décembre 2026, à implémenter en V0.14.0)
+
+Discussion produit du 18/12/2026 entre l'utilisateur et l'agent. La spec est close. Elle sera implémentée en V0.14.0 (versionCode 38).
+
+**Constat.** Dans la bibliothèque importée, 37 des 40 célébrations ont un album sur chacun des deux écrans. Dans 31 cas, les deux albums contiennent exactement les mêmes images. Autres cas :
+- 6 célébrations ont des albums différents : Avent, temps de Noël, Nativité, Gaudete, Jean de la Croix, Nérée et Achille ;
+- 3 n'ont d'album que sur un seul écran : Notre-Dame de Lorette, jeudi et vendredi de la 2ᵉ semaine de l'Avent.
+
+**Principe : lier plutôt que synchroniser.**
+- Écartées :
+  - la synchronisation à sens unique (elle écrase la cible) ;
+  - la synchronisation dans les deux sens (fusion, conflits) ;
+  - les questions posées après chaque action, avec « ne plus me demander » (trop lourd, et il faut alors une préférence pour réactiver la question).
+- Retenu : pour une cible, un album peut être **lié**, c'est-à-dire qu'un **seul album** sert aux deux écrans. Il n'y a qu'une copie, donc jamais de conflit. Règle à retenir : « lié = pareil partout ; pour avoir des albums différents, on délie ».
+- Les fichiers d'images ne sont jamais dupliqués : un album ne contient que des références, des cadrages et des réglages. Lier, délier ou copier ne crée ni ne perd aucun fichier.
+
+**Ce qu'un album lié partage, et ce qu'il garde par écran.**
+- Partagés :
+  - la liste des photos (ajout et suppression valent pour les deux écrans) ;
+  - le mode et l'ordre de rotation ;
+  - la position dans la rotation : la même photo s'affiche au même moment sur les deux écrans ;
+  - le masquage ;
+  - l'image fixe ;
+  - l'état en erreur (toutes les photos masquées en mode rotation) : l'erreur vaut pour les deux écrans, et le panneau d'attention s'affiche sur les deux aperçus.
+- Propre à chaque écran : **le cadrage**. Chaque photo a un cadrage pour le verrouillage et un pour l'accueil.
+
+**Héritage.**
+- Chaque cible (jour, temps, période) a son propre état lié ou délié.
+- Un jour sans album suit son temps : il hérite de l'album du temps avec le lien de celui-ci. Exemple : un mardi de l'Avent sans album suit l'Avent ; si l'Avent est délié, chaque écran fait tourner son propre album de l'Avent ; si l'Avent est lié, les deux écrans affichent la même photo.
+- Lier un album présent sur un seul écran l'étend à l'autre écran, et cet autre écran cesse d'hériter. Une fenêtre le demande d'abord : « Lier cet album aux deux écrans ? Le verrouillage affichera aussi cet album, au lieu de celui hérité de l'Avent. » (Lier / Annuler). Exemple : Notre-Dame de Lorette, qui n'a d'album que sur l'accueil.
+
+**Créer un album.**
+- Les nouveaux albums sont liés par défaut. Exemple : un album saint Nicolas créé depuis l'aperçu de l'accueil s'affiche aussi sur le verrouillage du 6 décembre, au lieu de l'album hérité de l'Avent.
+
+**Lier deux albums existants (option B, retenue par l'utilisateur).**
+- Lier **réunit toujours** les deux albums. Aucune photo n'est perdue, et il n'y a pas d'option « garder l'un ». On supprime ensuite les photos indésirables, avec la confirmation habituelle.
+- Si les deux albums ont chacun une rotation, une seule fenêtre :
+  > « Lier ces albums les réunit en un seul : aucune photo n'est perdue. Leurs rotations seront liées elles aussi. Quelle rotation garder ? »
+  > Celle du verrouillage (mode, photo n/N) / Celle de l'accueil (…) / Annuler
+- La rotation gardée fournit le mode, l'ordre et la position.
+- Une photo présente dans les deux albums prend le masquage de l'écran dont on garde la rotation. Une photo présente d'un seul côté garde le sien.
+- Une photo présente d'un seul côté reçoit automatiquement, pour l'autre écran, le cadrage qu'elle a déjà. Il reste modifiable, et aucun badge « à cadrer » n'est affiché.
+- Option A écartée : mettre de côté, sans le montrer, l'album de l'autre écran pour le restaurer au déliage. Elle laisse traîner des données invisibles, son résultat devient incertain après des modifications, et elle alourdit le déliage.
+
+**Délier.** Une fenêtre propose :
+- **Garder une copie sur chaque écran** (recommandé, rien n'est perdu) : deux albums identiques et indépendants, chacun avec son cadrage et le même état de rotation ;
+- **Garder seulement sur l'accueil** : le verrouillage reprend l'album hérité ;
+- **Garder seulement sur le verrouillage** : l'accueil reprend l'album hérité ;
+- **Annuler**.
+
+**Interface.**
+- L'interrupteur « Même album sur les deux écrans » se trouve dans l'écran d'album.
+- Dans la vue générale, un symbole chaîne entre les deux aperçus :
+  - plein : l'album affiché est lié et appartient à la célébration ;
+  - estompé : l'album lié est hérité (même code visuel que le reste de l'héritage) ;
+  - absent : albums déliés, ou album sur un seul écran.
+- Éditeur de cadrage :
+  - « Cadrer » ouvre l'éditeur sur l'écran depuis lequel l'album a été ouvert ;
+  - en haut, un sélecteur **Verrouillage | Accueil** permet de passer à l'autre écran (indispensable) ;
+  - un bouton « Reprendre le cadrage de l'autre écran » applique ce cadrage, que l'on vérifie aussitôt avec les repères de l'écran courant ; il sert aussi pour l'image fixe.
+- Pas d'action « Ajouter à l'album de l'autre écran » pour les albums déliés : le lien couvre ce besoin, et la décision vise la simplicité.
+
+**Migration.**
+- Les cibles dont les deux albums contiennent exactement les mêmes images sont liées automatiquement, sans question. Chaque écran garde son cadrage. On garde la rotation du verrouillage.
+- Toutes les autres restent déliées.
+
+**Extension possible, non décidée : « Rotation commune ».** Cas d'usage envisagé par l'utilisateur : verrouillage fixe, accueil en rotation. Réponse actuelle : délier en gardant une copie sur chaque écran, puis passer le verrouillage en mode fixe.
+- Ce que l'on perd en déliant ne compte pas ici, puisque le verrouillage est fixe.
+- On peut relier plus tard : les deux albums sont réunis et la fenêtre demande quelle rotation garder.
+
+Un second interrupteur « Rotation commune » (liste partagée, mais mode, ordre, position et image fixe propres à chaque écran) n'est **pas ajouté pour l'instant**, car il imposerait deux niveaux de lien. Le modèle de données doit permettre d'ajouter plus tard des réglages de rotation propres à chaque écran sans migration douloureuse. Si l'usage montre qu'on délie souvent pour ce cas, ce sera le signal pour l'ajouter.
+
+**Renommage de « Retirer » en « Supprimer ».** La confirmation précise : « Supprimer N photo(s) de l'album ? Les fichiers d'origine dans la Galerie, s'ils existent, sont conservés. » Pour un album lié, elle précise que la suppression vaut pour les deux écrans.
+
 ## 33. Vigile pascale — décisions fonctionnelles (14 décembre 2026)
 Décisions utilisateur : associer un fond propre à la Vigile pascale, distinct de Pâques ; déterminer par défaut la transition Samedi saint → Vigile par la tombée de la nuit au lieu où se trouve l'utilisateur ; préférence indépendante, désactivée par défaut, permettant d'imposer manuellement l'heure locale de transition (par exemple horaire paroissial). Ne pas relever continuellement la position : quelques relevés espacés de plusieurs heures le Samedi saint. Aucun suivi géographique permanent. Aucun changement de code dans ce retour.
 Propositions techniques à valider : définir la tombée de la nuit par la fin du crépuscule civil (centre du Soleil à -6° sous l'horizon), convention astronomique et non seuil prescrit par le Missel. Calcul local hors ligne date/latitude/longitude/fuseau ; position approximative suffisante, priorité à une position récente en cache, sinon requête ponctuelle bornée dans le temps. Par exemple 08:00, 12:00, 16:00, puis vers 19:00 si transition encore à venir, maximum quatre tentatives programmées dans la journée ; arrêter les relevés après transition, aucun relevé les autres jours ni si heure manuelle active. Recalculer l'échéance en cas de changement de fuseau, éviter les doublons et les régressions Vigile → Samedi saint. Android exige consentement explicite et ACCESS_BACKGROUND_LOCATION pour les relevés app fermée ; accès approximatif seulement, pas de réseau ni historique de déplacements, conserver uniquement dernière position utile et heure/qualité du calcul. Repli proposé : lieu de référence configurable (Paris proposé par défaut, signalé), si aucune position récente utilisable ; afficher source/heure calculée et traiter absence de crépuscule aux hautes latitudes par repli explicite à minuit ou heure manuelle. Ne pas promettre exactitude des jobs sous Doze. Réutiliser le module horaire et le JobScheduler existants seulement après validation nocturne ; ne pas modifier la résolution journalière Romcal. Association spécifique à la Vigile (clé stable distincte) disponible dans Rechercher et modes datés, rang/présentation à fixer sans inventer une nouvelle solennité ; repli proposé vers fond de Pâques si absent. Maintenir provisoirement la convention du passage au fond du dimanche de Pâques à minuit, durée propre de la Vigile à confirmer. Simulation date/heure et calendrier doivent reproduire le calcul avec une position de référence mémorisée (pas de relevé en parcourant les dates). Tester nuit, heure manuelle, absence de position, changement de fuseau, priorité liturgique et préservation de l'automatisation existante. Sources : https://liturgie.catholique.fr/celebrer-dans-le-temps/du-careme-au-temps-pascal/la-semaine-sainte/307220-le-triduum-pascal-selon-les-rubriques-de-la-nouvelle-traduction-du-missel-romain/ ; https://aa.usno.navy.mil/faq/RST_defs ; https://developer.android.com/develop/sensors-and-location/location/permissions ; https://developer.android.com/reference/android/location/LocationManager .
