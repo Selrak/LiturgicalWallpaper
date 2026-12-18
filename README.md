@@ -1,6 +1,20 @@
 # LiturgicalWallpaper
 
-Application Android de fond d'écran liturgique (Rome, France, Paris). Voir [SPEC.MD](SPEC.MD) et [AGENTS.md](AGENTS.md).
+**Fond liturgique** change les fonds d'écran du téléphone selon la liturgie du jour : rite romain, calendrier de l'archidiocèse de Paris. Il propose aussi une notification et des widgets avec la célébration du jour. Spécification et notes de développement : [SPEC.MD](SPEC.MD) et [AGENTS.md](AGENTS.md).
+
+## Installer l'application
+
+- **Prérequis :** Android 9 ou plus récent. L'application est développée et testée sur un Samsung Galaxy (One UI). Les autres téléphones devraient fonctionner, mais n'ont pas été testés.
+- **Téléchargement :** l'APK de la dernière version se trouve sur la [page des versions](https://github.com/Selrak/LiturgicalWallpaper/releases/latest), à télécharger depuis le téléphone. À l'ouverture du fichier, Android demande d'autoriser l'installation depuis le navigateur ou le gestionnaire de fichiers.
+- **Mises à jour automatiques (recommandé) :** installez [Obtainium](https://github.com/ImranR98/Obtainium), puis ajoutez l'adresse `https://github.com/Selrak/LiturgicalWallpaper`. Obtainium signale chaque nouvelle version et l'installe.
+- **Authenticité :** tous les APK publiés sont signés avec le même certificat. Son empreinte SHA-256 est `14247ced438e0dba33d63dbf615d792c61f96abacb185bf4ee917b368fdf90a5`. Android refuse une mise à jour signée par un autre certificat. Chaque version indique aussi l'empreinte de son APK.
+- **Premiers pas :** choisissez une célébration, un temps ou une période, puis ajoutez une image. Elle sert à la fois à l'écran de verrouillage et à l'écran d'accueil, avec un cadrage propre à chacun. Le même album peut contenir plusieurs images en rotation. Dans les Préférences, « Exporter une sauvegarde » enregistre images, albums et réglages dans un fichier.
+- **À savoir :**
+  - le calendrier est fourni à titre indicatif ; il ne se substitue pas au missel ni au droit canonique en vigueur ;
+  - l'application ne collecte aucune donnée et n'a pas accès à Internet (voir [PRIVACY.md](PRIVACY.md)) ;
+  - pour signaler un problème : [issues](https://github.com/Selrak/LiturgicalWallpaper/issues).
+
+## Développement
 
 ## Première étape : Romcal Paris V1
 Le correctif candidat utilise Romcal sous licence MIT, commit e41d89b4946e6f73ef927cc4a1c9ec084e9400a5 (3.0.0-dev.146). Les six corrections et leurs sources figurent dans [audit.json](audit.json).

@@ -969,3 +969,19 @@ Les deux fichiers de test (`fond-liturgique-2026-12-18.zip`, `fond-liturgique-te
 - masquage de l'icône changeante sur un lanceur non Samsung ;
 - carte « Pour commencer » avec une bibliothèque vide ;
 - bascule du mode développeur par 7 touchers.
+
+### 44.2. Retouches avant la v1 (18 décembre 2026)
+- **« Notification »** remplace « Notification liturgique » : bouton de l'écran principal, titre de l'écran, case « Afficher la notification ».
+- **Préférences regroupées par thème :**
+  - Fonds d'écran : fond manquant (PIP) ;
+  - Calendrier liturgique : temps traditionnels, subdivisions Romcal, premières vêpres et leur heure ;
+  - Apparence de l'application : or des grandes solennités, thème selon la fête sélectionnée ;
+  - Sauvegarde ;
+  - Développeur · automatisation et diagnostic (en mode développeur seulement) ;
+  - bouton « À propos ».
+- **Widgets accueil (disque et bandeau), lisibilité :** l'intitulé passe de 16 à 18 sp, le rang de 12 à 14 sp, le disque de 40 à 46 dp. Capture ADB sur le S25 avant et après : le rang à 12 sp était petit, et le bandeau d'une rangée (380 × 87 dp) avait de la place en hauteur.
+
+### 44.3. V1.0.0 — première version publique (préparée le 18 décembre 2026)
+- Version 1.0.0 (versionCode 40) : retouches du §44.2, sans autre changement fonctionnel par rapport à la V0.15.0. APK `out/LiturgicalWallpaper-v1.0.0.apk`, signé avec le certificat épinglé (signataire unique), installé sur le S25.
+- README : section « Installer l'application » (prérequis Android 9, page des versions, Obtainium, empreinte du certificat, premiers pas, mentions). Notes de version dans `RELEASE-NOTES-v1.0.0.md`.
+- Publication prévue : tag `v1.0.0` et version GitHub avec l'APK et son empreinte SHA-256. Elle n'a lieu qu'après relecture et accord explicite de l'utilisateur.
