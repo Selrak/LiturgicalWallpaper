@@ -474,7 +474,12 @@ function finishListDrag(e){
 }
 for(const type of ['pointerup','pointercancel','lostpointercapture'])resultList.addEventListener(type,finishListDrag);
 resultList.addEventListener('click',e=>{if(suppressListClick&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation();suppressListClick=false;}},{capture:true});
-function slotName(k){return choices.find(a=>a.key===k)?.name||k;}
+// Never show an internal key: an album outside the current chain is named from the full catalogue.
+function slotName(k){
+ const c=choices.find(a=>a.key===k);if(c?.name)return c.name;
+ const e=all.find(a=>a.key===k);if(e)return e.kind?e.name:displayName(e);
+ return 'Célébration inconnue';
+}
 function paint(c,image,r){
  const g=c.getContext('2d');g.imageSmoothingQuality='high';g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);
  if(!image||!r)return;const s=Math.max(c.width/image.naturalWidth,c.height/image.naturalHeight)*r.z,w=image.naturalWidth*s,h=image.naturalHeight*s;
@@ -509,7 +514,7 @@ function showBadges(el,album){
 function previewAvailability(screen,cap){
  const slot=slotKey();
  $('edit'+cap).disabled=busy||!slot;
- $('remove'+cap).disabled=busy||!state.associations[M.key(screen,slot)];
+ $('remove'+cap).disabled=busy||!M.album(state,screen,slot);
  $('use'+cap).disabled=busy;
  const inherited=inheritedFor(screen);
  $('editFallback'+cap).disabled=busy||!inherited;
@@ -539,6 +544,19 @@ function renderPreviews(){
   }
   $('use'+cap).checked=M.enabled(state,screen);
  }
+ // Chains: between the main previews for this celebration's linked album, and between the smaller
+ // fallback previews when both screens inherit the same linked album.
+ const fl=inheritedFor('lock'),fh=inheritedFor('home'),own=!!slot&&M.linked(state,slot);
+ const inherited=!!fl&&!!fh&&fl.slot===fh.slot&&M.linked(state,fl.slot);
+ placeChain('linkChain',own,'editLock','Même album sur les deux écrans');
+ placeChain('fallbackChain',inherited,'editFallbackLock','Album lié hérité de « '+(fl?slotName(fl.slot):'')+' »');
+}
+// Centre a chain vertically on the given preview, in the middle of the two columns.
+function placeChain(id,show,anchor,label){
+ const chainEl=$(id);chainEl.hidden=!show;if(!show)return;
+ chainEl.setAttribute('aria-label',label);
+ const box=chainEl.parentElement.getBoundingClientRect(),r=$(anchor).getBoundingClientRect();
+ chainEl.style.top=(r.top-box.top+r.height/2)+'px';
 }
 function setBusy(v){busy=v;$('mainView').classList.toggle('busy',v);for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','openCalendar','search','preferences','notificationOpen','prefMissing','prefTraditional','prefSubdivisions','prefGold','prefThemeSelection','prefVespers','captionOpen','vespersTime','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;$('vespersTime').disabled=v||!M.pref(state,'vespers');}
 function openFor(screen,slot=slotKey()){
@@ -584,13 +602,15 @@ function renderAlbum(){
  const album=M.album(state,d.screen,d.slot);
  if(!album){closeAlbum();return;}
  ++albumEpoch;
- $('albumTitle').textContent='Album · '+screenNames[d.screen];
- $('albumTarget').textContent=slotName(d.slot)+(d.slot!==slotKey()?' · fond de repli':'');
+ const isLinked=M.linked(state,d.slot);
+ $('albumTitle').textContent=isLinked?'Album · Verrouillage et accueil':'Album · '+screenNames[d.screen];
+ $('albumTarget').textContent=slotName(d.slot)+(d.slot!==slotKey()?' · fond de repli':'')+(isLinked?' · miniatures cadrées pour l’écran '+screenWord[d.screen]:'');
+ $('albumLinked').checked=isLinked;
  $('albumMode').value=album.mode;$('albumHours').value=String(album.hours);$('albumOrder').value=album.order;
  const many=album.photos.length>1;
  $('albumHours').hidden=$('albumHoursLabel').hidden=album.mode!=='hours';
  $('albumOrder').hidden=$('albumOrderLabel').hidden=album.mode==='fixed';
- const current=M.currentPhoto(album,rotation[M.key(d.screen,d.slot)]);
+ const current=M.currentPhoto(album,M.rotationOf(rotation,state,d.screen,d.slot));
  $('albumInfo').textContent=M.broken(album)?'⚠ Toutes les photos sont masquées : l’album est inactif. Le fond de repli, le PIP ou le fond personnel s’applique à sa place.':many&&album.mode!=='fixed'?'La rotation réelle avance seulement aux échéances d’Aujourd’hui ; les simulations montrent la photo en cours. Les photos masquées restent dans l’album mais sont sautées.':'';
  $('albumInfo').classList.toggle('albumError',M.broken(album));
  const list=document.createDocumentFragment();
@@ -620,9 +640,63 @@ function refreshAlbumState(){
  const chosen=album.photos.filter(p=>albumSelection.has(p.pid));
  $('albumSkip').hidden=album.mode==='fixed';$('albumSkip').disabled=!chosen.length;$('albumSkip').textContent=chosen.length&&chosen.every(p=>p.skip)?'Montrer':'Masquer';
 }
+const screenWord={home:'d’accueil',lock:'de verrouillage'},otherScreen=t=>t==='lock'?'home':'lock';
+let choiceEnd=null;
+// Generic choice dialog: resolves with the chosen value, or null for Annuler.
+function choose(title,text,options){
+ return new Promise(done=>{
+  $('choiceTitle').textContent=title;$('choiceText').textContent=text;$('choiceText').hidden=!text;
+  const end=v=>{choiceEnd=null;$('choice').hidden=true;done(v);};choiceEnd=end;
+  $('choiceButtons').replaceChildren(...options.map(([value,label])=>{const b=document.createElement('button');b.textContent=label;b.addEventListener('click',()=>end(value));return b;}),Object.assign(document.createElement('button'),{textContent:'Annuler',className:'secondary',onclick:()=>end(null)}));
+  $('choice').hidden=false;
+ });
+}
+const modeWords={fixed:'fixe',occurrence:'à chaque occurrence',daily:'quotidienne'};
+function rotationWords(screen,slot){
+ const a=M.album(state,screen,slot),cur=M.currentPhoto(a,M.rotationOf(rotation,state,screen,slot));
+ return (a.mode==='hours'?'toutes les '+a.hours+' h':modeWords[a.mode])+(a.order==='random'?', aléatoire':'')+', photo '+(a.photos.findIndex(p=>p.pid===cur?.pid)+1)+'/'+a.photos.length;
+}
+// What a screen shows when the album of this slot is not there: the next album down the chain.
+function inheritedWords(screen,slot){
+ const later=M.eligible(state,M.orderedSlots(chain(),slot)).slice(1),f=M.find(state,screen,later,rotation);
+ return f?'l’album hérité de « '+slotName(f.slot)+' »':'son fond de repli (PIP ou fond personnel)';
+}
+function saveRotationState(next){
+ try{if(Native.saveRotation(JSON.stringify(next),rotationDue)){rotation=next;return true;}}catch{}
+ status('État de rotation non enregistré.');return false;
+}
+async function toggleLink(on){
+ const d=menu;if(!d||busy)return;
+ const slot=d.slot,o=otherScreen(d.screen);let next,rot;
+ if(on){
+  let primary=d.screen;
+  if(!M.album(state,o,slot)){
+   if(!confirm('Lier cet album aux deux écrans ? L’écran '+screenWord[o]+' affichera aussi cet album, au lieu de '+inheritedWords(o,slot)+'.')){renderAlbum();return;}
+  }else{
+   const rl=M.rotates(M.album(state,'lock',slot)),rh=M.rotates(M.album(state,'home',slot));
+   if(rl&&rh){
+    primary=await choose('Lier les albums','Lier ces albums les réunit en un seul : aucune photo n’est perdue. Leurs rotations seront liées elles aussi. Quelle rotation garder ?',[['lock','Celle du verrouillage ('+rotationWords('lock',slot)+')'],['home','Celle de l’accueil ('+rotationWords('home',slot)+')']]);
+    if(!primary||menu!==d){renderAlbum();return;}
+   }else{
+    primary=rh&&!rl?'home':rl&&!rh?'lock':d.screen;
+    if(!confirm('Lier ces albums les réunit en un seul : aucune photo n’est perdue. Les réglages de rotation de l’écran '+screenWord[primary]+' sont conservés.')){renderAlbum();return;}
+   }
+  }
+  next=M.link(state,slot,primary);rot=M.linkRotation(rotation,slot,primary);
+ }else{
+  const keep=await choose('Délier les deux écrans ?','',[['copy','Garder une copie sur chaque écran (recommandé, rien n’est perdu)'],['home','Garder seulement sur l’accueil : le verrouillage reprend '+inheritedWords('lock',slot)],['lock','Garder seulement sur le verrouillage : l’accueil reprend '+inheritedWords('home',slot)]]);
+  if(!keep||menu!==d){renderAlbum();return;}
+  next=M.unlink(state,slot,keep);rot=M.unlinkRotation(rotation,slot);
+  if(keep!=='copy'&&keep!==d.screen)menu={...d,screen:keep};
+ }
+ try{if(!commit(next)){renderAlbum();return;}}catch(e){status(e.message);renderAlbum();return;}
+ saveRotationState(rot);
+ $('albumStatus').textContent=on?'Albums liés : même album sur les deux écrans.':'Écrans déliés.';renderAlbum();applyEffective(true);
+}
+$('albumLinked').addEventListener('change',e=>toggleLink(e.target.checked));
 function albumCommit(next,message){
  if(!commit(next)){$('albumStatus').textContent='Échec de sauvegarde. Réessayer.';return false;}
- $('albumStatus').textContent=message||'';renderAlbum();return true;
+ $('albumStatus').textContent=message||'';renderAlbum();applyEffective(true);return true;
 }
 $('albumClose').addEventListener('click',closeAlbum);
 $('albumDone').addEventListener('click',()=>setAlbumMulti(false));
@@ -649,9 +723,10 @@ $('albumRemove').addEventListener('click',()=>{
  const d=menu,album=d&&M.album(state,d.screen,d.slot);if(!album||!albumSelection.size)return;
  const every=albumSelection.size>=album.photos.length;
  const shared=d.slot!==slotKey()?' Les autres célébrations utilisant ce fond de repli seront aussi affectées.':'';
- if(!confirm((every?'Retirer toutes les photos ? L’album sera supprimé et le fond de repli, le PIP ou le fond personnel sera utilisé.':'Retirer '+albumSelection.size+' photo'+(albumSelection.size>1?'s':'')+' de l’album ?')+shared+' Les images originales restent conservées.'))return;
- const next=M.removePhotos(state,d.screen,d.slot,[...albumSelection]);albumSelection=new Set();
- albumCommit(next,'Photos retirées. Images originales conservées.');
+ const both=M.linked(state,d.slot);
+ if(!confirm((every?'Supprimer toutes les photos ? L’album sera supprimé'+(both?' des deux écrans':'')+' et le fond de repli, le PIP ou le fond personnel sera utilisé.':'Supprimer '+albumSelection.size+' photo'+(albumSelection.size>1?'s':'')+' de l’album'+(both?' (sur les deux écrans)':'')+' ?')+shared+' Les fichiers d’origine dans la Galerie, s’ils existent, sont conservés.'))return;
+ const plural=albumSelection.size>1?'s':'',next=M.removePhotos(state,d.screen,d.slot,[...albumSelection]);albumSelection=new Set();
+ albumCommit(next,'Photo'+plural+' supprimée'+plural+'. Fichiers d’origine conservés.');
 });
 const albumGrid=$('albumGrid');
 function albumIndexAt(x,y){
@@ -916,25 +991,73 @@ guideStage.addEventListener('pointerup',e=>endGuidePointer(e,false));
 for(const event of ['pointercancel','lostpointercapture'])guideStage.addEventListener(event,e=>endGuidePointer(e,true));
 function openEditor(dest,r){
  if(menu)$('albumScreen').hidden=true;
- draft={dest,record:{id:r.id,x:r.x,y:r.y,z:r.z}};editorImage=null;showGuideOverlay();
+ draft={dest,record:{id:r.id,x:r.x,y:r.y,z:r.z},alt:{},undo:[],redo:[]};editorImage=null;showGuideOverlay();showEditorLink();updateUndo();
  $('mainView').hidden=true;$('editor').hidden=false;$('editorMessage').textContent='Chargement…';Native.fullscreen(true);
  const n=++imageEpoch,i=new Image();$('validate').disabled=true;paint(canvas,null,null);
  i.onload=()=>{if(draft&&n===imageEpoch){editorImage=i;paint(canvas,i,draft.record);$('validate').disabled=false;$('editorMessage').textContent='';}};
  i.onerror=()=>{if(draft&&n===imageEpoch)$('editorMessage').textContent='Image non décodable.';};i.src='/image/'+r.id;
 }
-function closeEditor(){finishRollback();if(guideDraft)closeGuides();++imageEpoch;draft=null;showGuideOverlay();editorImage=null;pointers.clear();previous=null;framingBeforeGesture=null;$('editor').hidden=true;$('mainView').hidden=false;Native.fullscreen(false);renderPreviews();if(menu){$('albumScreen').hidden=false;renderAlbum();}}
-$('cancel').addEventListener('click',closeEditor);
+function closeEditor(){closeEditorMenus(null);finishRollback();if(guideDraft)closeGuides();++imageEpoch;draft=null;showGuideOverlay();editorImage=null;pointers.clear();previous=null;framingBeforeGesture=null;$('editor').hidden=true;$('mainView').hidden=false;Native.fullscreen(false);renderPreviews();if(menu){$('albumScreen').hidden=false;renderAlbum();}}
+// Undo / redo of framing actions (gesture, Recentrer/Ajuster/Remplir, framing taken from the other screen),
+// on whichever screen each was made. Leaving the editor without saving is Android's own back.
+const sameFraming=(a,b)=>a.x===b.x&&a.y===b.y&&a.z===b.z;
+function pushUndo(before){if(!draft||sameFraming(before,draft.record))return;draft.undo.push({screen:draft.dest.screen,record:{...before}});draft.redo=[];updateUndo();}
+// Something would be lost by leaving: a framing action not undone, or a picked image not yet saved.
+function editorDirty(){return !!draft&&(!draft.dest.pid||draft.undo.length>0);}
+function updateUndo(){$('undo').disabled=!draft?.undo?.length;$('redo').disabled=!draft?.redo?.length;}
+function historyStep(from,to,message){
+ if(!draft?.[from]?.length)return;
+ finishRollback();const step=draft[from].pop();
+ if(step.screen!==draft.dest.screen){draft.alt[draft.dest.screen]=draft.record;draft.dest={...draft.dest,screen:step.screen};showGuideOverlay();showEditorLink();}
+ draft[to].push({screen:step.screen,record:{...draft.record}});
+ draft.record={...step.record,id:draft.record.id};
+ if(editorImage)paint(canvas,editorImage,draft.record);
+ updateUndo();editorNote(message+($('editorLink').hidden?'':' (écran '+screenWord[step.screen]+')')+'.');
+}
+$('undo').addEventListener('click',()=>historyStep('undo','redo','Action annulée'));
+$('redo').addEventListener('click',()=>historyStep('redo','undo','Action rétablie'));
+// Linked album: frame the same photo for each screen, or take the other screen's framing and check it.
+function linkedPhoto(screen){const d=draft?.dest;return d&&M.album(state,screen,d.slot)?.photos.find(p=>p.pid===d.pid);}
+function showEditorLink(){
+ const d=draft?.dest,on=!!d&&!d.personal&&!!d.pid&&M.linked(state,d.slot);
+ $('editorLink').hidden=!on;$('editorOther').hidden=!on;if(!on)return;
+ for(const t of M.screens){const b=$('editor'+(t==='lock'?'Lock':'Home'));b.setAttribute('aria-pressed',String(t===d.screen));b.classList.toggle('active',t===d.screen);}
+}
+function switchEditorScreen(t){
+ if(!draft||draft.dest.screen===t)return;
+ const from=draft.dest.screen,p=linkedPhoto(t);if(!p)return;
+ draft.alt[from]=draft.record;draft.dest={...draft.dest,screen:t};
+ const r=draft.alt[t]||p;draft.record={id:draft.record.id,x:r.x,y:r.y,z:r.z};
+ if(editorImage)paint(canvas,editorImage,draft.record);showGuideOverlay();showEditorLink();
+ editorNote('Cadrage de l’écran '+screenWord[t]+'.');
+}
+let editorNoteTimer=null;
+function editorNote(text){$('editorMessage').textContent=text;clearTimeout(editorNoteTimer);editorNoteTimer=setTimeout(()=>{if($('editorMessage').textContent===text)$('editorMessage').textContent='';},3000);}
+// Editor menus by theme (Image, Cadrage, Repères): one open at a time; an action or a tap elsewhere closes it.
+function closeEditorMenus(except){for(const t of document.querySelectorAll('#editor .menuToggle')){const open=t.dataset.menu===except;$(t.dataset.menu).hidden=!open;t.setAttribute('aria-expanded',String(open));}}
+for(const t of document.querySelectorAll('#editor .menuToggle'))t.addEventListener('click',e=>{e.stopPropagation();closeEditorMenus($(t.dataset.menu).hidden?t.dataset.menu:null);});
+for(const panel of document.querySelectorAll('#editor .menuPanel'))panel.addEventListener('click',e=>{if(e.target.closest('button'))closeEditorMenus(null);});
+$('editor').addEventListener('pointerdown',e=>{if(!e.target.closest('.editorMenu'))closeEditorMenus(null);},true);
+$('editorLock').addEventListener('click',()=>switchEditorScreen('lock'));
+$('editorHome').addEventListener('click',()=>switchEditorScreen('home'));
+$('editorOther').addEventListener('click',()=>{
+ if(!draft)return;const o=otherScreen(draft.dest.screen),r=draft.alt[o]||linkedPhoto(o);if(!r)return;
+ const before={...draft.record};draft.record={...draft.record,x:r.x,y:r.y,z:r.z};if(editorImage)paint(canvas,editorImage,draft.record);pushUndo(before);
+ editorNote('Cadrage de l’écran '+screenWord[o]+' appliqué. Vérifier.');
+});
 $('replace').addEventListener('click',()=>{if(draft&&!busy)openPicker(draft.dest,true)});
-for(const [id,action] of [['reset','recenter'],['fit','fit'],['fill','fill']])$(id).addEventListener('click',()=>{if(draft&&editorImage){draft.record=M.framing(draft.record,action,sw,sh,editorImage.naturalWidth,editorImage.naturalHeight);paint(canvas,editorImage,draft.record);}});
+for(const [id,action] of [['reset','recenter'],['fit','fit'],['fill','fill']])$(id).addEventListener('click',()=>{if(draft&&editorImage){const before={...draft.record};draft.record=M.framing(draft.record,action,sw,sh,editorImage.naturalWidth,editorImage.naturalHeight);paint(canvas,editorImage,draft.record);pushUndo(before);}});
 $('validate').addEventListener('click',()=>{
  if(!draft||!editorImage||busy)return;const {dest,record}=draft;
  if(dest.personal){
   try{if(!Native.setPersonal(dest.screen,JSON.stringify(record)))throw Error('Écriture refusée ou changement externe');closeEditor();status('Référence personnelle enregistrée.');Native.syncPersonal();applyEffective();}catch(e){$('editorMessage').textContent=e.message;}
  }else{
   let next;
-  try{next=dest.pid?M.updatePhoto(state,dest.screen,dest.slot,dest.pid,record):M.album(state,dest.screen,dest.slot)?M.addPhotos(state,dest.screen,dest.slot,[record]):M.put(state,dest.screen,dest.slot,record);}
+  try{next=dest.pid?M.updatePhoto(state,dest.screen,dest.slot,dest.pid,record):M.album(state,dest.screen,dest.slot)?M.addPhotos(state,dest.screen,dest.slot,[record]):M.create(state,dest.screen,dest.slot,s=>M.put(s,dest.screen,dest.slot,record));
+   // Linked album: the other screen's framing, if changed in the editor, is saved with it.
+   if(dest.pid)for(const [t,r] of Object.entries(draft.alt||{}))if(t!==dest.screen)next=M.updatePhoto(next,t,dest.slot,dest.pid,r);}
   catch(e){$('editorMessage').textContent=e.message;return;}
-  if(commit(next)){closeEditor();if(menu)$('albumStatus').textContent='Cadrage enregistré.';else{status('Association et cadrage enregistrés.');applyEffective();}}
+  if(commit(next)){closeEditor();if(menu){$('albumStatus').textContent='Cadrage enregistré.';applyEffective(true);}else{status('Association et cadrage enregistrés.');applyEffective();}}
   else $('editorMessage').textContent='Échec de sauvegarde. Réessayer.';
  }
 });
@@ -944,22 +1067,23 @@ window.onNativePicked=payload=>{
  let ids;try{ids=String(payload).startsWith('[')?JSON.parse(payload):[payload];}catch{ids=[];}
  if(!ids.length)return;
  if(p.dest.personal||p.replace||ids.length===1){openEditor(p.dest,{id:ids[0],x:0,y:0,z:1});return;}
- try{if(!commit(M.addPhotos(state,p.dest.screen,p.dest.slot,ids.map(id=>({id,x:0,y:0,z:1}))))){status('Échec de sauvegarde.');return;}}
+ try{if(!commit(M.create(state,p.dest.screen,p.dest.slot,s=>M.addPhotos(s,p.dest.screen,p.dest.slot,ids.map(id=>({id,x:0,y:0,z:1})))))){status('Échec de sauvegarde.');return;}}
  catch(e){status(e.message);return;}
  if(!menu)openAlbum(p.dest);else renderAlbum();
  $('albumStatus').textContent=ids.length+' photos ajoutées.';
 };
 window.onNativeCancelled=()=>{pending=null;setBusy(false);if(draft)Native.fullscreen(true);};
 window.onNativeError=e=>{pending=null;applying=false;queuedPlan=false;setBusy(false);if(draft){$('editorMessage').textContent='Erreur : '+e;Native.fullscreen(true);}else status('Erreur : '+e);Native.syncPersonal();};
-window.onNativeApplied=s=>{applying=false;setBusy(false);status(s);Native.syncPersonal();if(queuedPlan){queuedPlan=false;applyEffective();}};
+window.onNativeApplied=s=>{applying=false;setBusy(false);status(s);Native.syncPersonal();if(queuedPlan){queuedPlan=false;applyEffective(!!menu);}};
 function remove(screen,slot=slotKey()){
- if(busy||!state.associations[M.key(screen,slot)])return;
- const n=state.associations[M.key(screen,slot)].photos.length,what=n>1?'cet album ('+n+' photos)':'cette association';
- const prompt=slot===slotKey()?'Supprimer '+what+' ? Le fond de repli, le PIP ou le fond personnel sera utilisé. Images originales conservées.':'Supprimer l’album source « '+slotName(slot)+' » ? Les autres célébrations utilisant ce fond de repli seront aussi affectées.';
- if(confirm(prompt)&&commit(M.remove(state,screen,slot))){renderPreviews();status('Association retirée. Image originale conservée.');applyEffective();}
+ const a=busy?null:M.album(state,screen,slot);if(!a)return;
+ const n=a.photos.length,what=n>1?'cet album ('+n+' photos)':'cette image',both=M.linked(state,slot)?' des deux écrans':'';
+ const prompt=(slot===slotKey()?'Supprimer '+what+both+' ? Le fond de repli, le PIP ou le fond personnel sera utilisé.':'Supprimer l’album source « '+slotName(slot)+' »'+both+' ? Les autres célébrations utilisant ce fond de repli seront aussi affectées.')+' Les fichiers d’origine dans la Galerie, s’ils existent, sont conservés.';
+ if(confirm(prompt)&&commit(M.remove(state,screen,slot))){renderPreviews();status('Album supprimé. Fichiers d’origine conservés.');applyEffective();}
 }
-function applyEffective(){
- if(!ready||!selected||!choices.length||draft||pending||menu||picker)return;
+// inAlbum: apply right away from the album screen (a framing or album change), not only on leaving it.
+function applyEffective(inAlbum=false){
+ if(!ready||!selected||!choices.length||draft||pending||(menu&&!inAlbum)||picker)return;
  if(applying){queuedPlan=true;return;}if(busy)return;
  syncRotation();
  let notice=null;try{notice=notificationPayload();}catch{}
@@ -994,9 +1118,9 @@ function gesture(){const a=[...pointers.values()];if(!a.length)return null;if(a.
 function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
 canvas.addEventListener('pointerdown',e=>{if(!pointers.size&&draft)framingBeforeGesture={...draft.record};canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});previous=gesture()});
 canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const g=gesture(),b=canvas.getBoundingClientRect();if(previous&&g&&g.n===previous.n&&draft&&editorImage&&!busy){const r=draft.record,ratio=g.n===2&&previous.d>1?clamp(r.z*g.d/previous.d,M.MIN_ZOOM,4)/r.z:1;const px=(previous.x-b.left)/b.width-.5,py=(previous.y-b.top)/b.height-.5;r.x=clamp(px+(r.x-px)*ratio+(g.x-previous.x)/b.width,-10,10);r.y=clamp(py+(r.y-py)*ratio+(g.y-previous.y)/b.height,-10,10);r.z=clamp(r.z*ratio,M.MIN_ZOOM,4);paint(canvas,editorImage,r);}previous=g;});
-canvas.addEventListener('pointerup',e=>{pointers.delete(e.pointerId);previous=gesture();if(!pointers.size)framingBeforeGesture=null;});
+canvas.addEventListener('pointerup',e=>{pointers.delete(e.pointerId);previous=gesture();if(!pointers.size){if(framingBeforeGesture)pushUndo(framingBeforeGesture);framingBeforeGesture=null;}});
 for(const evt of ['pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>{if(!pointers.has(e.pointerId))return;if(draft&&framingBeforeGesture){const from={...draft.record},to={...framingBeforeGesture},owner=draft;draft.record=to;animateRollback(t=>{if(draft===owner)paint(canvas,editorImage,G.interpolate(from,to,t));},()=>{if(draft===owner)paint(canvas,editorImage,draft.record);});}pointers.clear();previous=null;framingBeforeGesture=null;});
-window.onSystemBack=()=>{if(guideDraft){closeGuides();return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('notificationScreen').hidden){closeNotification();return true;}if(!$('captionScreen').hidden){closeCaption();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(draft){closeEditor();return true;}if(menu&&albumMulti){setAlbumMulti(false);return true;}if(menu){closeAlbum();return true;}return false;};
+window.onSystemBack=()=>{if(choiceEnd){choiceEnd(null);return true;}if(draft&&document.querySelector('#editor .menuToggle[aria-expanded=true]')){closeEditorMenus(null);return true;}if(guideDraft){closeGuides();return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('notificationScreen').hidden){closeNotification();return true;}if(!$('captionScreen').hidden){closeCaption();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(draft){if(!editorDirty()||confirm(draft.dest.pid?'Quitter l’éditeur sans enregistrer le cadrage ?':'Quitter sans ajouter l’image choisie ?'))closeEditor();return true;}if(menu&&albumMulti){setAlbumMulti(false);return true;}if(menu){closeAlbum();return true;}return false;};
 // Stateful native settings are independent of the wallpaper library and its Use switches.
 let notificationConfig={enabled:false,importance:2,reminder:0,iconMode:"disc",emptyCross:false};
 function notificationPayload(){

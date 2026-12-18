@@ -16,7 +16,7 @@ const shown=(s,rot,slots,screen='home')=>M.find(s,screen,slots,rot).record.id;
 test('migration keeps every single-image association, original and framing',()=>{
  const legacy={version:2,associations:{'home|season:ADVENT':{id:id(1),x:.1,y:-.2,z:.5},'lock|day:andrew_apostle':{id:id(2),x:0,y:0,z:1}},ui:{mode:'real'}};
  const s=M.migrate(legacy);
- assert.equal(s.version,3);
+ assert.equal(s.version,4);
  assert.deepEqual(M.find(s,'home',[advent]).record,{id:id(1),x:.1,y:-.2,z:.5});
  assert.deepEqual(M.find(s,'lock',[feast]).record,{id:id(2),x:0,y:0,z:1});
  assert.equal(s.associations['home|season:ADVENT'].mode,'daily');

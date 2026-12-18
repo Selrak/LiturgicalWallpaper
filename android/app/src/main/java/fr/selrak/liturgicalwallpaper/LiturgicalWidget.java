@@ -7,9 +7,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.res.ColorStateList;
 import android.graphics.Color;
-import android.os.Build;
 import android.os.Bundle;
 import android.widget.RemoteViews;
 import org.json.JSONObject;
@@ -78,12 +76,25 @@ public abstract class LiturgicalWidget extends AppWidgetProvider {
             if(style.alpha>0){
                 int a=Math.round(style.alpha*255/100f);
                 int base=style.liturgical?bg:0xFF161616;
-                if(Build.VERSION.SDK_INT>=31)v.setColorStateList(R.id.widget_root,"setBackgroundTintList",ColorStateList.valueOf((a<<24)|(base&0xFFFFFF)));
+                v.setImageViewBitmap(R.id.widget_bg,band(c,id,(a<<24)|(base&0xFFFFFF)));
                 int ink=style.liturgical?fg:Color.WHITE;
                 v.setTextColor(R.id.widget_title,ink);v.setTextColor(R.id.widget_rank,ink);
             }
         }catch(Exception ignored){}
         return v;
+    }
+    /** Rounded band at the size granted by the launcher (portrait: min width, max height), drawn once per update. */
+    static android.graphics.Bitmap band(Context c,int id,int argb){
+        Bundle o=AppWidgetManager.getInstance(c).getAppWidgetOptions(id);
+        float d=c.getResources().getDisplayMetrics().density;
+        int w=o==null?0:o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),h=o==null?0:o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
+        if(w<=0)w=380;if(h<=0)h=87;
+        int pw=Math.min(2000,Math.round(w*d)),ph=Math.min(1000,Math.round(h*d));
+        android.graphics.Bitmap b=android.graphics.Bitmap.createBitmap(pw,ph,android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);p.setColor(argb);
+        float r=Math.min(24*d,ph/2f);
+        new android.graphics.Canvas(b).drawRoundRect(0,0,pw,ph,r,r,p);
+        return b;
     }
     @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids){for(int id:ids)m.updateAppWidget(id,views(c,getClass(),id));}
     @Override public void onAppWidgetOptionsChanged(Context c,AppWidgetManager m,int id,Bundle options){

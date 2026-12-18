@@ -330,7 +330,7 @@ public class AppActivity extends Activity {
         }
         @JavascriptInterface public boolean save(String json){
             if(json==null||json.length()>2000000)return false;
-            try{JSONObject q=new JSONObject(json);if(q.optInt("version")!=3||q.optJSONObject("associations")==null)return false;}catch(Exception e){return false;}
+            try{JSONObject q=new JSONObject(json);if(q.optInt("version")!=4||q.optJSONObject("associations")==null)return false;}catch(Exception e){return false;}
             synchronized(personalLock){boolean ok=getSharedPreferences("library",MODE_PRIVATE).edit().putString("v2",json).commit();if(ok)AutomationSchedule.ensure(AppActivity.this,false);return ok;}
         }
         @JavascriptInterface public String loadRotation(){return AutomationSchedule.rotation(AppActivity.this);}

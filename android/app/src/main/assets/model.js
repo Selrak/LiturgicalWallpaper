@@ -26,28 +26,132 @@
   if(validPid(v.fixed)&&seen.has(v.fixed))album.fixed=v.fixed;
   return album;
  }
+ // V0.14 linked album: one album for both screens, stored under 'both|slot'; each photo keeps one framing
+ // per screen ({pid,id,skip?,lock:{x,y,z},home:{x,y,z}}). Linked and per-screen albums never coexist for a slot.
+ const LINKED='both';
+ const other=screen=>screen==='lock'?'home':'lock';
+ const crop=p=>({x:p.x,y:p.y,z:p.z});
+ function normalLinked(slot,v){
+  if(!v||typeof v!=='object'||!Array.isArray(v.photos))return null;
+  const seen=new Set(),photos=[];
+  v.photos.slice(0,MAX_PHOTOS).forEach((p,i)=>{
+   if(!p||!screens.every(t=>valid({id:p.id,...(p[t]||{})})))return;
+   let pid=validPid(p.pid)?p.pid:'m'+i;while(seen.has(pid))pid+='_';seen.add(pid);
+   const q={pid,id:p.id,lock:crop(p.lock),home:crop(p.home)};if(p.skip===true)q.skip=true;photos.push(q);
+  });
+  if(!photos.length)return null;
+  const a={photos,mode:MODES.includes(v.mode)?v.mode:defaultMode(slot),order:ORDERS.includes(v.order)?v.order:'sequential',hours:HOURS.includes(v.hours)?v.hours:6};
+  if(validPid(v.fixed)&&seen.has(v.fixed))a.fixed=v.fixed;
+  return a;
+ }
+ // Per-screen view of a linked album: the shape every album operation works on.
+ function view(rec,screen){
+  const {photos,...settings}=rec;
+  return {...settings,photos:photos.map(p=>{const q={pid:p.pid,id:p.id,...p[screen]};if(p.skip)q.skip=true;return q;})};
+ }
+ // Union of two per-screen albums: the primary keeps its pids, order, settings and masks; the same image
+ // found on both sides becomes one photo with both framings; a photo from one side only copies its framing.
+ function union(slot,albums,primary){
+  const a=albums[primary],b=albums[other(primary)];
+  if(!a||!b){const only=a||b;return {...only,photos:only.photos.map(p=>{const q={pid:p.pid,id:p.id,lock:crop(p),home:crop(p)};if(p.skip)q.skip=true;return q;})};}
+  const pool=[...b.photos],used=new Set(a.photos.map(p=>p.pid)),photos=[];
+  for(const p of a.photos){
+   const i=pool.findIndex(q=>q.id===p.id),match=i>=0?pool.splice(i,1)[0]:null;
+   const q={pid:p.pid,id:p.id,[primary]:crop(p),[other(primary)]:crop(match||p)};if(p.skip)q.skip=true;photos.push(q);
+  }
+  for(const p of pool){
+   let pid=p.pid;while(used.has(pid))pid+='_';used.add(pid);
+   const q={pid,id:p.id,lock:crop(p),home:crop(p)};if(p.skip)q.skip=true;photos.push(q);
+  }
+  if(photos.length>MAX_PHOTOS)throw Error('Album limité à '+MAX_PHOTOS+' photos');
+  const {photos:_,...settings}=a;return {...settings,photos};
+ }
+ const sameImages=(a,b)=>a.photos.length===b.photos.length&&JSON.stringify(a.photos.map(p=>p.id).sort())===JSON.stringify(b.photos.map(p=>p.id).sort());
  function migrate(raw){
   const source=raw&&typeof raw==='object'?raw:{};
-  const old=source.version===2||source.version===3?source.associations:source;
+  const versioned=[2,3,4].includes(source.version),old=versioned?source.associations:source;
   const associations={};
   if(old&&typeof old==='object'){
    for(const [k,v] of Object.entries(old)){
     const [screen,slot,...rest]=k.split('|');
     if(rest.length||!validSlot(slot))continue;
+    if(screen===LINKED&&source.version===4){const a=normalLinked(slot,v);if(a){associations[key(LINKED,slot)]=a;for(const t of screens)delete associations[key(t,slot)];}continue;}
+    if(associations[key(LINKED,slot)])continue;
     const album=normalAlbum(slot,v);if(!album)continue;
-    if(screen==='both'){for(const t of screens)if(!associations[key(t,slot)])associations[key(t,slot)]=structuredClone(album);}
+    if(screen===LINKED){for(const t of screens)if(!associations[key(t,slot)])associations[key(t,slot)]=structuredClone(album);}
     else if(screens.includes(screen))associations[key(screen,slot)]=album;
    }
   }
-  const ui=(source.version===2||source.version===3)&&source.ui&&typeof source.ui==='object'?{...source.ui}:{};
-  return {version:3,associations,ui};
+  // Before V0.14: identical albums on both screens become one linked album (lock rotation and settings kept).
+  if(source.version!==4)for(const k of Object.keys(associations)){
+   const [screen,slot]=k.split('|');if(screen!=='lock')continue;
+   const l=associations[k],h=associations[key('home',slot)];
+   if(h&&sameImages(l,h)){associations[key(LINKED,slot)]=union(slot,{lock:l,home:h},'lock');delete associations[k];delete associations[key('home',slot)];}
+  }
+  const ui=versioned&&source.ui&&typeof source.ui==='object'?{...source.ui}:{};
+  return {version:4,associations,ui};
  }
- function album(state,screen,slot){return state.associations[key(screen,slot)]||null;}
+ function linked(state,slot){return !!state.associations[key(LINKED,slot)];}
+ function album(state,screen,slot){
+  const l=state.associations[key(LINKED,slot)];
+  return l?view(l,screen):state.associations[key(screen,slot)]||null;
+ }
+ // Writes go through the per-screen view; a linked album keeps the other screen's framings, and a new photo
+ // gets the same framing on both screens.
  function withAlbum(state,screen,slot,a){
   if(!screens.includes(screen)||!validSlot(slot))throw Error('Association invalide');
-  const associations={...state.associations};
+  const associations={...state.associations},lk=key(LINKED,slot),stored=associations[lk];
+  if(stored){
+   if(!a||!a.photos.length){delete associations[lk];return {...state,associations};}
+   const before=new Map(stored.photos.map(p=>[p.pid,p]));
+   const {photos,...settings}=a;
+   associations[lk]={...settings,photos:photos.map(p=>{const o=before.get(p.pid),q={pid:p.pid,id:p.id,[screen]:crop(p),[other(screen)]:o&&o.id===p.id?o[other(screen)]:crop(p)};if(p.skip)q.skip=true;return q;})};
+   return {...state,associations};
+  }
   if(a&&a.photos.length)associations[key(screen,slot)]=a;else delete associations[key(screen,slot)];
   return {...state,associations};
+ }
+ // A new album (none on either screen yet) is linked by default: the app links it right after creating it.
+ function isNew(state,slot){return !linked(state,slot)&&!state.associations[key('lock',slot)]&&!state.associations[key('home',slot)];}
+ function create(state,screen,slot,make){const fresh=isNew(state,slot),next=make(state);return fresh&&!isNew(next,slot)?link(next,slot,screen):next;}
+ // Link: one side only extends to the other screen; two albums are united (nothing lost), primary settings kept.
+ function link(state,slot,primary='lock'){
+  if(linked(state,slot))return state;
+  const albums={lock:album(state,'lock',slot),home:album(state,'home',slot)};
+  if(!albums.lock&&!albums.home)throw Error('Album absent');
+  const associations={...state.associations};
+  associations[key(LINKED,slot)]=union(slot,albums,albums[primary]?primary:other(primary));
+  delete associations[key('lock',slot)];delete associations[key('home',slot)];
+  return {...state,associations};
+ }
+ // Unlink: 'copy' gives two identical independent albums; 'lock' or 'home' keeps it on that screen only.
+ function unlink(state,slot,keep='copy'){
+  const l=state.associations[key(LINKED,slot)];if(!l)return state;
+  const associations={...state.associations};delete associations[key(LINKED,slot)];
+  for(const t of screens)if(keep==='copy'||keep===t)associations[key(t,slot)]=view(l,t);
+  return {...state,associations};
+ }
+ // Rotation state of a linked album is shared under 'both|slot'; before its first save, the lock state is used.
+ function rotationKey(state,screen,slot){return linked(state,slot)?key(LINKED,slot):key(screen,slot);}
+ function rotationOf(rotation,state,screen,slot){
+  if(!rotation)return undefined;
+  return linked(state,slot)?rotation[key(LINKED,slot)]??rotation[key('lock',slot)]:rotation[key(screen,slot)];
+ }
+ function linkRotation(rotation,slot,primary){
+  const out={...(rotation||{})},r=out[key(primary,slot)];
+  if(r)out[key(LINKED,slot)]=r;else delete out[key(LINKED,slot)];
+  return out;
+ }
+ function unlinkRotation(rotation,slot){
+  const out={...(rotation||{})},r=out[key(LINKED,slot)]??out[key('lock',slot)];
+  delete out[key(LINKED,slot)];
+  for(const t of screens){if(r)out[key(t,slot)]=r;else delete out[key(t,slot)];}
+  return out;
+ }
+ // Framing of the same photo on the other screen of a linked album (editor: take the other screen's framing).
+ function otherCrop(state,screen,slot,pid){
+  const p=state.associations[key(LINKED,slot)]?.photos.find(q=>q.pid===pid);
+  return p?{id:p.id,...p[other(screen)]}:null;
  }
  function blank(slot){return {photos:[],mode:defaultMode(slot),order:'sequential',hours:6};}
  // Single-photo album, keeping the album settings.
@@ -97,7 +201,7 @@
   if(settings.fixed!==undefined){if(!old.photos.some(p=>p.pid===settings.fixed))throw Error('Photo introuvable');next.fixed=settings.fixed;}
   return withAlbum(state,screen,slot,next);
  }
- function remove(state,screen,slot){const a={...state.associations};delete a[key(screen,slot)];return {...state,associations:a};}
+ function remove(state,screen,slot){const a={...state.associations};if(a[key(LINKED,slot)])delete a[key(LINKED,slot)];else delete a[key(screen,slot)];return {...state,associations:a};}
  // Rotation state lives outside the library: {'screen|slot':{cur,idx,perm,mark}}.
  const active=a=>a.photos.filter(p=>!p.skip);
  const rotates=a=>!!a&&a.mode!=='fixed'&&active(a).length>1;
@@ -145,10 +249,11 @@
  }
  // Advance only the albums effectively used now (real time only, never simulations).
  function rotate(state,rotation,slots,ctx,random=Math.random){
-  const out={...(rotation||{})};
+  const out={...(rotation||{})},done=new Set();
   for(const screen of screens){
    const f=effectiveImage(state,screen,slots);if(!f)continue;
-   const k=key(screen,f.slot),a=album(state,screen,f.slot),next=rotateAlbum(a,f.slot,out[k],ctx,random);
+   const k=rotationKey(state,screen,f.slot);if(done.has(k))continue;done.add(k);
+   const a=album(state,screen,f.slot),next=rotateAlbum(a,f.slot,rotationOf(out,state,screen,f.slot),ctx,random);
    if(next)out[k]=next;
   }
   return out;
@@ -168,8 +273,8 @@
  }
  function find(state,screen,slots,rotation){
   for(const slot of slots){
-   const a=state.associations[key(screen,slot)];
-   const p=a&&currentPhoto(a,rotation?.[key(screen,slot)]);
+   const a=album(state,screen,slot);
+   const p=a&&currentPhoto(a,rotationOf(rotation,state,screen,slot));
    if(p)return {slot,record:strip(p),pid:p.pid,album:a};
   }
   return null;
@@ -441,5 +546,5 @@
   const id=norm(d.sourceCalendar);
   return id==='franceparis'?'Paris':id==='france'?'France':'';
  }
- return {screens,valid,key,migrate,put,remove,find,album,addPhotos,updatePhoto,removePhotos,movePhoto,configure,setSkip,broken,fallbackSource,blockSeasons,lockCaption,setLockCaption,withCaption,captionStyle,setCaptionStyle,currentPhoto,rotates,rotateAlbum,rotate,nextDue,liturgicalYear,defaultMode,MODES,ORDERS,HOURS,MAX_PHOTOS,newPid,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor,isTemporal,fallbackSlots,listScrollTarget,beginDrag,moveDrag,effectiveImage,inheritedImage,vespersTime,setVespersTime,contextKeys,realPlan,datedEntries,isCommemoration,notificationDetails};
+ return {screens,valid,key,migrate,linked,link,isNew,create,unlink,rotationKey,rotationOf,linkRotation,unlinkRotation,otherCrop,put,remove,find,album,addPhotos,updatePhoto,removePhotos,movePhoto,configure,setSkip,broken,fallbackSource,blockSeasons,lockCaption,setLockCaption,withCaption,captionStyle,setCaptionStyle,currentPhoto,rotates,rotateAlbum,rotate,nextDue,liturgicalYear,defaultMode,MODES,ORDERS,HOURS,MAX_PHOTOS,newPid,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor,isTemporal,fallbackSlots,listScrollTarget,beginDrag,moveDrag,effectiveImage,inheritedImage,vespersTime,setVespersTime,contextKeys,realPlan,datedEntries,isCommemoration,notificationDetails};
 });

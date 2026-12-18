@@ -422,7 +422,10 @@ Discussion produit du 18/12/2026 entre l'utilisateur et l'agent. La spec est clo
 **Héritage.**
 - Chaque cible (jour, temps, période) a son propre état lié ou délié.
 - Un jour sans album suit son temps : il hérite de l'album du temps avec le lien de celui-ci. Exemple : un mardi de l'Avent sans album suit l'Avent ; si l'Avent est délié, chaque écran fait tourner son propre album de l'Avent ; si l'Avent est lié, les deux écrans affichent la même photo.
-- Lier un album présent sur un seul écran l'étend à l'autre écran, et cet autre écran cesse d'hériter. Une fenêtre le demande d'abord : « Lier cet album aux deux écrans ? Le verrouillage affichera aussi cet album, au lieu de celui hérité de l'Avent. » (Lier / Annuler). Exemple : Notre-Dame de Lorette, qui n'a d'album que sur l'accueil.
+- Lier un album présent sur un seul écran l'étend à l'autre écran, et cet autre écran cesse d'afficher son repli. Une fenêtre le demande d'abord : « Lier cet album aux deux écrans ? L'écran de verrouillage affichera aussi cet album, au lieu de … » (Lier / Annuler). La fin de la phrase est calculée :
+  - pour un jour du temporal, c'est l'album hérité, par exemple « celui hérité de « Avent » » pour le jeudi de la 2ᵉ semaine de l'Avent, qui n'a d'album que sur l'accueil ;
+  - pour un jour du sanctoral, qui n'hérite jamais (§27), c'est « son fond de repli (PIP ou fond personnel) », par exemple pour Notre-Dame de Lorette.
+- Correction du 18/12/2026 : l'exemple de la discussion (« Lorette hérite de l'Avent ») était faux. Comme fête du sanctoral, Lorette n'hérite pas, et son verrouillage montre le PIP.
 
 **Créer un album.**
 - Les nouveaux albums sont liés par défaut. Exemple : un album saint Nicolas créé depuis l'aperçu de l'accueil s'affiche aussi sur le verrouillage du 6 décembre, au lieu de l'album hérité de l'Avent.
@@ -447,7 +450,7 @@ Discussion produit du 18/12/2026 entre l'utilisateur et l'agent. La spec est clo
 - L'interrupteur « Même album sur les deux écrans » se trouve dans l'écran d'album.
 - Dans la vue générale, un symbole chaîne entre les deux aperçus :
   - plein : l'album affiché est lié et appartient à la célébration ;
-  - estompé : l'album lié est hérité (même code visuel que le reste de l'héritage) ;
+  - estompé : l'album lié est hérité (même code visuel que le reste de l'héritage). Remplacé le 18/12/2026, à la recette, par une chaîne entre les petits aperçus de repli ;
   - absent : albums déliés, ou album sur un seul écran.
 - Éditeur de cadrage :
   - « Cadrer » ouvre l'éditeur sur l'écran depuis lequel l'album a été ouvert ;
@@ -464,6 +467,89 @@ Discussion produit du 18/12/2026 entre l'utilisateur et l'agent. La spec est clo
 - On peut relier plus tard : les deux albums sont réunis et la fenêtre demande quelle rotation garder.
 
 Un second interrupteur « Rotation commune » (liste partagée, mais mode, ordre, position et image fixe propres à chaque écran) n'est **pas ajouté pour l'instant**, car il imposerait deux niveaux de lien. Le modèle de données doit permettre d'ajouter plus tard des réglages de rotation propres à chaque écran sans migration douloureuse. Si l'usage montre qu'on délie souvent pour ce cas, ce sera le signal pour l'ajouter.
+
+**Implémentation V0.14.0 (18/12/2026).**
+- Modèle (version 4 de la bibliothèque) :
+  - un album lié est stocké sous `both|cible`, avec pour chaque photo `{pid,id,skip?,lock:{x,y,z},home:{x,y,z}}` ;
+  - toutes les opérations travaillent sur une vue par écran (`album(state,écran,cible)`), sans changement de leur logique ;
+  - opérations ajoutées : `link`, `unlink`, `create` (lie un album créé quand aucun écran n'en avait), `otherCrop`.
+- État de rotation partagé sous `both|cible`. Avant le premier enregistrement, on lit l'état du verrouillage ; `linkRotation` et `unlinkRotation` transfèrent l'état. Une seule avance par échéance, même si les deux écrans utilisent l'album.
+- Réglages de rotation au niveau de l'album lié : on pourra ajouter plus tard des réglages par écran (champ facultatif), sans migration.
+- Le Java n'accepte plus que la version 4 à l'enregistrement.
+- Interface :
+  - case « Même album sur les deux écrans » dans l'écran d'album ;
+  - fenêtre de choix générique pour « quelle rotation garder ? » et pour délier ;
+  - chaîne pleine ou estompée entre les aperçus ;
+  - éditeur avec sélecteur Verrouillage | Accueil (les repères suivent l'écran) et bouton « Reprendre le cadrage de l'autre écran ». Les cadrages modifiés sur les deux écrans sont enregistrés ensemble à la validation.
+- Tests : `android/linked.test.cjs` (7 tests : migration, partage, défaut, extension d'un album d'un seul écran, réunion, déliage, erreur).
+- Vérifié par ADB sur le S25 :
+  - migration réelle : 31 albums liés, 15 albums séparés (6 paires différentes et 3 albums d'un seul écran), 157 photos ;
+  - écran d'album de Toussaint, éditeur (bascule d'écran et reprise du cadrage), fenêtre de déliage ;
+  - délier puis relier Toussaint redonne un album identique, octet pour octet ;
+  - chaîne pleine affichée ;
+  - bibliothèque enregistrée en version 4.
+- Non vérifié physiquement :
+  - liaison de deux albums en rotation (fenêtre à deux rotations) ;
+  - chaîne estompée ;
+  - ajout de photos à un album lié ;
+  - rotation réelle d'un album lié à une échéance.
+
+**Retours du 18/12/2026 sur la V0.14.0 (même version, réinstallation).**
+- Éditeur de cadrage : les boutons sont regroupés en trois menus dépliants par thème :
+  - **Image** : Remplacer l'image ;
+  - **Cadrage** : Recentrer, Ajuster, Remplir, et Reprendre le cadrage de l'autre écran pour un album lié ;
+  - **Repères** : Modifier les repères, Afficher les repères.
+
+  Un seul menu est ouvert à la fois ; il se referme sur une action ou sur un toucher ailleurs. Le sélecteur Verrouillage | Accueil reste visible, car c'est un état et non une action. En bas : Annuler et Valider. Tous les contrôles, menus compris, sont semi-transparents (55 %, flou léger), pour que le cadrage reste visible.
+- Fuite d'identifiants internes : un album hors de la chaîne courante affichait sa clé brute (« day:all_saints »). Désormais, le nom vient du catalogue complet (temps, périodes, célébrations), et à défaut « Célébration inconnue ». Une clé interne n'est jamais affichée. Seule exception voulue, antérieure : en recherche, le fragment d'identifiant Romcal qui explique une correspondance.
+- Widget accueil « bandeau » qui clignote en blanc au déverrouillage :
+  - Cause probable : le fond était un dessin blanc teinté ensuite par `setBackgroundTintList`. Quand le lanceur Samsung ré-applique ou regonfle les vues du widget, le blanc apparaît un instant avant la teinte. Ce n'est pas reproduit par ADB, car l'écran de verrouillage ne peut pas être piloté.
+  - Correctif : le fond est une image arrondie, dessinée à la taille accordée par le lanceur et à la couleur finale. Le fond par défaut (aperçu, premier affichage) est un gris foncé semi-opaque, jamais blanc.
+  - À confirmer physiquement.
+- Question ouverte : le devenir du bouton poubelle de la vue générale, maintenant que l'écran d'album a « Supprimer ».
+
+**Recette physique V0.14.0 — Galaxy S25, 18/12/2026 (questionnaire).**
+
+| Point | Résultat |
+| --- | --- |
+| Liaison de deux albums en rotation (fenêtre « quelle rotation garder ? ») | Non testé |
+| Liaison d'un album présent sur un seul écran | OK |
+| Déliage (trois choix) | OK |
+| Chaîne entre les aperçus | OK, avec une remarque |
+| Éditeur : bascule d'écran et double cadrage | Non testé |
+| Nouvel album lié par défaut | OK |
+| Confirmation « Supprimer » | OK |
+
+- L'utilisateur a quand même lié puis délié l'Avent, sans dommage. Le lien a justement servi à propager une photo jugée moins belle, supprimée d'un seul côté avant les albums liés.
+- Remarque sur la chaîne : il manquait une chaîne entre les petits aperçus des fonds hérités. Corrigé : une chaîne plus petite apparaît entre les deux aperçus de repli quand les deux écrans héritent du même album lié. Elle remplace la chaîne estompée entre les grands aperçus, qui montraient alors « Aucun ». Chaque chaîne est centrée sur son aperçu.
+- « Reprendre le cadrage de l'autre écran » : l'utilisateur l'a utilisé comme une copie ponctuelle, ce qui correspond au comportement voulu.
+- Éditeur de cadrage, demande de l'utilisateur : **historique d'annulation et de rétablissement**.
+  - En bas à gauche, deux boutons-icônes en flèches courbes : ↶ annuler, ↷ rétablir. Ils sont grisés quand il n'y a rien à annuler ou à rétablir. Valider reste à droite.
+  - Actions concernées : un geste (glisser ou pincer, compté une fois tous les doigts levés), Recentrer, Ajuster, Remplir, « Reprendre le cadrage de l'autre écran ».
+  - Dans un album lié, une étape faite sur l'autre écran y ramène le sélecteur. Une nouvelle action vide l'historique de rétablissement.
+  - Un geste interrompu par le système reste annulé à part, par le retour animé existant.
+  - Le bouton texte « Annuler » (quitter sans enregistrer) est retiré pour alléger l'éditeur : on quitte par le retour natif d'Android.
+  - Le retour natif ferme d'abord un menu de l'éditeur ouvert ou une fenêtre de choix, puis l'éditeur.
+  - Un futur portage sans bouton retour système (iPhone) devra réintroduire un bouton pour quitter.
+- Éditeur de cadrage, demande de l'utilisateur : **icônes compactes** au lieu des libellés.
+  - En haut à gauche, les menus deviennent des boutons-icônes de 46 px :
+    - **Image** : icône Galerie d'Android (Material « photo_library ») ;
+    - **Cadrage** : icône Rogner, deux équerres croisées (Material « crop ») ;
+    - **Repères** : un téléphone avec des cadres pointillés.
+
+    Les menus dépliés gardent leurs libellés en texte.
+  - En haut à droite, pour un album lié, le choix d'écran est une seule pastille arrondie, coupée par un trait plus foncé, avec deux icônes de téléphone :
+    - verrouillage : l'heure en haut, une notification fine sans texte, puis un petit verrou (retouché à la demande de l'utilisateur, au lieu d'une seconde notification) ;
+    - accueil : une grille d'applis à coins arrondis et un dock.
+  - En bas : les flèches annuler et rétablir à gauche, une coche « Valider » à droite (Material « check »).
+  - Tous les contrôles de l'éditeur sont semi-transparents, y compris l'outil de repères : fond à environ 40 % et flou léger ; l'état actif et la coche sont en couleur d'accent à 55 %.
+  - Les tracés Material Icons sont sous licence Apache 2.0 ; les vues de téléphone sont dessinées pour l'app. Chaque icône a un libellé accessible (aria-label et title).
+- Application immédiate, retour de l'utilisateur : un cadrage validé depuis un album ne s'appliquait qu'à la sortie de l'écran d'album. Désormais, les fonds sont recalculés et appliqués dès que l'on revient de l'éditeur, et aussi après chaque modification enregistrée dans l'album : mode, ordre, image fixe, masquage, suppression, réordonnancement, lien ou déliage. L'écriture native n'a lieu que si la règle d'un écran change ; sinon, « fonds déjà à jour ».
+- Retour natif depuis l'éditeur de cadrage : si quitter ferait perdre quelque chose, une confirmation est demandée.
+  - Cas concernés : une action de cadrage non annulée (sur l'un ou l'autre écran), ou une image choisie pas encore ajoutée.
+  - Messages : « Quitter l'éditeur sans enregistrer le cadrage ? » ou « Quitter sans ajouter l'image choisie ? ».
+  - Sans modification, ou après avoir tout annulé, le retour quitte directement.
+- Pastille Verrouillage | Accueil : un écart de 5 px entre les deux boutons laissait voir une bande d'une autre teinte. Corrigé : pastille d'un seul tenant, séparée par un trait sombre (noir à 40 %).
 
 **Renommage de « Retirer » en « Supprimer ».** La confirmation précise : « Supprimer N photo(s) de l'album ? Les fichiers d'origine dans la Galerie, s'ils existent, sont conservés. » Pour un album lié, elle précise que la suppression vaut pour les deux écrans.
 
