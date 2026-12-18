@@ -499,3 +499,4 @@ Objectif de l’utilisateur, sans échéance : maîtriser totalement l’icône 
 ### Livraison locale — décision utilisateur (18 décembre 2026)
 
 GitHub Actions n’est plus nécessaire à la livraison. La livraison passe par `install-local.sh` : tests, compilation, signature avec la clé locale (même certificat épinglé) et installation via ADB. Le workflow CI reste en place, se déclenche à chaque push comme contrôle indépendant, et n’est plus attendu. Règle de §14 et AGENTS.md adaptée.
+Précision du même jour : les workflows Android, Romcal Paris et sonde n’ont plus de déclencheur `push`, seulement `workflow_dispatch`. Sur le Mac, aucun build GitHub n’est lancé. Depuis le téléphone ou une session sans compilation locale, lancer `gh workflow run android.yml --ref <branche>` et fournir l’APK signé de l’artefact. Le fichier de `main` conserve son ancien déclencheur tant que la branche n’est pas consolidée.

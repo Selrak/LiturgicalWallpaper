@@ -1,14 +1,8 @@
 name: Romcal Paris - build and tests
+# Manual only: builds run locally on the Mac (install-local.sh); start this one with
+# `gh workflow run` when working away from it, e.g. from the phone.
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'apply.mjs'
-      - 'apply.test.mjs'
-      - 'build.sh'
-      - 'romcal-revision.txt'
-      - 'paris-local-corrections.test.ts'
-      - '.github/workflows/romcal-paris.yml'
 permissions:
   contents: read
 jobs:
