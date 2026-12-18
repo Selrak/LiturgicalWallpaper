@@ -35,7 +35,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public class MainActivity extends Activity {
+public class AppActivity extends Activity {
     private static final String ORIGIN = "https://liturgical.local";
     private static final int PICK = 42, PICK_GUIDE = 43, NOTIFY_PERMISSION = 44;
     private static final class GuideReference {final String token;final byte[] bytes;GuideReference(String token,byte[] bytes){this.token=token;this.bytes=bytes;}}
@@ -328,9 +328,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean save(String json){
             if(json==null||json.length()>2000000)return false;
             try{JSONObject q=new JSONObject(json);if(q.optInt("version")!=2||q.optJSONObject("associations")==null)return false;}catch(Exception e){return false;}
-            synchronized(personalLock){boolean ok=getSharedPreferences("library",MODE_PRIVATE).edit().putString("v2",json).commit();if(ok)AutomationSchedule.ensure(MainActivity.this,false);return ok;}
+            synchronized(personalLock){boolean ok=getSharedPreferences("library",MODE_PRIVATE).edit().putString("v2",json).commit();if(ok)AutomationSchedule.ensure(AppActivity.this,false);return ok;}
         }
-        @JavascriptInterface public void fullscreen(boolean full){runOnUiThread(()->MainActivity.this.fullscreen(full));}
+        @JavascriptInterface public void fullscreen(boolean full){runOnUiThread(()->AppActivity.this.fullscreen(full));}
         @JavascriptInterface public String personal(){synchronized(personalLock){return personalState().toString();}}
         @JavascriptInterface public void permission(){
             runOnUiThread(()->{
@@ -349,7 +349,7 @@ public class MainActivity extends Activity {
             synchronized(personalLock){try{
                 if(!screen.equals("home")&&!screen.equals("lock"))return false;
                 JSONObject r=checkedRecord(new JSONObject(json));r.put("raw",false);
-                WallpaperManager wm=WallpaperManager.getInstance(MainActivity.this);
+                WallpaperManager wm=WallpaperManager.getInstance(AppActivity.this);
                 JSONObject s=personalState();if(s.optBoolean("pending"))return false;
                 int h=wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM),l=wm.getWallpaperId(WallpaperManager.FLAG_LOCK);
                 JSONObject e=entry(s,screen);
@@ -387,9 +387,9 @@ public class MainActivity extends Activity {
                 finishApply("onNativeApplied",writes==0?"Fonds déjà à jour ; aucun écrasement.":"Fonds actualisés ("+writes+" écran"+(writes>1?"s":"")+").");
             }}catch(Exception|OutOfMemoryError e){emit("onPersonal",personalState().toString());finishApply("onNativeError",e.toString());}
         }
-        @JavascriptInterface public String notificationStatus(){return LiturgicalNotification.status(MainActivity.this);}
-        @JavascriptInterface public boolean notificationConfigure(String json){return json!=null&&json.length()<1024&&LiturgicalNotification.configure(MainActivity.this,json);}
-        @JavascriptInterface public boolean notificationUpdate(String json,boolean manual){return json!=null&&json.length()<4096&&LiturgicalNotification.publish(MainActivity.this,json,manual?"manual":"real");}
+        @JavascriptInterface public String notificationStatus(){return LiturgicalNotification.status(AppActivity.this);}
+        @JavascriptInterface public boolean notificationConfigure(String json){return json!=null&&json.length()<1024&&LiturgicalNotification.configure(AppActivity.this,json);}
+        @JavascriptInterface public boolean notificationUpdate(String json,boolean manual){return json!=null&&json.length()<4096&&LiturgicalNotification.publish(AppActivity.this,json,manual?"manual":"real");}
         @JavascriptInterface public void notificationPermission(){runOnUiThread(()->{
             if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
                 requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},NOTIFY_PERMISSION);
@@ -403,11 +403,11 @@ public class MainActivity extends Activity {
                 catch(ActivityNotFoundException|SecurityException unavailable){notificationSettings();}
             }
         });}
-        @JavascriptInterface public String automationStatus(){return AutomationSchedule.status(MainActivity.this);}
+        @JavascriptInterface public String automationStatus(){return AutomationSchedule.status(AppActivity.this);}
         @JavascriptInterface public boolean automationTest(String date,String kind,int minutes){
-            try{return AutomationSchedule.test(MainActivity.this,date,kind,minutes);}catch(Exception e){return false;}
+            try{return AutomationSchedule.test(AppActivity.this,date,kind,minutes);}catch(Exception e){return false;}
         }
-        @JavascriptInterface public void automationCancel(){AutomationSchedule.cancelTest(MainActivity.this);}
+        @JavascriptInterface public void automationCancel(){AutomationSchedule.cancelTest(AppActivity.this);}
     }
 
     @Override protected void onActivityResult(int request,int result,Intent data) {
@@ -457,5 +457,8 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){super.onRequestPermissionsResult(request,permissions,grants);if(request==NOTIFY_PERMISSION&&web!=null)web.evaluateJavascript("window.refreshNotification && window.refreshNotification("+(grants.length>0&&grants[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)+")",null);}
     @Override protected void onResume(){super.onResume();AutomationSchedule.foreground=true;LiturgicalNotification.ensureReminder(this);AutomationSchedule.ensure(this,false);if(web!=null)web.evaluateJavascript("window.refreshReal && window.refreshReal()",null);}
     @Override protected void onPause(){AutomationSchedule.foreground=false;super.onPause();}
+    // The launcher icon changes only while the screen is not visible, otherwise Android would close it.
+    @Override protected void onStart(){super.onStart();LauncherIcon.uiVisible=true;}
+    @Override protected void onStop(){LauncherIcon.uiVisible=false;super.onStop();LauncherIcon.applyPending(this);}
     @Override protected void onDestroy(){activeGuideRequest=0;guideReference=null;worker.shutdown();if(web!=null){web.removeJavascriptInterface("Native");web.destroy();web=null;}super.onDestroy();}
 }

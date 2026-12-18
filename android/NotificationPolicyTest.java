@@ -12,72 +12,34 @@ public final class NotificationPolicyTest {
         }
         check(NotificationPolicy.shouldPost("real",true,true,false));
         check(!NotificationPolicy.shouldPost("real",true,true,true));
-        check(NotificationPolicy.useSamsungHint("samsung"));
-        check(NotificationPolicy.useSamsungHint("Samsung"));
-        check(!NotificationPolicy.useSamsungHint("Google"));
-        check(!NotificationPolicy.useSamsungHint(null));
-        check(NotificationPolicy.PREFER_SMALL_ICON.equals("android.app.preferSmallIcon"));
-        check(NotificationPolicy.SAMSUNG_SMALL_ICON.equals("android.showSmallIcon"));
-        check(NotificationPolicy.defaultNeutralMode("Samsung").equals("native"));
-        for(String old:new String[]{null,"native","adaptive","opaque","pure","bitmap","band"})
-            for(String maker:new String[]{"samsung","Google"})check(NotificationPolicy.storedNeutralMode(old,false,maker).equals("native"));
-        for(String mode:new String[]{"native","adaptive","opaque"})check(NotificationPolicy.storedNeutralMode(mode,true,"samsung").equals(mode));
-        check(NotificationPolicy.storedNeutralMode("band",true,"samsung").equals("native"));
-        check(!NotificationPolicy.validNeutralMode("band"));
-        for(int color:new int[]{0xff724095,0xfff5f5f5,0xff171717}){
-            for(String letter:new String[]{"S","f",""}){
-                String plain=NotificationPolicy.appearanceKey(color,"native",letter,false);
-                check(NotificationPolicy.appearanceKey(color,"native",letter,false,false).equals(plain));
-                check(NotificationPolicy.appearanceKey(color,"native",letter,false,true).startsWith("6:disc:"+plain));
-            }
-            check(!NotificationPolicy.appearanceKey(color,"native","S",false,true).equals(NotificationPolicy.appearanceKey(color,"native","f",false,true)));
-            check(!NotificationPolicy.appearanceKey(color,"native","",true,true).equals(NotificationPolicy.appearanceKey(color,"native","",false,true)));
+        // Two exclusive renderings; every older value (native, adaptive, opaque, band) becomes the disc.
+        check(NotificationPolicy.validIconMode("disc")&&NotificationPolicy.validIconMode("dynamic"));
+        for(String old:new String[]{null,"","native","adaptive","opaque","band","pure","bitmap"}){
+            check(!NotificationPolicy.validIconMode(old));
+            check(NotificationPolicy.iconMode(old).equals("disc"));
         }
-        check(NotificationPolicy.defaultNeutralMode("Google").equals("native"));
-        for(String mode:new String[]{"native","adaptive","opaque"}){
-            check(NotificationPolicy.validNeutralMode(mode));
-            check(NotificationPolicy.migrateNeutralMode(mode,"Samsung").equals(mode));
-        }
-        for(String mode:new String[]{"pure","shade","bitmap","invalid"}){
-            check(!NotificationPolicy.validNeutralMode(mode));
-        }
-        check(NotificationPolicy.migrateNeutralMode("pure","Samsung").equals("native"));
-        check(NotificationPolicy.migrateNeutralMode("bitmap","Samsung").equals("adaptive"));
-        check(NotificationPolicy.migrateNeutralMode("shade","Samsung").equals("adaptive"));
-        check(NotificationPolicy.migrateNeutralMode(null,"Google").equals("native"));
-        check(NotificationPolicy.migrateNeutralMode("invalid","Samsung").equals("native"));
-        check(NotificationPolicy.bitmapFill(0xfff5f5f5)==0xffffffff);
-        check(NotificationPolicy.bitmapFill(0xff171717)==0xff000000);
-        for(int color:new int[]{0xff724095,0xff287543,0xffa82b32,0xffdf9aae,0xffe4be60,0xff59616d}){
-            check(NotificationPolicy.neutralKind(color)==0);
-            for(String mode:new String[]{"adaptive","opaque","native"}){
-                check(NotificationPolicy.effectiveMode(color,mode).equals("native"));
-                check(!NotificationPolicy.coloredBitmap(color,mode));
-                check(!NotificationPolicy.adaptiveBitmap(color,mode));
-                check(NotificationPolicy.accent(color,mode)==color);
-                check(NotificationPolicy.appearanceKey(color,mode,"f",true).equals("3:native:letter"));
-                check(NotificationPolicy.appearanceKey(color,mode,"",false).equals("3:native:empty"));
-            }
-        }
-        for(int color:new int[]{0xfff5f5f5,0xffffffff,0xff171717,0xff000000}){
-            check(NotificationPolicy.neutralKind(color)!=0);
-            int pure=NotificationPolicy.neutralKind(color)>0?0xffffffff:0xff000000;
-            check(NotificationPolicy.bitmapFill(color)==pure);
-            check(NotificationPolicy.accent(color,"native")==color);
-            for(String mode:new String[]{"adaptive","opaque"}){
-                check(NotificationPolicy.effectiveMode(color,mode).equals(mode));
-                check(NotificationPolicy.coloredBitmap(color,mode));
-                check(NotificationPolicy.adaptiveBitmap(color,mode)==mode.equals("adaptive"));
-                check(NotificationPolicy.accent(color,mode)==pure);
-                check(NotificationPolicy.appearanceKey(color,mode,"S",false).equals("4:"+mode+":letter"));
-                check(!NotificationPolicy.appearanceKey(color,mode,"",true).equals(NotificationPolicy.appearanceKey(color,mode,"",false)));
-                check(NotificationPolicy.appearanceKey(color,mode,"",false).equals("4:"+mode+":empty"));
-            }
-            check(!NotificationPolicy.appearanceKey(color,"adaptive","S",false).equals(NotificationPolicy.appearanceKey(color,"opaque","S",false)));
-            check(NotificationPolicy.appearanceKey(color,"native","S",false).equals("3:native:letter"));
-            check(!NotificationPolicy.appearanceKey(color,"native","",true).equals(NotificationPolicy.appearanceKey(color,"native","",false)));
-        }
-        check(NotificationPolicy.appearanceKey(0xff724095,"native","f",true).equals(NotificationPolicy.appearanceKey(0xff724095,"native","f",false)));
+        check(NotificationPolicy.iconMode("dynamic").equals("dynamic"));
+        // Launcher aliases match the generated manifest entries.
+        check(NotificationPolicy.launcherAlias("dynamic",true,"#724095","f",false).equals("Icon_purple_feria"));
+        check(NotificationPolicy.launcherAlias("dynamic",true,"#F5F5F5","S",false).equals("Icon_white_solemnity"));
+        check(NotificationPolicy.launcherAlias("dynamic",true,"#171717","",true).equals("Icon_black_cross"));
+        check(NotificationPolicy.launcherAlias("dynamic",true,"#171717","",false).equals("Icon_black_empty"));
+        check(NotificationPolicy.launcherAlias("dynamic",true,"#e4be60","S",true).equals("Icon_gold_solemnity"));
+        check(NotificationPolicy.launcherAlias("dynamic",true,"#df9aae","D",false).equals("Icon_rose_sunday"));
+        check(NotificationPolicy.launcherAlias("dynamic",true,"#287543","M",false).equals("Icon_green_memorial"));
+        check(NotificationPolicy.launcherAlias("dynamic",true,"#a82b32","m",false).equals("Icon_red_optional"));
+        check(NotificationPolicy.launcherAlias("dynamic",true,"#59616d","F",false).equals("Icon_neutral_feast"));
+        check(NotificationPolicy.launcherAlias("dynamic",true,"#123456","S",false).equals("Icon_neutral_solemnity"));
+        // The fixed icon whenever the changing icon is not active.
+        check(NotificationPolicy.launcherAlias("disc",true,"#724095","f",false).equals("MainActivity"));
+        check(NotificationPolicy.launcherAlias("dynamic",false,"#724095","f",false).equals("MainActivity"));
+        check(NotificationPolicy.launcherAlias("dynamic",true,null,"",false).equals("MainActivity"));
+        // Appearance changes when the rendering or the mark of a letterless day changes.
+        check(NotificationPolicy.appearanceKey("disc","S",false).equals("7:disc:letter"));
+        check(NotificationPolicy.appearanceKey("dynamic","S",true).equals("7:dynamic:letter"));
+        check(NotificationPolicy.appearanceKey("native","",true).equals("7:disc:cross"));
+        check(!NotificationPolicy.appearanceKey("disc","",true).equals(NotificationPolicy.appearanceKey("disc","",false)));
+        check(!NotificationPolicy.appearanceKey("disc","S",false).equals(NotificationPolicy.appearanceKey("dynamic","S",false)));
         System.out.println("Notification policy tests OK");
     }
 }

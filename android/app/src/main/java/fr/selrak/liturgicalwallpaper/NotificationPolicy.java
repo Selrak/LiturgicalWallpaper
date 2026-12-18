@@ -2,61 +2,33 @@ package fr.selrak.liturgicalwallpaper;
 
 /** Pure decisions; a reminder must not reorder a present notification. */
 final class NotificationPolicy {
-    static final int APPEARANCE_VERSION=4;
-    static final String PREFER_SMALL_ICON="android.app.preferSmallIcon";
-    static final String SAMSUNG_SMALL_ICON="android.showSmallIcon";
-    static boolean useSamsungHint(String manufacturer){
-        return "samsung".equalsIgnoreCase(manufacturer);
+    /** V0.12.8: two exclusive renderings only. disc = fixed app icon + exact-color disc; dynamic = changing launcher icon. */
+    static final int APPEARANCE_VERSION=7;
+    static final String DISC="disc", DYNAMIC="dynamic";
+    static final String FIXED_ALIAS="MainActivity";
+    static boolean validIconMode(String mode){return DISC.equals(mode)||DYNAMIC.equals(mode);}
+    static String iconMode(String stored){return validIconMode(stored)?stored:DISC;}
+    // Same palette as decoration() in model.js and android/generate-launcher-icons.py.
+    private static final String[][] PALETTE={{"#f5f5f5","white"},{"#a82b32","red"},{"#287543","green"},{"#724095","purple"},
+        {"#df9aae","rose"},{"#171717","black"},{"#e4be60","gold"},{"#59616d","neutral"}};
+    static String colorName(String hex){
+        String h=hex==null?"":hex.toLowerCase(java.util.Locale.ROOT);
+        for(String[] entry:PALETTE)if(entry[0].equals(h))return entry[1];
+        return "neutral";
     }
-    static final String NATIVE="native", ADAPTIVE="adaptive", OPAQUE="opaque";
-    static boolean validNeutralMode(String mode){
-        return NATIVE.equals(mode)||ADAPTIVE.equals(mode)||OPAQUE.equals(mode);
+    static String mark(String letter,boolean cross){
+        switch(letter==null?"":letter){
+            case "S":return "solemnity";case "F":return "feast";case "f":return "feria";
+            case "M":return "memorial";case "m":return "optional";case "D":return "sunday";
+            default:return cross?"cross":"empty";
+        }
     }
-    static String defaultNeutralMode(String manufacturer){
-        return NATIVE;
+    /** Launcher alias to enable: the fixed icon, or the generated alias for this color and mark. */
+    static String launcherAlias(String mode,boolean enabled,String bg,String letter,boolean cross){
+        return enabled&&DYNAMIC.equals(mode)&&bg!=null?"Icon_"+colorName(bg)+"_"+mark(letter,cross):FIXED_ALIAS;
     }
-    /** Choices saved before V0.12.7 were icon trials or the stripe: they return once to native, the disc carries the color. */
-    static String storedNeutralMode(String mode,boolean chosenSinceDisc,String manufacturer){
-        return chosenSinceDisc?migrateNeutralMode(mode,manufacturer):NATIVE;
-    }
-    static final int DISC_VERSION=6;
-    static String migrateNeutralMode(String mode,String manufacturer){
-        if("pure".equals(mode)||"band".equals(mode))return NATIVE;
-        if("bitmap".equals(mode)||"shade".equals(mode))return ADAPTIVE;
-        return validNeutralMode(mode)?mode:defaultNeutralMode(manufacturer);
-    }
-    // Only the two explicit liturgical palette colors, not the gray for an unknown color.
-    static int neutralKind(int color){
-        if(color==0xfff5f5f5||color==0xffffffff)return 1;
-        if(color==0xff171717||color==0xff000000)return -1;
-        return 0;
-    }
-    static String effectiveMode(int color,String mode){
-        return neutralKind(color)!=0&&validNeutralMode(mode)?mode:NATIVE;
-    }
-    static boolean coloredBitmap(int color,String mode){
-        return !NATIVE.equals(effectiveMode(color,mode));
-    }
-    static boolean adaptiveBitmap(int color,String mode){
-        return ADAPTIVE.equals(effectiveMode(color,mode));
-    }
-    static int bitmapFill(int color){
-        return neutralKind(color)>0?0xffffffff:0xff000000;
-    }
-    static int accent(int color,String mode){
-        if(NATIVE.equals(effectiveMode(color,mode)))return color;
-        return neutralKind(color)>0?0xffffffff:0xff000000;
-    }
-    /** The exact-color disc is a large icon, so its key is versioned separately from the small icon. */
-    static String appearanceKey(int color,String mode,String letter,boolean cross,boolean disc){
-        String key=appearanceKey(color,mode,letter,cross);
-        return disc?DISC_VERSION+":disc:"+key+(letter.isEmpty()?"":":"+letter):key;
-    }
-    static String appearanceKey(int color,String mode,String letter,boolean cross){
-        String effective=effectiveMode(color,mode);
-        // Native pixels and publication logic are unchanged since v3.
-        return (NATIVE.equals(effective)?3:APPEARANCE_VERSION)+":"+effective+":"+
-            (letter.isEmpty()?(cross?"cross":"empty"):"letter");
+    static String appearanceKey(String mode,String letter,boolean cross){
+        return APPEARANCE_VERSION+":"+iconMode(mode)+":"+(letter.isEmpty()?(cross?"cross":"empty"):"letter");
     }
     static boolean shouldPost(String reason,boolean present,boolean sameContent,boolean sameAppearance){
         if("reminder".equals(reason))return !present;

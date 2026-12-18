@@ -26,24 +26,39 @@ test('notification settings report Do Not Disturb without assuming a card is vis
  assert.equal(dnd.hidden,true);
  assert.equal(dnd.textContent,'');
 });
-test('notification preview shows the exact-color disc unless disabled',()=>{
+test('notification preview shows the disc or the changing app icon, never both',()=>{
  const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'app/src/main/assets/app.js'),'utf8');
  const start=src.indexOf('function showNotificationStatus()'),end=src.indexOf('function syncNotification(',start);
  const preview=(bg,letter,config)=>{
   const elements=new Map();
   require('node:vm').runInNewContext(src.slice(start,end)+';showNotificationStatus()',{
-   Native:{notificationStatus:()=>JSON.stringify({enabled:true,allowed:true,channelEnabled:true,neutralMode:'native',...config})},
+   Native:{notificationStatus:()=>JSON.stringify({enabled:true,allowed:true,channelEnabled:true,...config})},
    notificationConfig:{},notificationPayload:()=>({title:'T',rank:'R',letter,bg,fg:'#fff'}),selected:{},
    $:id=>{if(!elements.has(id))elements.set(id,{style:{}});return elements.get(id);}
   });
-  const d=elements.get('notificationDiscPreview');
-  return {hidden:d.hidden,bg:d.style.backgroundColor,text:d.textContent,checked:elements.get('notificationDisc').checked,icon:elements.get('notificationIcon').style.backgroundColor};
+  const d=elements.get('notificationDiscPreview'),i=elements.get('notificationIcon');
+  return {mode:elements.get('notificationIconMode').value,disc:d.hidden?null:[d.style.backgroundColor,d.textContent],icon:i.hidden?null:[i.style.backgroundColor,i.textContent]};
  };
- assert.deepEqual(preview('#171717','',{emptyCross:true}),{hidden:false,bg:'#171717',text:'✝',checked:true,icon:'#757575'});
- assert.deepEqual(preview('#f5f5f5','S',{}),{hidden:false,bg:'#f5f5f5',text:'S',checked:true,icon:'#757575'});
- assert.deepEqual(preview('#724095','f',{}),{hidden:false,bg:'#724095',text:'f',checked:true,icon:'#724095'});
- assert.equal(preview('#171717','',{}).text,'');
- assert.deepEqual(preview('#724095','f',{disc:false}),{hidden:true,bg:'#724095',text:'f',checked:false,icon:'#724095'});
+ assert.deepEqual(preview('#171717','',{emptyCross:true}),{mode:'disc',disc:['#171717','✝'],icon:null});
+ assert.deepEqual(preview('#f5f5f5','S',{iconMode:'disc'}),{mode:'disc',disc:['#f5f5f5','S'],icon:null});
+ assert.deepEqual(preview('#724095','f',{iconMode:'dynamic'}),{mode:'dynamic',disc:null,icon:['#724095','f']});
+ assert.deepEqual(preview('#171717','',{iconMode:'dynamic'}),{mode:'dynamic',disc:null,icon:['#171717','']});
+ for(const old of ['native','adaptive','band'])assert.equal(preview('#724095','f',{iconMode:old}).mode,'disc');
+});
+test('every palette color and mark has a launcher alias and an adaptive icon',()=>{
+ const fs=require('node:fs'),path=require('node:path'),res=path.join(__dirname,'app/src/main/res');
+ const manifest=fs.readFileSync(path.join(__dirname,'app/src/main/AndroidManifest.xml'),'utf8');
+ const colors=['white','red','green','purple','rose','black','gold','neutral'],marks=['solemnity','feast','feria','memorial','optional','sunday','cross','empty'];
+ for(const c of colors)for(const m of marks){
+  assert.match(manifest,new RegExp(`android:name="\\.Icon_${c}_${m}" android:targetActivity="\\.AppActivity" android:icon="@mipmap/lit_${c}_${m}"[^>]*android:enabled="false"`));
+  assert.ok(fs.existsSync(path.join(res,`mipmap-anydpi-v26/lit_${c}_${m}.xml`)));
+ }
+ assert.equal((manifest.match(/category android:name="android.intent.category.LAUNCHER"/g)||[]).length,65);
+ assert.match(manifest,/<activity-alias android:name="\.MainActivity" android:targetActivity="\.AppActivity" android:exported="true">/);
+ const palette=Object.fromEntries([...fs.readFileSync(path.join(res,'values/launcher_icons.xml'),'utf8').matchAll(/name="lit_(\w+)">(#\w+)/g)].map(m=>[m[1],m[2].toLowerCase()]));
+ const model={white:'#f5f5f5',red:'#a82b32',green:'#287543',purple:'#724095',rose:'#df9aae',black:'#171717',gold:'#e4be60',neutral:'#59616d'};
+ assert.deepEqual(palette,model);
+ for(const [name,[bg]] of Object.entries({WHITE:['#f5f5f5'],RED:['#a82b32'],GREEN:['#287543'],PURPLE:['#724095'],ROSE:['#df9aae'],BLACK:['#171717'],GOLD:['#e4be60']}))assert.ok(Object.values(model).includes(bg),name);
 });
 test('migrates V0.1 and splits both, explicit screen wins',()=>{let s=M.migrate({'home|season:ADVENT':a,'both|season:ADVENT':b});assert.deepEqual(s.associations['home|season:ADVENT'],a);assert.deepEqual(s.associations['lock|season:ADVENT'],b);s=M.migrate({'both|season:ADVENT':b,'home|season:ADVENT':a});assert.deepEqual(s.associations['home|season:ADVENT'],a);});
 test('persistence round trip with distinct choices',()=>{let s=M.migrate({});s=M.put(s,'home',advent,a);s=M.put(s,'home',wed,b);s=M.put(s,'lock',wed,a);s.ui={mode:'direct',direct:'day:advent_2_wednesday',slot:wed};assert.deepEqual(M.migrate(JSON.parse(JSON.stringify(s))),s);});
