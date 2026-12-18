@@ -462,21 +462,33 @@ public class AppActivity extends Activity {
     // The launcher icon changes only while the screen is not visible, otherwise Android would close it.
     @Override protected void onStart(){super.onStart();LauncherIcon.uiVisible=true;LauncherIcon.onDeferred=this::requestIconRestart;}
     /** Changing the launcher alias closes this screen: if the UI is idle, restart it on the same screen right away. */
-    private void requestIconRestart(){runOnUiThread(()->{
-        if(web==null||isFinishing())return;
+    private void requestIconRestart(){runOnUiThread(()->tryIconRestart(0));}
+    // Busy (wallpapers being applied after a date change) is transient: retry, up to 30 s, while the icon still waits.
+    private void tryIconRestart(int attempt){
+        if(web==null||isFinishing()||!LauncherIcon.uiVisible||!LauncherIcon.hasPending(this))return;
         web.evaluateJavascript("window.iconRestartScreen ? window.iconRestartScreen() : ''",value->{
             String screen=value==null?"":value.replace("\"","");
-            if(screen.isEmpty()||screen.equals("null"))return; // editing: the icon waits until the app is left
+            if(screen.isEmpty()||screen.equals("null")){
+                if(attempt<40)new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->tryIconRestart(attempt+1),750);
+                return; // still editing after 30 s: the icon waits until the app is left
+            }
             final android.content.Context app=getApplicationContext();
             if(!LauncherIcon.applyPendingNow(app))return;
-            android.os.Handler h=new android.os.Handler(android.os.Looper.getMainLooper());
-            h.postDelayed(()->{
-                Intent i=new Intent(app,AppActivity.class).putExtra("reopen",screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                try{app.startActivity(i);}catch(Exception e){AutomationSchedule.log(app,System.currentTimeMillis(),"icône","Réouverture : "+e);}
-            },350);
-            h.postDelayed(()->LiturgicalNotification.repostAfterIconChange(app),900);
+            reopenWhenClosed(app,screen,0);
         });
-    });}
+    }
+    /** Android closes the task launched from the old icon: reopen only once it is gone, in a fresh task, without animation. */
+    private static void reopenWhenClosed(android.content.Context app,String screen,int attempt){
+        android.app.ActivityManager am=app.getSystemService(android.app.ActivityManager.class);
+        boolean gone=am==null||am.getAppTasks().isEmpty();
+        android.os.Handler h=new android.os.Handler(android.os.Looper.getMainLooper());
+        if(!gone&&attempt<30){h.postDelayed(()->reopenWhenClosed(app,screen,attempt+1),100);return;}
+        Intent i=new Intent(app,AppActivity.class).putExtra("reopen",screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try{app.startActivity(i,android.app.ActivityOptions.makeCustomAnimation(app,0,0).toBundle());}
+        catch(Exception e){AutomationSchedule.log(app,System.currentTimeMillis(),"icône","Réouverture : "+e);}
+        AutomationSchedule.log(app,System.currentTimeMillis(),"icône","Réouverture après "+(attempt*100)+" ms"+(gone?"":" (ancienne tâche encore présente)"));
+        h.postDelayed(()->LiturgicalNotification.repostAfterIconChange(app),500);
+    }
     @Override protected void onStop(){
         LauncherIcon.uiVisible=false;LauncherIcon.onDeferred=null;super.onStop();
         if(LauncherIcon.applyPending(this)){

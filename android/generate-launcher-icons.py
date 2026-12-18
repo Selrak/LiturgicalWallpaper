@@ -61,10 +61,16 @@ def main():
     <path android:fillColor="{ink}" android:pathData="{d}"/>
 </vector>
 ''')
+    (RES / 'drawable/lit_fg_empty.xml').write_text(head + '''<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#00000000" android:pathData="M0,0H108V108H0Z"/>
+</vector>
+''')
     aliases = []
     for color, (_, ink) in COLORS.items():
         for mark in MARKS:
-            fg = '@android:color/transparent' if mark == 'empty' else f'@drawable/lit_fg_{mark}_{ink[1:].lower()}'
+            # A sized (108 dp) foreground even when empty: without an intrinsic size, One UI rasterizes
+            # the adaptive icon into a 1 x 1 bitmap, which shows as a black square.
+            fg = '@drawable/lit_fg_empty' if mark == 'empty' else f'@drawable/lit_fg_{mark}_{ink[1:].lower()}'
             (RES / f'mipmap-anydpi-v26/lit_{color}_{mark}.xml').write_text(head + f'''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/lit_{color}"/>
     <foreground android:drawable="{fg}"/>

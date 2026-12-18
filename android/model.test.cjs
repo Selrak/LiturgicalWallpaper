@@ -51,7 +51,10 @@ test('every palette color and mark has a launcher alias and an adaptive icon',()
  const colors=['white','red','green','purple','rose','black','gold','neutral'],marks=['solemnity','feast','feria','memorial','optional','sunday','cross','empty'];
  for(const c of colors)for(const m of marks){
   assert.match(manifest,new RegExp(`android:name="\\.Icon_${c}_${m}" android:targetActivity="\\.AppActivity" android:icon="@mipmap/lit_${c}_${m}"[^>]*android:enabled="false"`));
-  assert.ok(fs.existsSync(path.join(res,`mipmap-anydpi-v26/lit_${c}_${m}.xml`)));
+  const icon=fs.readFileSync(path.join(res,`mipmap-anydpi-v26/lit_${c}_${m}.xml`),'utf8');
+  // Every foreground is a sized vector: a size-less adaptive icon becomes a black square on One UI.
+  const fg=icon.match(/<foreground android:drawable="@drawable\/(\w+)"/);assert.ok(fg,`${c}_${m}`);
+  assert.match(fs.readFileSync(path.join(res,`drawable/${fg[1]}.xml`),'utf8'),/android:width="108dp" android:height="108dp"/);
  }
  assert.equal((manifest.match(/category android:name="android.intent.category.LAUNCHER"/g)||[]).length,65);
  assert.match(manifest,/<activity-alias android:name="\.MainActivity" android:targetActivity="\.AppActivity" android:exported="true">/);

@@ -35,6 +35,7 @@ final class LauncherIcon {
         prefs(c).edit().remove("pending").commit();
         return switchTo(c,alias);
     }}
+    static boolean hasPending(Context c){return prefs(c).getString("pending",null)!=null;}
     /** Applies the pending icon even while visible: the caller restarts its screen. */
     static boolean applyPendingNow(Context c){synchronized(LOCK){
         String alias=prefs(c).getString("pending",null);
