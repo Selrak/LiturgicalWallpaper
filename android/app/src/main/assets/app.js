@@ -10,6 +10,9 @@ try{personal=JSON.parse(Native.personal())||{};}catch{}
 let mode=['real','date','direct'].includes(state.ui.mode)?state.ui.mode:'real',all=[],current=[],choices=[],selected=null,epoch=0,renderEpoch=0,busy=false,pending=null,draft=null,menu=null,picker=null,editorImage=null,imageEpoch=0;
 const [sw,sh]=Native.screen().split('x').map(Number);
 const canvas=$('editorCanvas'),ctx=canvas.getContext('2d');canvas.width=sw;canvas.height=sh;
+const G=GuideModel,guideOverlay=$('guideOverlay'),guideTrace=$('guideTrace');guideOverlay.width=sw;guideOverlay.height=sh;guideTrace.width=sw;guideTrace.height=sh;
+let guides=G.normalize({}),guideDraft=null,guideReference=null,guideDrag=null,guideLoading=false,guideEpoch=0,guideRequest=0;
+try{guides=G.normalize(JSON.parse(Native.loadGuides()));}catch{}
 const status=s=>{$('status').textContent=s};
 const label=(v,map)=>map[v]||v;
 const longDate=new Intl.DateTimeFormat('fr-FR',{dateStyle:'full',timeZone:'UTC'});
@@ -24,9 +27,15 @@ function commit(next){try{if(!Native.save(JSON.stringify(next)))throw Error('Éc
 function remember(){if(!ready)return;commit({...state,ui:{...state.ui,mode,date:$('date').value,time:$('time').value,query:$('search').value,direct:confirmedDirect,slot:slotKey(),optional:selected?.id||null,context:slotKey()}});}
 function setMode(m){mode=m;document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));$('dateBox').hidden=m!=='date';$('directBox').hidden=m!=='direct';$('today').hidden=m==='direct';++dateRequest;update(true);}
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{if(!busy)setMode(b.dataset.mode)}));
-function displayName(d){const p=M.provenance(d);return d.name+(p?' ('+p+')':'');}
+function displayName(d){const p=M.provenance(d);return CalendarModel.displayName(d)+(p?' ('+p+')':'');}
+function writeDisplayName(el,d){
+ el.textContent=d.name;
+ const suffix=CalendarModel.antiphon(d);
+ if(suffix){const em=document.createElement('em');em.textContent=suffix;el.append(' - ',em);}
+ const p=M.provenance(d);if(p)el.append(' ('+p+')');
+}
 function badge(d){const v=M.decoration(d,state);if(!v.letter&&!v.emptyDisc&&!d.kind)return null;const el=document.createElement('span');el.className='rankDisc';el.textContent=v.letter;el.style.backgroundColor=v.bg;el.style.color=v.fg;el.title=v.title;return el;}
-function textWithBadge(el,d){const b=badge(d);if(b)el.append(b);const s=document.createElement('span');s.className='entryText';s.textContent=displayName(d);el.append(s);}
+function textWithBadge(el,d){const b=badge(d);if(b)el.append(b);const s=document.createElement('span');s.className='entryText';writeDisplayName(s,d);el.append(s);}
 function appendReason(parent,id,fragments){
  const reason=document.createElement('span');reason.className='matchReason';
  reason.append('Romcal : ');
@@ -49,17 +58,17 @@ function appendReason(parent,id,fragments){
  }
  parent.append(reason);
 }
-function appendEntry(list,entry,idFragments=[],direct=false){
+function appendEntry(list,entry,idFragments=[],direct=false,options=null){
  const button=document.createElement('button');button.type='button';button.dataset.entryColor=M.colorFor(entry,state);
  if(entry.blocked){button.disabled=true;button.classList.add('impeded');}
  const disc=badge(entry);if(disc)button.append(disc);
  const content=document.createElement('span');content.className='resultContent';
- const name=document.createElement('span');name.className='entryText';name.textContent=displayName(entry);
+ const name=document.createElement('span');name.className='entryText';writeDisplayName(name,entry);
  const category=M.category(entry.key);if(category){const em=document.createElement('em');em.textContent=category==='traditional'?' (traditionnel)':' (non officiel)';name.append(em);}
  content.append(name);
  if(entry.kind||direct)addDetail(content,entry.genericDate||M.genericDate(entry),'genericDate');
  if(!direct&&!entry.kind){
-  addDetail(content,[M.decoration(entry,state).title,entry.optional&&entry.rank!=='OPTIONAL_MEMORIAL'?'Facultative':null].filter(Boolean).join(' · '),'genericDate');
+  addDetail(content,[M.decoration(entry,state).title,entry.optional&&entry.rank!=='OPTIONAL_MEMORIAL'&&!M.isCommemoration(entry)?'Facultative':null].filter(Boolean).join(' · '),'genericDate');
   if(entry.moved){addDetail(content,'Date initiale · '+formatDate(entry.moved.date),'dateLine');if(entry.moved.blocker)addDetail(content,'Empêchée par '+entry.moved.blocker,'dateLine');}
  }
  if(entry.blocked){
@@ -68,13 +77,15 @@ function appendEntry(list,entry,idFragments=[],direct=false){
  }
  if(idFragments.length)appendReason(content,entry.id,idFragments);
  button.append(content);
- if(!entry.blocked){button.addEventListener('click',()=>direct?chooseDirect(entry.key):chooseDated(entry.key));
- resultButtons.set(entry.key,{button,content});}
+ if(!entry.blocked){
+  button.addEventListener('click',()=>options?options.choose(entry.key):direct?chooseDirect(entry.key):chooseDated(entry.key));
+  (options?.buttons||resultButtons).set(entry.key,{button,content});
+ }
  list.append(button);
 }
 function setDirect(){
  if(mode!=='direct')return;
- const results=M.search(all.filter(e=>M.available(state,e.key)),$('search').value),list=document.createDocumentFragment();
+ const results=M.search(all.filter(e=>M.available(state,e.key)),$('search').value,CalendarModel.displayName),list=document.createDocumentFragment();
  resultButtons=new Map();
  for(const {entry,idFragments} of results)appendEntry(list,entry,idFragments,true);
  $('searchResults').replaceChildren(list);
@@ -167,7 +178,7 @@ function refreshTheme(apply=true){
  if(apply)applyTheme();
 }
 function contextualEntries(days){
- const output=days.map(d=>({...d,key:'day:'+d.id}));
+ const output=M.datedEntries(days);
  const seen=new Set(output.map(d=>d.key));
  for(const day of days){
   for(const slot of contextSlots(day)){
@@ -178,15 +189,33 @@ function contextualEntries(days){
  }
  return output;
 }
+function buildDatedContext(date,time,showBlocked){
+ const view=instant(date,time),days=view.days;
+ return {date:view.contextKey,civilDate:date,effectiveDate:view.date,phase:view.phase,reason:view.reason,days,entries:contextualEntries(days),
+  blocked:showBlocked?Liturgical.impeded(view.date).map(d=>({...d,key:'day:'+d.id})):[]};
+}
+function renderDatedEntries(context,container,buttons,choice,choose){
+ const list=document.createDocumentFragment(),options={buttons,choose};
+ for(const entry of context.entries.filter(e=>!e.kind))appendEntry(list,entry,[],false,options);
+ for(const entry of context.blocked||[])appendEntry(list,entry,[],false,options);
+ for(const entry of context.entries.filter(e=>e.kind))appendEntry(list,entry,[],false,options);
+ container.replaceChildren(list);
+ markDatedChoice(buttons,choice);
+}
+function markDatedChoice(buttons,choice){
+ for(const [key,{button}] of buttons){button.classList.toggle('active',key===choice);button.setAttribute('aria-pressed',String(key===choice));}
+}
+function describeDatedContext(container,context){
+ container.textContent=formatDate(context.civilDate);
+ const message=context.phase==='first-vespers'?'Premières vêpres · '+formatDate(context.effectiveDate):
+  context.phase==='lords-supper'?'Entrée dans le Triduum · heure conventionnelle':
+  M.pref(state,'vespers')&&['equal-precedence','current-precedence'].includes(context.reason)?'Vêpres du jour conservées · préséance':'';
+ if(message)container.append(Object.assign(document.createElement('span'),{className:'eveningNote',textContent:message}));
+}
 function renderDated(){
  if(!datedContext)return;
  resultButtons=new Map();
- const list=document.createDocumentFragment();
- for(const entry of datedContext.entries.filter(e=>!e.kind))appendEntry(list,entry);
- for(const entry of datedContext.blocked||[])appendEntry(list,entry);
- for(const entry of datedContext.entries.filter(e=>e.kind))appendEntry(list,entry);
- $('searchResults').replaceChildren(list);
- for(const [key,{button}] of resultButtons){button.classList.toggle('active',key===slotKey());button.setAttribute('aria-pressed',String(key===slotKey()));}
+ renderDatedEntries(datedContext,$('searchResults'),resultButtons,slotKey(),chooseDated);
 }
 function present(d,apply=false){
  selected=d;choices=d?daySlots(d):[];
@@ -195,9 +224,9 @@ function present(d,apply=false){
   const source=contextSlots(datedContext.days[0]);const index=source.findIndex(e=>e.key===d.key);
   if(index>=0)choices=source.slice(index);
  }
- $('imageTarget').textContent=d?displayName(d):'Choisir un élément dans la liste.';
+ if(d)writeDisplayName($('imageTarget'),d);else $('imageTarget').textContent='Choisir un élément dans la liste.';
  if(mode!=='direct')renderDated();
- renderPreviews();remember();if(apply)applyEffective();
+ renderPreviews();remember();syncNotification();if(apply)applyEffective();
 }
 function chooseDated(key){
  if(busy||!datedContext)return;
@@ -220,21 +249,106 @@ async function update(apply=false){
   }
   const date=mode==='real'?dateNow():$('date').value;if(!date)return;
   const time=mode==='real'?timeNow():$('time').value;
-  const view=instant(date,time);if(turn!==epoch)return;
-  const result=view.days,entries=contextualEntries(result);
-  datedContext={date:view.contextKey,civilDate:date,effectiveDate:view.date,phase:view.phase,days:result,entries,blocked:mode==='date'?Liturgical.impeded(view.date).map(d=>({...d,key:'day:'+d.id})):[]};
+  const context=buildDatedContext(date,time,mode==='date');if(turn!==epoch)return;
+  datedContext=context;
   const saved=state.ui[mode==='real'?'realChoice':'dateChoice'];
-  const legacy=view.phase==='day'&&state.ui.mode===mode&&!saved&&state.ui.optional?'day:'+state.ui.optional:null;
-  const preferred=saved?.date===view.contextKey?saved.key:legacy;
-  const d=mode==='real'?M.todayChoice(entries,state.ui,view.contextKey):M.contextChoice(entries,preferred);
-  $('today').textContent=formatDate(date);
-  if(view.phase==='first-vespers')$('today').append(Object.assign(document.createElement('span'),{className:'eveningNote',textContent:'Premières vêpres · '+formatDate(view.date)}));
-  else if(view.phase==='lords-supper')$('today').append(Object.assign(document.createElement('span'),{className:'eveningNote',textContent:'Entrée dans le Triduum · heure conventionnelle'}));
-  else if(M.pref(state,'vespers')&&['equal-precedence','current-precedence'].includes(view.reason))$('today').append(Object.assign(document.createElement('span'),{className:'eveningNote',textContent:'Vêpres du jour conservées · préséance'}));
+  const legacy=context.phase==='day'&&state.ui.mode===mode&&!saved&&state.ui.optional?'day:'+state.ui.optional:null;
+  const preferred=saved?.date===context.date?saved.key:legacy;
+  const d=mode==='real'?M.todayChoice(context.entries,state.ui,context.date):M.contextChoice(context.entries,preferred);
+  describeDatedContext($('today'),context);
+  syncCalendarDateLabel();
   present(d,apply);
  }catch(e){if(turn===epoch){selected=null;choices=[];datedContext=null;applyTheme();$('today').textContent='Erreur du moteur : '+e.message;$('searchResults').replaceChildren();renderPreviews();status(e.message);}}
 }
 $('date').addEventListener('change',()=>update(true));$('time').addEventListener('change',()=>update(true));
+// Calendar consultation: no persistence, selection or wallpaper writes until validation.
+let calendarDraft=null,calendarPicker=null,calendarButtons=new Map(),calendarMarkers=new Map();
+function syncCalendarDateLabel(){
+ const date=$('date').value;$('openCalendar').textContent=date?formatDate(date):'Choisir une date';
+}
+function calendarOpen(){return calendarDraft!==null;}
+function calendarDayMarker(day){
+ if(!calendarDraft)return;
+ const date=CalendarModel.localDate(day.dateObj),time=calendarDraft.time,key=date+'T'+time;
+ try{
+  let marker=calendarMarkers.get(key);
+  if(!marker){marker=CalendarModel.marker(state,Liturgical,date,time,M);if(calendarMarkers.size>=1024)calendarMarkers.clear();calendarMarkers.set(key,marker);}
+  const dot=document.createElement('span');dot.className='calendarDot';dot.style.backgroundColor=marker.color;
+  dot.setAttribute('aria-hidden','true');day.append(dot);
+  day.title=marker.label;day.setAttribute('aria-label',formatDate(date)+' · '+marker.label);
+ }catch(e){day.title='Date indisponible';}
+}
+function refreshCalendar(){
+ if(!calendarDraft)return;
+ const d=calendarDraft;
+ try{
+  const context=buildDatedContext(d.date,d.time,true);
+  const preferred=d.context?.date===context.date?d.choice:state.ui.dateChoice?.date===context.date?state.ui.dateChoice.key:null;
+  d.context=context;d.choice=M.contextChoice(context.entries,preferred)?.key||null;
+  describeDatedContext($('calendarDayTitle'),context);$('calendarError').textContent='';
+  calendarButtons=new Map();
+  renderDatedEntries(context,$('calendarResults'),calendarButtons,d.choice,key=>{
+   if(!calendarDraft||calendarDraft.context!==context||!context.entries.some(e=>e.key===key&&!e.blocked))return;
+   calendarDraft.choice=key;markDatedChoice(calendarButtons,key);
+  });
+  $('calendarResults').scrollTop=0;$('calendarConfirm').disabled=!d.choice;
+ }catch(e){
+  d.context=null;d.choice=null;$('calendarDayTitle').textContent='';$('calendarResults').replaceChildren();
+  $('calendarError').textContent='Date indisponible : '+e.message;$('calendarConfirm').disabled=true;
+ }
+}
+function selectCalendarDate(date){
+ if(!calendarDraft||!date)return;
+ calendarDraft.date=date;$('calendarNativeDate').value=date;refreshCalendar();
+}
+function openCalendar(){
+ if(!ready||busy||calendarOpen())return;
+ calendarDraft={date:$('date').value||dateNow(),time:$('time').value||timeNow(),context:null,choice:null};
+ calendarMarkers=new Map();$('calendarTime').value=calendarDraft.time;$('calendarNativeDate').value=calendarDraft.date;
+ $('calendarDialog').hidden=false;$('mainView').inert=true;
+ $('calendarFallback').hidden=true;$('calendarHost').hidden=false;
+ try{
+  if(typeof flatpickr!=='function'||!flatpickr.l10ns.fr)throw Error('Calendrier indisponible');
+  calendarPicker=flatpickr($('calendarPickerInput'),{
+   inline:true,disableMobile:true,clickOpens:false,allowInput:false,monthSelectorType:'dropdown',
+   locale:{...flatpickr.l10ns.fr,firstDayOfWeek:0},dateFormat:'Y-m-d',defaultDate:calendarDraft.date,
+   appendTo:$('calendarHost'),
+   onDayCreate:(_dates,_text,_fp,day)=>calendarDayMarker(day),
+   onChange:(_dates,date)=>selectCalendarDate(date)
+  });
+ }catch(e){
+  if(calendarPicker)calendarPicker.destroy();calendarPicker=null;
+  $('calendarHost').hidden=true;$('calendarFallback').hidden=false;
+ }
+ refreshCalendar();
+}
+function closeCalendar(){
+ if(!calendarDraft)return;
+ if(calendarPicker){calendarPicker.destroy();calendarPicker=null;}
+ calendarDraft=null;calendarMarkers.clear();calendarButtons.clear();
+ $('calendarResults').replaceChildren();$('calendarDialog').hidden=true;$('mainView').inert=false;
+ $('openCalendar').focus({preventScroll:true});
+}
+function confirmCalendar(){
+ if(!calendarDraft||!calendarDraft.context||!calendarDraft.choice||busy)return;
+ const d=calendarDraft;
+ if(!commit({...state,ui:{...state.ui,date:d.date,time:d.time,dateChoice:{date:d.context.date,key:d.choice}}})){
+  $('calendarError').textContent='Sauvegarde refusée ; choix non appliqué.';return;
+ }
+ $('date').value=d.date;$('time').value=d.time;
+ closeCalendar();syncCalendarDateLabel();update(true);
+}
+$('openCalendar').addEventListener('click',openCalendar);
+$('calendarCancel').addEventListener('click',closeCalendar);
+$('calendarConfirm').addEventListener('click',confirmCalendar);
+$('calendarToday').addEventListener('click',()=>{if(calendarDraft){const date=dateNow();if(calendarPicker)calendarPicker.setDate(date,false);selectCalendarDate(date);}});
+$('calendarNativeDate').addEventListener('change',()=>selectCalendarDate($('calendarNativeDate').value));
+$('calendarTime').addEventListener('change',()=>{
+ if(!calendarDraft||!$('calendarTime').value)return;
+ calendarDraft.time=$('calendarTime').value;calendarMarkers.clear();
+ if(calendarPicker)calendarPicker.redraw();refreshCalendar();
+});
+syncCalendarDateLabel();
 $('search').addEventListener('input',()=>{setDirect();remember()});
 function chain(){return choices.map(a=>a.key);}
 // The list is the only manually routed touch zone. Elsewhere the WebView pans normally.
@@ -327,7 +441,7 @@ function renderPreviews(){
   $('use'+cap).checked=M.enabled(state,screen);
  }
 }
-function setBusy(v){busy=v;$('mainView').classList.toggle('busy',v);for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','search','preferences','prefMissing','prefTraditional','prefSubdivisions','prefGold','prefThemeSelection','prefVespers','vespersTime','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;$('vespersTime').disabled=v||!M.pref(state,'vespers');}
+function setBusy(v){busy=v;$('mainView').classList.toggle('busy',v);for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','openCalendar','search','preferences','notificationOpen','prefMissing','prefTraditional','prefSubdivisions','prefGold','prefThemeSelection','prefVespers','vespersTime','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;$('vespersTime').disabled=v||!M.pref(state,'vespers');}
 function openFor(screen,slot=slotKey()){
  if(busy||!slot)return;
  const r=state.associations[M.key(screen,slot)];
@@ -343,14 +457,224 @@ $('newImage').addEventListener('click',()=>{const d=menu;$('editMenu').hidden=tr
 document.querySelectorAll('[data-picker]').forEach(b=>b.addEventListener('click',()=>{
  if(!picker||busy)return;pending=picker;closePicker();setBusy(true);Native.pick(b.dataset.picker);
 }));
+// Rollback is visual only: logical state is restored synchronously before animation.
+let rollbackFrame=null,rollbackFinish=null,guideReturn=null;
+function finishRollback(){if(rollbackFrame!==null)cancelAnimationFrame(rollbackFrame);rollbackFrame=null;const finish=rollbackFinish;rollbackFinish=null;if(finish)finish();}
+function animateRollback(render,finish){
+ finishRollback();
+ if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return;}
+ const start=performance.now();rollbackFinish=finish;render(0);
+ const step=now=>{rollbackFrame=null;if(now-start>=G.RETURN_MS){finishRollback();return;}render(G.returnProgress(now-start));rollbackFrame=requestAnimationFrame(step);};
+ rollbackFrame=requestAnimationFrame(step);
+}
+$('editor').addEventListener('pointerdown',finishRollback,true);
+$('editor').addEventListener('click',finishRollback,true);
+let guideHistory=null,guideSelected=-1,guideSelectionId=null,guideView={z:1,x:0,y:0},guidePinch=null,guideSkip=false,guideBeforeGesture=null;
+const guidePointers=new Map();
+const guideStage=guideTrace.parentElement;
+let guideToolLayout=G.toolLayout({}),guideToolDrag=null,guideToastTimer=null,editorEdge=24;
+window.onEditorEdge=dp=>{if(!Number.isFinite(dp)||dp<0)return;editorEdge=dp;document.documentElement.style.setProperty('--editor-edge',dp+'px');if(guideDraft)placeGuideTools();};
+try{guideToolLayout=G.toolLayout(JSON.parse(Native.loadGuideTools()));}catch{}
+function placeGuideTools(){
+ const g=G.grid(stageBox(),editorEdge);$('guideTools').style.setProperty('--guide-button-width',g.width+'px');
+ for(const id of G.tools){const p=g.points.find(x=>x.i===guideToolLayout[id]);$(id).style.left=p.x+'px';$(id).style.top=p.y+'px';}
+}
+function guideToast(message){
+ clearTimeout(guideToastTimer);const el=$('guideStatus');el.textContent=message||'';el.hidden=!message;
+ if(message)guideToastTimer=setTimeout(()=>{el.hidden=true;},3500);
+}
+for(const id of G.tools){
+ const b=$(id);let suppress=false;
+ b.addEventListener('pointerdown',e=>{
+  if(guideToolDrag||guidePointers.size){suppress=true;return;}
+  suppress=false;b.classList.add('dragging');placeGuideTools();b.setPointerCapture(e.pointerId);const r=b.getBoundingClientRect();
+  guideToolDrag={id,pointer:e.pointerId,x:e.clientX,y:e.clientY,dx:e.clientX-(r.left+r.width/2),dy:e.clientY-(r.top+r.height/2),moved:false};
+ });
+ b.addEventListener('pointermove',e=>{
+  const d=guideToolDrag;if(d?.id!==id||d.pointer!==e.pointerId)return;
+  d.moved||=Math.hypot(e.clientX-d.x,e.clientY-d.y)>8;if(!d.moved)return;
+  suppress=true;b.classList.add('dragging');const box=stageBox(),g=G.grid(box,editorEdge);
+  b.style.left=Math.max(g.width/2,Math.min(box.width-g.width/2,e.clientX-box.left-d.dx))+'px';
+  b.style.top=Math.max(22,Math.min(box.height-editorEdge-22,e.clientY-box.top-d.dy))+'px';
+ });
+ function finish(e,cancel){
+  const d=guideToolDrag;if(d?.id!==id||d.pointer!==e.pointerId)return;
+  guideToolDrag=null;b.classList.remove('dragging');
+  if(cancel)suppress=true;
+  if(d.moved){
+   suppress=true;
+   if(!cancel){
+    const box=stageBox(),slot=G.nearestSlot(G.grid(box,editorEdge).points,e.clientX-box.left-d.dx,e.clientY-box.top-d.dy),next=G.snapTool(guideToolLayout,id,slot);
+    if(next!==guideToolLayout){try{if(Native.saveGuideTools(JSON.stringify(next)))guideToolLayout=next;else guideToast('Placement non enregistré.');}catch{guideToast('Placement non enregistré.');}}
+   }
+  }
+  placeGuideTools();
+ }
+ b.addEventListener('pointerup',e=>finish(e,false));
+ for(const type of ['pointercancel','lostpointercapture'])b.addEventListener(type,e=>finish(e,true));
+ b.addEventListener('click',e=>{if(suppress||b.getAttribute('aria-disabled')==='true'||guidePointers.size){e.preventDefault();e.stopImmediatePropagation();suppress=false;}},true);
+}
+function selectGuide(i){guideSelected=i;guideSelectionId=i>=0?guideHistory.ids[i]:null;}
+function stageBox(){return guideStage.getBoundingClientRect();}
+function renderGuideView(){guideView=G.viewport(stageBox(),sw,sh,guideView);guideTrace.style.transform='translate('+guideView.x+'px,'+guideView.y+'px) scale('+guideView.z+')';drawGuideTrace();}
+function resetGuideView(){guideView={z:1,x:0,y:0};renderGuideView();}
+window.addEventListener('resize',()=>{if(guideDraft){renderGuideView();placeGuideTools();}});
+function showGuideOverlay(){
+ const g=guideOverlay.getContext('2d');g.clearRect(0,0,sw,sh);
+ const p=draft&&guides[draft.dest.screen];
+ if(p?.visible)G.draw(g,sw,sh,p.regions);
+ $('guideOpen').setAttribute('aria-pressed',String(!!(p?.visible&&p.regions.length)));
+ $('guideVisible').checked=!!p?.visible;
+}
+function guideControls(message){
+ if(!guideDraft)return;
+ const blocked=guideLoading||!!guideDrag||guidePointers.size>0;
+ for(const id of G.tools)$(id).setAttribute('aria-disabled',String(id==='guideCancel'?false:blocked));
+ $('guideDelete').setAttribute('aria-disabled',String(blocked||guideSelected<0));
+ $('guideUndo').setAttribute('aria-disabled',String(blocked||!guideHistory.past.length));
+ $('guideRedo').setAttribute('aria-disabled',String(blocked||!guideHistory.future.length));
+ $('guideClear').setAttribute('aria-disabled',String(blocked||!guideHistory.current.length));
+ if(message&&!/^(Chargement|Choix de la capture|Capture enregistrée pour cet écran|Import annulé)/.test(message))guideToast(message);
+}
+function drawGuideTrace(){
+ const c=guideTrace,g=c.getContext('2d');
+ g.fillStyle='#242424';g.fillRect(0,0,c.width,c.height);
+ if(guideReference)g.drawImage(guideReference,0,0,c.width,c.height);
+ if(!guideDraft)return;
+ const regions=G.preview(guideHistory.current,guideDrag);
+ if(guideReturn&&guideReturn.kind!=='new')regions[guideReturn.index]=guideReturn.region;
+ G.draw(g,c.width,c.height,regions,guideView.z);
+ if(guideReturn?.kind==='new'){g.save();g.globalAlpha=guideReturn.alpha;G.draw(g,c.width,c.height,[guideReturn.region],guideView.z);g.restore();}
+ const index=guideDrag?.kind==='new'?(regions.length>guideHistory.current.length?regions.length-1:-1):guideSelected,selected=regions[index];
+ if(selected){
+  g.save();g.strokeStyle='#ffcb56';g.lineWidth=2/Math.max(.001,Math.min(c.getBoundingClientRect().width/sw,c.getBoundingClientRect().height/sh));g.strokeRect(selected.x*sw,selected.y*sh,selected.w*sw,selected.h*sh);
+  const box=c.getBoundingClientRect(),scale=Math.min(box.width/sw,box.height/sh),size=5/Math.max(.001,scale);
+  g.fillStyle='#ffcb56';g.setLineDash([]);
+  for(const [,x,y] of G.corners(selected))g.fillRect(x*sw-size/2,y*sh-size/2,size,size);
+  g.restore();
+ }
+}
+function guideEdit(regions,selection=-1,ids){
+ guideHistory=G.change(guideHistory,regions,ids);selectGuide(selection>=0&&selection<guideHistory.current.length?selection:-1);drawGuideTrace();guideControls();
+}
+function guideTravel(direction){
+ if(!guideDraft||guideLoading||guideDrag)return;
+ guideHistory=G[direction](guideHistory);guideSelected=guideHistory.ids.indexOf(guideSelectionId);drawGuideTrace();guideControls();
+}
+function openGuides(){
+ if(!draft||busy||guideDraft)return;finishRollback();
+ guideDraft=G.profile(guides[draft.dest.screen]);guideHistory=G.history(guideDraft.regions);guideSelected=-1;guideSelectionId=null;guidePinch=null;guideSkip=false;guidePointers.clear();guideReference=null;guideDrag=null;guideLoading=false;
+ $('guidePanel').hidden=false;
+ for(const el of document.querySelectorAll('#editor > .editorTop,#editor > .editorBottom'))el.inert=true;
+ canvas.inert=true;resetGuideView();placeGuideTools();guideToast('');guideControls();loadSavedGuideReference();
+}
+function closeGuides(){
+ finishRollback();guideReturn=null;
+ ++guideEpoch;guideRequest=0;guideDraft=null;guideHistory=null;guideSelected=-1;guideSelectionId=null;guidePinch=null;guideSkip=false;guidePointers.clear();guideReference=null;guideDrag=null;guideLoading=false;
+ guideToolDrag=null;for(const id of G.tools)$(id).classList.remove('dragging');guideToast('');guideTrace.getContext('2d').clearRect(0,0,guideTrace.width,guideTrace.height);
+ $('guidePanel').hidden=true;
+ for(const el of document.querySelectorAll('#editor > .editorTop,#editor > .editorBottom'))el.inert=false;
+ canvas.inert=false;try{Native.clearGuideReference();}catch{}showGuideOverlay();
+}
+$('guideOpen').addEventListener('click',openGuides);
+$('guideCancel').addEventListener('click',closeGuides);
+$('guideVisible').addEventListener('change',e=>{
+ if(!draft||guideDraft)return;
+ const screen=draft.dest.screen,visible=e.target.checked,next={...guides,[screen]:{...guides[screen],visible}};
+ try{if(!Native.saveGuides(JSON.stringify(next)))throw Error('Échec de sauvegarde de la visibilité');guides=next;showGuideOverlay();}
+ catch(error){e.target.checked=guides[screen].visible;$('editorMessage').textContent=error.message;}
+});
+$('guideUndo').addEventListener('click',()=>guideTravel('undo'));
+$('guideRedo').addEventListener('click',()=>guideTravel('redo'));
+$('guideDelete').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&!guideDrag&&guideSelected>=0){const id=guideSelectionId;guideEdit(guideHistory.current.filter((_,i)=>i!==guideSelected),-1,guideHistory.ids.filter(x=>x!==id));guideSelectionId=id;}});
+$('guideClear').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&!guideDrag&&confirm('Effacer tous les repères de cet écran ?')){const id=guideSelectionId;guideEdit([],-1,[]);guideSelectionId=id;}});
+$('guideSave').addEventListener('click',()=>{
+ if(!draft||!guideDraft||guideLoading||guideDrag)return;
+ const screen=draft.dest.screen,next={...guides,[screen]:G.profile({visible:guides[screen].visible,regions:guideHistory.current})};
+ try{if(!Native.saveGuides(JSON.stringify(next)))throw Error('Échec de sauvegarde des repères');guides=next;closeGuides();}
+ catch(e){guideControls(e.message);}
+});
+function loadSavedGuideReference(){
+ const screen=draft.dest.screen;
+ try{if(!Native.hasSavedGuideReference(screen))return;}catch{return;}
+ const epoch=++guideEpoch,i=new Image();guideLoading=true;guideControls('Chargement de la capture enregistrée…');
+ i.onload=()=>{if(!guideDraft||epoch!==guideEpoch)return;guideLoading=false;if(G.compatible(i.naturalWidth,i.naturalHeight,sw,sh)){guideReference=i;drawGuideTrace();guideControls();}else guideControls('Capture enregistrée incompatible avec la résolution actuelle.');};
+ i.onerror=()=>{if(guideDraft&&epoch===guideEpoch){guideLoading=false;guideControls('Capture enregistrée illisible.');}};
+ i.src='/saved-guide-reference/'+screen+'?v='+epoch;
+}
+$('guideImport').addEventListener('click',()=>{
+ if(!guideDraft||guideLoading||guideDrag)return;guideLoading=true;guideRequest=++guideEpoch;guideControls('Choix de la capture…');
+ try{Native.pickGuideReference(guideRequest);}catch(e){guideLoading=false;guideControls(e.message);}
+});
+window.onGuideReference=payload=>{
+ let data;try{data=JSON.parse(payload);}catch{return;}
+ if(!guideDraft||!guideLoading||data.request!==guideRequest)return;
+ const epoch=guideEpoch,i=new Image();
+ i.onload=()=>{
+  if(!guideDraft||epoch!==guideEpoch)return;
+  guideLoading=false;
+  try{
+   if(!G.compatible(i.naturalWidth,i.naturalHeight,sw,sh))throw Error('Capture incompatible : choisir une capture complète, non recadrée, en portrait.');
+   if(!Native.saveGuideReference(draft.dest.screen,data.token))throw Error('Échec de sauvegarde de la capture');
+   guideReference=i;drawGuideTrace();guideControls('Capture enregistrée pour cet écran.');
+  }catch(e){guideControls(e.message);}finally{try{Native.clearGuideReference();}catch{}}
+ };
+ i.onerror=()=>{if(guideDraft&&epoch===guideEpoch){guideLoading=false;try{Native.clearGuideReference();}catch{}guideControls('Capture non décodable.');}};
+ i.src='/guide-reference/'+data.token;
+};
+window.onGuideReferenceError=payload=>{let data;try{data=JSON.parse(payload);}catch{return;}if(guideDraft&&data.request===guideRequest){guideLoading=false;guideControls(data.message||'Import annulé.');}};
+function guidePoint(e){return G.point(guideTrace.getBoundingClientRect(),sw,sh,e.clientX,e.clientY);}
+function guidePair(){const [a,b]=[...guidePointers.values()];return b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}:null;}
+guideStage.addEventListener('pointerdown',e=>{
+ if(!guideDraft||guideLoading||guideToolDrag)return;
+ if(!guidePointers.size)guideBeforeGesture=guideSelectionId;
+ guideStage.setPointerCapture(e.pointerId);guidePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(guidePointers.size>=2){guideSelectionId=guideBeforeGesture;guideSelected=guideHistory.ids.indexOf(guideSelectionId);guideDrag=null;guideSkip=true;guidePinch=guidePair();drawGuideTrace();guideControls();return;}
+ if(guideSkip)return;
+ const p=guidePoint(e);if(!p)return;
+ const box=guideTrace.getBoundingClientRect(),scale=Math.min(box.width/sw,box.height/sh);
+ const hit=G.inside(p)?G.hit(guideHistory.current,p,guideSelected,12/(sw*scale),12/(sh*scale)):{kind:'empty'};
+ if(hit.kind==='new'||hit.kind==='empty'){
+  selectGuide(-1);
+  if(hit.kind==='empty'||guideHistory.current.length>=G.MAX){drawGuideTrace();guideControls();return;}
+ }else selectGuide(hit.index);
+ guideDrag={...hit,id:e.pointerId,start:p,end:p,original:hit.index===undefined?null:{...guideHistory.current[hit.index]},sx:e.clientX,sy:e.clientY,moved:false};
+ drawGuideTrace();guideControls();
+});
+guideStage.addEventListener('pointermove',e=>{
+ if(!guidePointers.has(e.pointerId))return;guidePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(guidePointers.size>=2){const g=guidePair();if(guidePinch){guideView=G.zoomView(stageBox(),sw,sh,guideView,guideView.z*g.d/guidePinch.d,guidePinch,g);renderGuideView();}guidePinch=g;return;}
+ if(guideSkip||guideDrag?.id!==e.pointerId)return;
+ guideDrag.moved||=Math.hypot(e.clientX-guideDrag.sx,e.clientY-guideDrag.sy)>5;
+ if(guideDrag.moved){guideDrag.end=guidePoint(e)||guideDrag.end;drawGuideTrace();}
+});
+function endGuidePointer(e,cancelled){
+ if(!guidePointers.has(e.pointerId))return;
+ guidePointers.delete(e.pointerId);
+ if(guideSkip){guidePinch=guidePair();if(!guidePointers.size){guideSkip=false;guidePinch=null;}guideDrag=null;drawGuideTrace();guideControls();return;}
+ if(guideDrag?.id!==e.pointerId){guideControls();return;}
+ const drag=guideDrag;guideDrag=null;
+ if(cancelled){
+  guideSelectionId=guideBeforeGesture;guideSelected=guideHistory.ids.indexOf(guideSelectionId);guideControls();
+  const preview=G.preview(guideHistory.current,drag),from=drag.kind==='new'?(preview.length>guideHistory.current.length?preview.at(-1):null):preview[drag.index],to=guideHistory.current[drag.index];
+  if(!drag.moved||!from){drawGuideTrace();return;}
+  animateRollback(t=>{guideReturn=drag.kind==='new'?{kind:'new',region:from,alpha:1-t}:{kind:drag.kind,index:drag.index,region:G.interpolate(from,to,t,['x','y','w','h'])};drawGuideTrace();},()=>{guideReturn=null;if(guideDraft)drawGuideTrace();});return;
+ }
+ if(!drag.moved){const p=guidePoint(e),hit=p&&G.inside(p)?G.hit(guideHistory.current,p,guideSelected,0,0):null;selectGuide(hit?.index??-1);drawGuideTrace();guideControls();return;}
+ drag.end=guidePoint(e)||drag.end;
+ const changed=G.preview(guideHistory.current,drag),selected=drag.kind==='new'?(changed.length>guideHistory.current.length?changed.length-1:-1):drag.index;
+ guideEdit(changed,selected);
+}
+guideStage.addEventListener('pointerup',e=>endGuidePointer(e,false));
+for(const event of ['pointercancel','lostpointercapture'])guideStage.addEventListener(event,e=>endGuidePointer(e,true));
 function openEditor(dest,r){
- draft={dest,record:{id:r.id,x:r.x,y:r.y,z:r.z}};editorImage=null;
+ draft={dest,record:{id:r.id,x:r.x,y:r.y,z:r.z}};editorImage=null;showGuideOverlay();
  $('mainView').hidden=true;$('editor').hidden=false;$('editorMessage').textContent='Chargement…';Native.fullscreen(true);
  const n=++imageEpoch,i=new Image();$('validate').disabled=true;paint(canvas,null,null);
  i.onload=()=>{if(draft&&n===imageEpoch){editorImage=i;paint(canvas,i,draft.record);$('validate').disabled=false;$('editorMessage').textContent='';}};
  i.onerror=()=>{if(draft&&n===imageEpoch)$('editorMessage').textContent='Image non décodable.';};i.src='/image/'+r.id;
 }
-function closeEditor(){++imageEpoch;draft=null;editorImage=null;pointers.clear();previous=null;$('editor').hidden=true;$('mainView').hidden=false;Native.fullscreen(false);renderPreviews();}
+function closeEditor(){finishRollback();if(guideDraft)closeGuides();++imageEpoch;draft=null;showGuideOverlay();editorImage=null;pointers.clear();previous=null;framingBeforeGesture=null;$('editor').hidden=true;$('mainView').hidden=false;Native.fullscreen(false);renderPreviews();}
 $('cancel').addEventListener('click',closeEditor);
 $('replace').addEventListener('click',()=>{if(draft&&!busy)openPicker(draft.dest,true)});
 for(const [id,action] of [['reset','recenter'],['fit','fit'],['fill','fill']])$(id).addEventListener('click',()=>{if(draft&&editorImage){draft.record=M.framing(draft.record,action,sw,sh,editorImage.naturalWidth,editorImage.naturalHeight);paint(canvas,editorImage,draft.record);}});
@@ -403,13 +727,68 @@ window.onPersonal=s=>{try{personal=JSON.parse(s);showPersonal()}catch{}};
 $('permission').addEventListener('click',()=>Native.permission());
 $('syncPersonal').addEventListener('click',()=>{Native.syncPersonal();if(!applying)applyEffective();});
 $('adopt').addEventListener('click',()=>{if(confirm('Après une interruption, Android ne permet pas de savoir qui a modifié le fond. Confirmer uniquement si les deux fonds actuels sont bien personnels.'))Native.adopt();});
-const pointers=new Map();let previous=null;
+const pointers=new Map();let previous=null,framingBeforeGesture=null;
 function gesture(){const a=[...pointers.values()];if(!a.length)return null;if(a.length===1)return {x:a[0].x,y:a[0].y,d:0,n:1};return {x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),n:2};}
 function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
-canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});previous=gesture()});
+canvas.addEventListener('pointerdown',e=>{if(!pointers.size&&draft)framingBeforeGesture={...draft.record};canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});previous=gesture()});
 canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const g=gesture(),b=canvas.getBoundingClientRect();if(previous&&g&&g.n===previous.n&&draft&&editorImage&&!busy){const r=draft.record,ratio=g.n===2&&previous.d>1?clamp(r.z*g.d/previous.d,M.MIN_ZOOM,4)/r.z:1;const px=(previous.x-b.left)/b.width-.5,py=(previous.y-b.top)/b.height-.5;r.x=clamp(px+(r.x-px)*ratio+(g.x-previous.x)/b.width,-10,10);r.y=clamp(py+(r.y-py)*ratio+(g.y-previous.y)/b.height,-10,10);r.z=clamp(r.z*ratio,M.MIN_ZOOM,4);paint(canvas,editorImage,r);}previous=g;});
-for(const evt of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>{pointers.delete(e.pointerId);previous=gesture()});
-window.onSystemBack=()=>{if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(menu){$('editMenu').hidden=true;menu=null;return true;}if(draft){closeEditor();return true;}return false;};
+canvas.addEventListener('pointerup',e=>{pointers.delete(e.pointerId);previous=gesture();if(!pointers.size)framingBeforeGesture=null;});
+for(const evt of ['pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>{if(!pointers.has(e.pointerId))return;if(draft&&framingBeforeGesture){const from={...draft.record},to={...framingBeforeGesture},owner=draft;draft.record=to;animateRollback(t=>{if(draft===owner)paint(canvas,editorImage,G.interpolate(from,to,t));},()=>{if(draft===owner)paint(canvas,editorImage,draft.record);});}pointers.clear();previous=null;framingBeforeGesture=null;});
+window.onSystemBack=()=>{if(guideDraft){closeGuides();return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('notificationScreen').hidden){closeNotification();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(menu){$('editMenu').hidden=true;menu=null;return true;}if(draft){closeEditor();return true;}return false;};
+// Stateful native settings are independent of the wallpaper library and its Use switches.
+let notificationConfig={enabled:false,importance:2,reminder:0,iconMode:"disc",emptyCross:false};
+function notificationPayload(){
+ if(!selected)return null;
+ const date=mode==='direct'?dateNow():(datedContext?.effectiveDate||dateNow());
+ return M.notificationDetails(state,{date,days:datedContext?.days||[],contextKey:datedContext?.date||date},CalendarModel,selected);
+}
+function showNotificationStatus(){
+ try{notificationConfig=JSON.parse(Native.notificationStatus());}catch{}
+ const c=notificationConfig;
+ $('notificationEnabled').checked=!!c.enabled;$('notificationImportance').value=String(c.importance===3?3:2);$('notificationReminder').value=String([1,8].includes(c.reminder)?c.reminder:0);
+ $('notificationImportance').disabled=!c.enabled;$('notificationReminder').disabled=!c.enabled;
+ $('notificationIconMode').value=c.iconMode==='dynamic'?'dynamic':'disc';
+ $('notificationEmptyCross').value=String(!!c.emptyCross);
+ $('notificationPublish').disabled=!c.enabled||!c.allowed||!c.channelEnabled||!selected;
+ $('notificationPermission').hidden=!c.enabled||!!c.allowed;
+ let message=!c.enabled?'Notification désactivée.':!c.allowed?'Autorisation des notifications Android nécessaire.':!c.channelEnabled?'Canal désactivé dans Android.':c.active?'Notification présente.':'Notification absente.';
+ if(c.enabled&&c.allowed&&c.channelEnabled&&c.actualImportance!==c.importance)message+=' L’importance réelle a été modifiée dans Android ('+c.actualImportance+').';
+ if(c.enabled&&c.reminder&&!c.reminderScheduled)message+=' Rappel non planifié.';
+ if(c.enabled&&c.silent===false)message+=' Le canal a été modifié dans Android : vérifier le son et la vibration.';
+ $('notificationStatus').textContent=message;
+ const dnd=$('notificationDndStatus');
+ dnd.hidden=!c.enabled||!c.dndActive;
+ dnd.textContent=dnd.hidden?'':c.dndChannelAllowed
+  ?'« Ne pas déranger » est actif. Android signale que le canal actuel est autorisé en mode Priorité.'
+  :'« Ne pas déranger » est actif. Si la carte est masquée, vérifiez l’exception de Fond liturgique.';
+ const p=notificationPayload();$('notificationIcon').hidden=!p||c.iconMode!=='dynamic';$('notificationDiscPreview').hidden=!p||c.iconMode==='dynamic';
+ if(p){
+  // Changing icon: the application icon itself. Disc: exact color on the right of the card.
+  for(const id of ['notificationIcon','notificationDiscPreview']){const e=$(id);e.textContent=p.letter||(c.emptyCross?'✝':'');e.style.backgroundColor=p.bg;e.style.color=p.fg;e.style.boxShadow='none';}
+ }
+ $('notificationPreviewTitle').textContent=p?.title||'Sélection indisponible';$('notificationPreviewRank').textContent=p?.rank||'';
+}
+function syncNotification(manual=false){
+ if(!ready)return;
+ try{
+  const p=notificationPayload();
+  if(notificationConfig.enabled&&p){const ok=Native.notificationUpdate(JSON.stringify(p),manual);if(!ok&&(manual||(!($('notificationScreen').hidden)&&notificationConfig.allowed&&notificationConfig.channelEnabled))){showNotificationStatus();$('notificationStatus').textContent+=' Publication refusée.';return;}}
+  if(!$('notificationScreen').hidden)showNotificationStatus();
+ }catch(e){if(!$('notificationScreen').hidden)$('notificationStatus').textContent='Notification : '+e.message;}
+}
+window.refreshNotification=(manual=false)=>{showNotificationStatus();syncNotification(manual===true);};
+function openNotification(){if(busy)return;showNotificationStatus();$('mainView').inert=true;$('notificationScreen').hidden=false;}
+function closeNotification(){$('notificationScreen').hidden=true;$('mainView').inert=false;$('notificationOpen').focus({preventScroll:true});}
+$('notificationOpen').addEventListener('click',openNotification);$('notificationClose').addEventListener('click',closeNotification);
+for(const id of ['notificationEnabled','notificationImportance','notificationReminder','notificationIconMode','notificationEmptyCross'])$(id).addEventListener('change',()=>{
+ const enabled=$('notificationEnabled').checked,settings={enabled,importance:Number($('notificationImportance').value),reminder:Number($('notificationReminder').value),iconMode:$('notificationIconMode').value,emptyCross:$('notificationEmptyCross').value==='true'};
+ if(!Native.notificationConfigure(JSON.stringify(settings))){showNotificationStatus();$('notificationStatus').textContent='Préférences non enregistrées.';return;}
+ showNotificationStatus();syncNotification();
+ if(id==='notificationEnabled'&&enabled&&!notificationConfig.allowed)Native.notificationPermission();
+});
+$('notificationPublish').addEventListener('click',()=>syncNotification(true));
+$('notificationPermission').addEventListener('click',()=>Native.notificationPermission());$('notificationAndroid').addEventListener('click',()=>Native.notificationSettings());
+$('notificationDnd').addEventListener('click',()=>Native.notificationDndSettings());
 const prefControls={prefMissing:'missing',prefTraditional:'traditional',prefSubdivisions:'subdivisions',prefGold:'gold',prefThemeSelection:'themeSelection',prefVespers:'vespers'};
 function showAutomation(){try{const a=JSON.parse(Native.automationStatus());$('automationLog').textContent=a.text||'Aucune exécution enregistrée.';}catch(e){$('automationLog').textContent=e.message;}}
 function showPrefs(){showAutomation();if(!$('automationDate').dataset.initialized){try{suggestTestDate();$('automationDate').dataset.initialized='true';}catch{}}for(const [id,p] of Object.entries(prefControls))$(id).checked=M.pref(state,p);$('vespersTime').value=M.vespersTime(state);$('vespersTime').disabled=busy||!M.pref(state,'vespers');}
@@ -453,18 +832,25 @@ for(const [id,p] of Object.entries(prefControls))$(id).addEventListener('change'
  }
  if(p==='themeSelection'){refreshTheme();return;}
  if(p==='vespers')showPrefs();
- if(p==='gold'){refreshTheme();if(mode==='direct')setDirect();else renderDated();return;}
+ if(p==='gold'){refreshTheme();if(mode==='direct')setDirect();else renderDated();syncNotification();return;}
  await update(true);
 });
 $('vespersTime').addEventListener('change',()=>{try{if(commit(M.setVespersTime(state,$('vespersTime').value)))update(true);else showPrefs();}catch(e){showPrefs();status(e.message);}});
-window.refreshReal=()=>{if(!ready)return;Native.syncPersonal();if(!draft&&!pending&&!busy&&!menu&&!picker){if(mode==='real')update(true);else{try{refreshTheme();}catch(e){status(e.message);}if(mode==='direct'&&dateDetails)setNextDate();else if(mode==='date')applyEffective();}}};
+// Screen to reopen if the app may restart now for a launcher icon change; '' while editing or computing.
+window.iconRestartScreen=()=>{
+ if(!ready||draft||pending||busy||menu||picker||guideDraft||calendarOpen())return '';
+ return !$('notificationScreen').hidden?'notification':!$('preferencesDialog').hidden?'preferences':'main';
+};
+window.refreshReal=()=>{if(!ready)return;showNotificationStatus();if(mode!=='real')syncNotification();Native.syncPersonal();if(!calendarOpen()&&!draft&&!pending&&!busy&&!menu&&!picker){if(mode==='real')update(true);else{try{refreshTheme();}catch(e){status(e.message);}if(mode==='direct'&&dateDetails)setNextDate();else if(mode==='date')applyEffective();}}};
 async function init(){try{
  const definitions=await Liturgical.definitions();
  all=[...Liturgical.seasons.map(id=>({id,key:'season:'+id,kind:'season',name:label(id,seasonLabels)})),...Liturgical.periods.map(id=>({id,key:'period:'+id,kind:'period',name:label(id,periodLabels)})),...definitions.map(d=>({...d,key:'day:'+d.id})).sort((a,b)=>a.name.localeCompare(b.name,'fr'))];
  const seasonColors={ADVENT:'PURPLE',CHRISTMAS_TIME:'WHITE',LENT:'PURPLE',PASCHAL_TRIDUUM:'RED',EASTER_TIME:'WHITE',ORDINARY_TIME:'GREEN'};
  all.forEach(entry=>{entry.genericDate=M.genericDate(entry);if(entry.kind)entry.colors=[seasonColors[entry.kind==='season'?entry.id:parents[entry.id]]||'WHITE'];});
- confirmedDirect=all.some(a=>a.key===state.ui.direct&&M.available(state,a.key))?state.ui.direct:null;ready=true;showPrefs();showPersonal();setMode(mode);
+ confirmedDirect=all.some(a=>a.key===state.ui.direct&&M.available(state,a.key))?state.ui.direct:null;ready=true;showNotificationStatus();showPrefs();showPersonal();setMode(mode);
+ const reopen=Native.reopenScreen?Native.reopenScreen():'';
+ if(reopen==='notification')openNotification();else if(reopen==='preferences'){showPrefs();$('preferencesDialog').hidden=false;}
 }catch(e){$('today').textContent='Moteur non chargé : '+e.message;status(e.message);}}
 init();
 // Foreground refresh complements the durable Android scheduler; do not touch simulations.
-setInterval(()=>{if(!ready||document.hidden||mode!=='real'||busy||draft||pending||menu||picker||!$('preferencesDialog').hidden||listDrag)return;try{const now=instant(dateNow(),timeNow());if(datedContext?.date!==now.contextKey||datedContext?.phase!==now.phase)update(true);}catch(e){status(e.message);}},15000);
+setInterval(()=>{if(!ready||calendarOpen()||document.hidden||mode!=='real'||busy||draft||pending||menu||picker||!$('preferencesDialog').hidden||listDrag)return;try{const now=instant(dateNow(),timeNow());if(datedContext?.date!==now.contextKey||datedContext?.phase!==now.phase)update(true);}catch(e){status(e.message);}},15000);

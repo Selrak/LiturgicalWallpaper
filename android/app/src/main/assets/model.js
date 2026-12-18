@@ -28,10 +28,10 @@
  function find(state,screen,slots){for(const slot of slots){const r=state.associations[key(screen,slot)];if(valid(r))return {slot,record:r};}return null;}
  function orderedSlots(slots,selected){const i=slots.indexOf(selected);return i<0?[]:slots.slice(i);}
  function normalize(s){return String(s||'').toLocaleLowerCase('fr').normalize('NFD').replace(/\p{Diacritic}/gu,'').trim();}
- function search(items,query){
+ function search(items,query,nameFor=entry=>entry.name){
   const q=normalize(query).replace(/\s+/g,' '),parts=q.split(' ').filter(Boolean);
   return items.flatMap(entry=>{
-   const name=normalize(entry.name),id=normalize(entry.id);
+   const name=normalize(nameFor(entry)),id=normalize(entry.id);
    const idFragments=parts.filter(fragment=>!name.includes(fragment));
    if(!idFragments.every(fragment=>id.includes(fragment)))return [];
    return [{entry,idFragments,priority:idFragments.length?2:name.includes(q)?0:1}];
@@ -120,8 +120,26 @@
  function isGreatSolemnity(d){
   return !!d&&!d.kind&&((d.precedence==='PROPER_OF_TIME_SOLEMNITY_2'&&greatTemporalIds.has(d.id))||(d.id==='easter_sunday'&&d.precedence==='TRIDUUM_1'));
  }
+ function isAllSouls(d){
+  return !!d&&!d.kind&&(d.id==='commemoration_of_all_the_faithful_departed'||d.precedence==='COMMEMORATION_OF_ALL_THE_FAITHFUL_DEPARTED_3');
+ }
+ // Romcal deliberately provides no colors for memorials on privileged weekdays.
+ // Add presentation context only to resolved, selectable dated entries.
+ // Do not infer a color for a standalone definition or other colorless day.
+ function datedEntries(days){
+  const feria=days.find(d=>!d.optional&&d.rank==='WEEKDAY'&&d.precedence==='PRIVILEGED_WEEKDAY_9');
+  const feriaColor=feria?.colors?.[0];
+  return days.map(d=>{
+   const entry={...d,key:'day:'+d.id};
+   if(feria&&d!==feria&&!d.blocked&&['MEMORIAL','OPTIONAL_MEMORIAL'].includes(d.rank)&&Array.isArray(d.colors)&&!d.colors.length&&Object.hasOwn(colors,feriaColor)){
+    entry.commemorationColor=feriaColor;
+   }
+   return entry;
+  });
+ }
+ function isCommemoration(d){return !!d&&!d.kind&&!d.blocked&&['MEMORIAL','OPTIONAL_MEMORIAL'].includes(d.rank)&&Array.isArray(d.colors)&&!d.colors.length&&Object.hasOwn(colors,d.commemorationColor);}
  function colorFor(d,state){
-  const prescribed=d?.colors?.[0];
+  const prescribed=isAllSouls(d)?'BLACK':isCommemoration(d)?d.commemorationColor:d?.colors?.[0];
   if(pref(state,'gold')&&isGreatSolemnity(d)&&['WHITE','RED','GREEN','GOLD'].includes(prescribed))return 'GOLD';
   return Object.prototype.hasOwnProperty.call(colors,prescribed)?prescribed:'NEUTRAL';
  }
@@ -185,7 +203,7 @@
   return [...new Set(['day:'+d.id,...[...(d.periods||[])].sort((a,b)=>order(a)-order(b)).map(x=>'period:'+x),...(d.seasons||[]).map(x=>'season:'+x)])].filter(k=>available(state,k));
  }
  function realPlan(state,view,engine,ignoreSaved=false){
-  const entries=view.days.map(d=>({...d,key:'day:'+d.id})),seen=new Set(entries.map(d=>d.key));
+  const entries=datedEntries(view.days),seen=new Set(entries.map(d=>d.key));
   for(const d of view.days)for(const k of contextKeys(state,d)){
    if(seen.has(k))continue;
    const [kind,id]=k.split(':');
@@ -210,14 +228,31 @@
   }
   if(d.id==='easter_sunday'){letter='S';title='Solennité';}
   if(d.precedence==='WEEKDAY_OF_EASTER_OCTAVE_2'){letter='S';title='Célébré comme solennité du Seigneur';}
-  if(d.precedence==='COMMEMORATION_OF_ALL_THE_FAITHFUL_DEPARTED_3'||d.id==='commemoration_of_all_the_faithful_departed')letter='C';
+  if(isCommemoration(d)){letter='m';title='mémoire facultative — commémoration uniquement';}
+  if(isAllSouls(d)){letter='';emptyDisc=true;title='Commémoration des fidèles défunts';}
   const palette=colors[colorFor(d,state)]||['#59616d','#fff'];
   return {letter,bg:palette[0],fg:palette[1],title,emptyDisc};
+ }
+ // The same presentation and selection drive the notification and the wallpaper.
+ const notificationSeasons={ADVENT:['Avent','PURPLE'],CHRISTMAS_TIME:['Temps de Noël','WHITE'],LENT:['Carême','PURPLE'],PASCHAL_TRIDUUM:['Triduum pascal','RED'],EASTER_TIME:['Temps pascal','WHITE'],ORDINARY_TIME:['Temps ordinaire','GREEN']};
+ const notificationPeriods={CHRISTMAS_OCTAVE:'Octave de Noël',DAYS_BEFORE_EPIPHANY:'Avant l’Épiphanie',DAYS_FROM_EPIPHANY:'À partir de l’Épiphanie',CHRISTMAS_TO_PRESENTATION_OF_THE_LORD:'Noël à la Présentation',PRESENTATION_OF_THE_LORD_TO_HOLY_THURSDAY:'Présentation au Jeudi saint',HOLY_WEEK:'Semaine sainte',EASTER_OCTAVE:'Octave de Pâques',EARLY_ORDINARY_TIME:'Première période du temps ordinaire',LATE_ORDINARY_TIME:'Seconde période du temps ordinaire'};
+ function notificationDetails(state,view,calendar,entry=null,selectedKey=null){
+  const days=datedEntries(view.days||[]).filter(x=>!x.blocked);
+  let d=entry||days.find(x=>x.key===selectedKey);
+  if(!d&&selectedKey){
+   const [kind,id]=selectedKey.split(':');
+   const season=notificationSeasons[kind==='period'?parents[id]:id];
+   if(season&&(kind==='season'||kind==='period')&&available(state,selectedKey))d={kind,id,key:selectedKey,name:kind==='season'?season[0]:notificationPeriods[id],colors:[season[1]]};
+  }
+  if(!d)d=todayChoice(days,state.ui,view.contextKey||view.date);
+  if(!d||d.blocked)return null;
+  const v=decoration(d,state),p=provenance(d);
+  return {date:view.date,id:d.key||d.id,title:calendar.displayName(d)+(p?' ('+p+')':''),rank:d.kind?(d.kind==='season'?'Temps liturgique':'Période liturgique'):v.title,letter:v.letter,bg:v.bg,fg:v.fg};
  }
  function provenance(d){
   const norm=s=>String(s||'').toLowerCase().replace(/[^a-z]/g,'');
   const id=norm(d.sourceCalendar);
   return id==='franceparis'?'Paris':id==='france'?'France':'';
  }
- return {screens,valid,key,migrate,put,remove,find,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor,isTemporal,fallbackSlots,listScrollTarget,beginDrag,moveDrag,effectiveImage,inheritedImage,vespersTime,setVespersTime,contextKeys,realPlan};
+ return {screens,valid,key,migrate,put,remove,find,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor,isTemporal,fallbackSlots,listScrollTarget,beginDrag,moveDrag,effectiveImage,inheritedImage,vespersTime,setVespersTime,contextKeys,realPlan,datedEntries,isCommemoration,notificationDetails};
 });

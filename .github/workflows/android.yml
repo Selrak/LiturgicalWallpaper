@@ -1,17 +1,8 @@
 name: Android prototype
+# Manual only: builds run locally on the Mac (install-local.sh); start this one with
+# `gh workflow run` when working away from it, e.g. from the phone.
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'android/**'
-      - 'romcal-extensions/**'
-      - 'build-android.sh'
-      - '.github/workflows/android.yml'
-      - 'romcal-revision.txt'
-      - 'apply.mjs'
-      - 'apply.test.mjs'
-      - 'paris-local-corrections.test.ts'
-      - 'build.sh'
 permissions:
   contents: read
 jobs:
@@ -70,8 +61,8 @@ jobs:
           LW_SIGNING_CONFIG: ${{ secrets.LW_SIGNING_CONFIG }}
         run: |
           mkdir -p signed
-          bash android/sign-apk.sh input/internal-build.apk signed/LiturgicalWallpaper-v0.9.1.apk
+          bash android/sign-apk.sh input/internal-build.apk signed/LiturgicalWallpaper-v0.12.8.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: LiturgicalWallpaper-v0.9.1-stable
-          path: signed/LiturgicalWallpaper-v0.9.1.apk
+          name: LiturgicalWallpaper-v0.12.8-stable
+          path: signed/LiturgicalWallpaper-v0.12.8.apk

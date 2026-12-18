@@ -4,6 +4,75 @@ const M=require('./app/src/main/assets/model.js');
 const a={id:'11111111-1111-1111-1111-111111111111',x:.1,y:-.2,z:1.5};
 const b={id:'22222222-2222-2222-2222-222222222222',x:0,y:0,z:1};
 const advent='season:ADVENT', wed='day:advent_2_wednesday', holy='period:HOLY_WEEK';
+test('notification settings report Do Not Disturb without assuming a card is visible',()=>{
+ const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'app/src/main/assets/app.js'),'utf8');
+ const start=src.indexOf('function showNotificationStatus()');
+ const end=src.indexOf('function syncNotification(',start);
+ const elements=new Map();
+ let config={enabled:true,allowed:true,channelEnabled:true};
+ const show=require('node:vm').runInNewContext(src.slice(start,end)+';showNotificationStatus',{
+  Native:{notificationStatus:()=>JSON.stringify(config)},notificationConfig:{},notificationPayload:()=>null,selected:null,
+  $:id=>{if(!elements.has(id))elements.set(id,{});return elements.get(id);}
+ });
+ show();
+ const dnd=elements.get('notificationDndStatus');
+ assert.equal(dnd.hidden,true);
+ config={...config,dndActive:true};show();
+ assert.equal(dnd.hidden,false);
+ assert.match(dnd.textContent,/Si la carte est masquée/);
+ config={...config,dndChannelAllowed:true};show();
+ assert.match(dnd.textContent,/canal actuel est autorisé en mode Priorité/);
+ config={...config,enabled:false};show();
+ assert.equal(dnd.hidden,true);
+ assert.equal(dnd.textContent,'');
+});
+test('notification preview shows the disc or the changing app icon, never both',()=>{
+ const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'app/src/main/assets/app.js'),'utf8');
+ const start=src.indexOf('function showNotificationStatus()'),end=src.indexOf('function syncNotification(',start);
+ const preview=(bg,letter,config)=>{
+  const elements=new Map();
+  require('node:vm').runInNewContext(src.slice(start,end)+';showNotificationStatus()',{
+   Native:{notificationStatus:()=>JSON.stringify({enabled:true,allowed:true,channelEnabled:true,...config})},
+   notificationConfig:{},notificationPayload:()=>({title:'T',rank:'R',letter,bg,fg:'#fff'}),selected:{},
+   $:id=>{if(!elements.has(id))elements.set(id,{style:{}});return elements.get(id);}
+  });
+  const d=elements.get('notificationDiscPreview'),i=elements.get('notificationIcon');
+  return {mode:elements.get('notificationIconMode').value,disc:d.hidden?null:[d.style.backgroundColor,d.textContent],icon:i.hidden?null:[i.style.backgroundColor,i.textContent]};
+ };
+ assert.deepEqual(preview('#171717','',{emptyCross:true}),{mode:'disc',disc:['#171717','✝'],icon:null});
+ assert.deepEqual(preview('#f5f5f5','S',{iconMode:'disc'}),{mode:'disc',disc:['#f5f5f5','S'],icon:null});
+ assert.deepEqual(preview('#724095','f',{iconMode:'dynamic'}),{mode:'dynamic',disc:null,icon:['#724095','f']});
+ assert.deepEqual(preview('#171717','',{iconMode:'dynamic'}),{mode:'dynamic',disc:null,icon:['#171717','']});
+ for(const old of ['native','adaptive','band'])assert.equal(preview('#724095','f',{iconMode:old}).mode,'disc');
+});
+test('every palette color and mark has a launcher alias and an adaptive icon',()=>{
+ const fs=require('node:fs'),path=require('node:path'),res=path.join(__dirname,'app/src/main/res');
+ const manifest=fs.readFileSync(path.join(__dirname,'app/src/main/AndroidManifest.xml'),'utf8');
+ const colors=['white','red','green','purple','rose','black','gold','neutral'],marks=['solemnity','feast','feria','memorial','optional','sunday','cross','empty'];
+ for(const c of colors)for(const m of marks){
+  assert.match(manifest,new RegExp(`android:name="\\.Icon_${c}_${m}" android:targetActivity="\\.AppActivity" android:icon="@mipmap/lit_${c}_${m}"[^>]*android:enabled="false"`));
+  const icon=fs.readFileSync(path.join(res,`mipmap-anydpi-v26/lit_${c}_${m}.xml`),'utf8');
+  // Every foreground is a sized vector: a size-less adaptive icon becomes a black square on One UI.
+  const fg=icon.match(/<foreground android:drawable="@drawable\/(\w+)"/);assert.ok(fg,`${c}_${m}`);
+  assert.match(fs.readFileSync(path.join(res,`drawable/${fg[1]}.xml`),'utf8'),/android:width="108dp" android:height="108dp"/);
+ }
+ assert.equal((manifest.match(/category android:name="android.intent.category.LAUNCHER"/g)||[]).length,65);
+ assert.match(manifest,/<activity-alias android:name="\.MainActivity" android:targetActivity="\.AppActivity" android:exported="true">/);
+ const palette=Object.fromEntries([...fs.readFileSync(path.join(res,'values/launcher_icons.xml'),'utf8').matchAll(/name="lit_(\w+)">(#\w+)/g)].map(m=>[m[1],m[2].toLowerCase()]));
+ const model={white:'#f5f5f5',red:'#a82b32',green:'#287543',purple:'#724095',rose:'#df9aae',black:'#171717',gold:'#e4be60',neutral:'#59616d'};
+ assert.deepEqual(palette,model);
+ for(const [name,[bg]] of Object.entries({WHITE:['#f5f5f5'],RED:['#a82b32'],GREEN:['#287543'],PURPLE:['#724095'],ROSE:['#df9aae'],BLACK:['#171717'],GOLD:['#e4be60']}))assert.ok(Object.values(model).includes(bg),name);
+});
+test('icon restart only from an idle screen, reopening the visible one',()=>{
+ const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'app/src/main/assets/app.js'),'utf8');
+ const start=src.indexOf('window.iconRestartScreen='),end=src.indexOf('window.refreshReal=',start);
+ const screen=(vars,open={})=>{const w={};require('node:vm').runInNewContext(src.slice(start,end),{window:w,ready:true,draft:null,pending:null,busy:false,menu:null,picker:null,guideDraft:null,calendarOpen:()=>false,...vars,
+  $:id=>({hidden:!open[id]})});return w.iconRestartScreen();};
+ assert.equal(screen({}),'main');
+ assert.equal(screen({},{notificationScreen:true}),'notification');
+ assert.equal(screen({},{preferencesDialog:true}),'preferences');
+ for(const v of [{ready:false},{draft:{}},{pending:{}},{busy:true},{menu:{}},{picker:{}},{guideDraft:{}},{calendarOpen:()=>true}])assert.equal(screen(v,{notificationScreen:true}),'');
+});
 test('migrates V0.1 and splits both, explicit screen wins',()=>{let s=M.migrate({'home|season:ADVENT':a,'both|season:ADVENT':b});assert.deepEqual(s.associations['home|season:ADVENT'],a);assert.deepEqual(s.associations['lock|season:ADVENT'],b);s=M.migrate({'both|season:ADVENT':b,'home|season:ADVENT':a});assert.deepEqual(s.associations['home|season:ADVENT'],a);});
 test('persistence round trip with distinct choices',()=>{let s=M.migrate({});s=M.put(s,'home',advent,a);s=M.put(s,'home',wed,b);s=M.put(s,'lock',wed,a);s.ui={mode:'direct',direct:'day:advent_2_wednesday',slot:wed};assert.deepEqual(M.migrate(JSON.parse(JSON.stringify(s))),s);});
 test('draft does not mutate saved record',()=>{let s=M.put(M.migrate({}),'home',advent,a);const draft={...s.associations['home|season:ADVENT']};draft.x=5;assert.equal(s.associations['home|season:ADVENT'].x,.1);});
@@ -20,7 +89,7 @@ test('recenter leaves zoom untouched, fill centers and sets z=1',()=>{assert.dee
 test('fit portrait and landscape with whole image visible',()=>{for(const [w,h] of [[100,200],[300,100],[10,1000],[1000,10]]){const r=M.framing(a,'fit',100,200,w,h),scale=Math.max(100/w,200/h)*r.z;assert.ok(w*scale<=100+1e-8);assert.ok(h*scale<=200+1e-8);assert.ok(Math.abs(w*scale-100)<1e-8||Math.abs(h*scale-200)<1e-8);assert.ok(M.valid(r));}});
 test('rank badge and local provenance',()=>{assert.equal(M.decoration({rank:'SOLEMNITY',colors:['WHITE']}).letter,'S');assert.equal(M.decoration({rank:'SUNDAY',colors:['ROSE']}).letter,'D');assert.equal(M.decoration({rank:'OPTIONAL_MEMORIAL',colors:['RED']}).letter,'m');assert.equal(M.provenance({sourceCalendar:'france__paris'}),'Paris');assert.equal(M.provenance({sourceCalendar:'france'}),'France');assert.equal(M.provenance({sourceCalendar:'general_roman'}),'');});
 
-test('Easter octave weekdays and commemoration use actual Romcal precedence IDs',()=>{assert.equal(M.decoration({id:'monday_of_easter_octave',precedence:'WEEKDAY_OF_EASTER_OCTAVE_2',rank:'SOLEMNITY',colors:['WHITE']}).letter,'S');assert.equal(M.decoration({id:'all_souls',precedence:'COMMEMORATION_OF_ALL_THE_FAITHFUL_DEPARTED_3',rank:'FEAST',colors:['PURPLE']}).letter,'C');});
+test('Easter octave weekdays and commemoration use actual Romcal precedence IDs',()=>{assert.equal(M.decoration({id:'monday_of_easter_octave',precedence:'WEEKDAY_OF_EASTER_OCTAVE_2',rank:'SOLEMNITY',colors:['WHITE']}).letter,'S');const d={id:'all_souls',precedence:'COMMEMORATION_OF_ALL_THE_FAITHFUL_DEPARTED_3',rank:'FEAST',colors:['PURPLE','BLACK']};assert.equal(M.decoration(d).letter,'');assert.equal(M.decoration(d).emptyDisc,true);assert.equal(M.decoration(d).bg,'#171717');assert.equal(M.colorFor(d),'BLACK');});
 
 test('search ranks visible fragments before metadata-only matches and explains invisible fragments',()=>{
  const items=[
@@ -203,4 +272,56 @@ test('background real plan uses the same optional choice, temporal fallback and 
  s={...s,ui:{realChoice:{date:view.contextKey,key:'season:ADVENT'}}};
  assert.deepEqual(M.realPlan(s,view,engine).keys,['season:ADVENT']);
  s=M.usage(s,'home',false);assert.equal(M.realPlan(s,view,engine).plan.home.rule,'personal');
+});
+
+test('All Souls black without letter throughout presentation, engine data unchanged',()=>{
+ const state=M.migrate({});const d=Object.freeze({id:'commemoration_of_all_the_faithful_departed',rank:'SOLEMNITY',precedence:'GENERAL_SOLEMNITY_3',colors:Object.freeze(['PURPLE','BLACK'])});
+ for(const s of [state,M.preference(state,'gold',false)]){
+  assert.deepEqual(M.decoration(d,s),{letter:'',bg:'#171717',fg:'#fff',title:'Commémoration des fidèles défunts',emptyDisc:true});
+  assert.equal(M.colorFor(d,s),'BLACK');assert.equal(M.themeColor(s,d,d),'BLACK');
+ }
+ assert.deepEqual(d.colors,['PURPLE','BLACK']);assert.equal(d.rank,'SOLEMNITY');
+ assert.equal(M.colorFor({id:'another',rank:'WEEKDAY',colors:['PURPLE','BLACK']},state),'PURPLE');
+ const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'app/src/main/assets/app.js'),'utf8');
+ const badge=require('node:vm').runInNewContext(src.slice(src.indexOf('function badge(d)'),src.indexOf('function textWithBadge'))+';badge',{M,state,document:{createElement:()=>({style:{}})}});
+ const disc=badge(d);assert.equal(disc.className,'rankDisc');assert.equal(disc.textContent,'');assert.equal(disc.style.backgroundColor,'#171717');
+});
+
+test('privileged feria memorials inherit only contextual color, retaining engine data',()=>{
+ const s=M.migrate({});
+ const saint=Object.freeze({id:'saint',rank:'OPTIONAL_MEMORIAL',rankName:'mémoire facultative',optional:true,colors:Object.freeze([])});
+ for(const color of ['PURPLE','WHITE']){
+  const feria=Object.freeze({id:'feria',rank:'WEEKDAY',precedence:'PRIVILEGED_WEEKDAY_9',optional:false,colors:Object.freeze([color])});
+  const obligatory={...saint,id:'obligatory',rank:'MEMORIAL'};
+  const [f,d,o]=M.datedEntries(Object.freeze([feria,saint,obligatory]));
+  for(const entry of [d,o]){
+   assert.equal(M.isCommemoration(entry),true);assert.equal(M.colorFor(entry,s),color);
+   assert.equal(M.decoration(entry,s).letter,'m');assert.equal(M.decoration(entry,s).title,'mémoire facultative — commémoration uniquement');
+   assert.equal(M.themeColor(s,entry,entry),color);assert.deepEqual(entry.colors,[]);
+  }
+  assert.equal(M.colorFor(f,s),color);assert.equal(o.rank,'MEMORIAL');
+  const catalog={...saint,colors:['WHITE']};assert.equal(M.colorFor(catalog,s),'WHITE');assert.equal(M.isCommemoration(catalog),false);
+  assert.equal(M.colorFor(M.datedEntries([feria,catalog])[1],s),'WHITE');
+  assert.equal(M.colorFor(M.datedEntries([{...feria,precedence:'WEEKDAY_13'},saint])[1],s),'NEUTRAL');
+  assert.equal(M.colorFor(M.datedEntries([feria,{...saint,blocked:{}}])[1],s),'NEUTRAL');
+  assert.equal(M.colorFor(M.datedEntries([feria,{id:'holy_saturday',rank:'WEEKDAY',colors:[]}])[1],s),'NEUTRAL');
+ }
+ assert.deepEqual(saint.colors,[]);assert.equal(saint.commemorationColor,undefined);assert.equal(M.colorFor(saint,s),'NEUTRAL');
+});
+
+const C=require('./app/src/main/assets/calendar-model.js');
+test('notification follows explicit celebration, simulated date and shared decoration',()=>{
+ const s=M.migrate({}),day={id:'advent_december_21',name:'21 décembre',rank:'WEEKDAY',precedence:'PRIVILEGED_WEEKDAY_9',colors:['PURPLE']},mem={id:'peter_canisius_priest',name:'Saint Pierre Canisius',rank:'OPTIONAL_MEMORIAL',colors:[]};
+ const view={date:'2026-12-21',contextKey:'2026-12-21',days:[day,mem]};const [f,m]=M.datedEntries(view.days);
+ const a=M.notificationDetails(s,view,C,f);assert.match(a.title,/O Oriens/);assert.equal(a.date,'2026-12-21');assert.equal(a.letter,'f');assert.equal(a.bg,'#724095');
+ const b=M.notificationDetails(s,view,C,m);assert.equal(b.letter,'m');assert.equal(b.bg,'#724095');assert.match(b.rank,/commémoration/);
+ assert.deepEqual(M.notificationDetails(s,view,C,null,m.key),b);assert.deepEqual(mem.colors,[]);
+ const direct=M.notificationDetails(s,{date:'2026-12-16',days:[]},C,{...mem,key:'day:peter_canisius_priest',colors:['WHITE']});assert.equal(direct.bg,'#f5f5f5');
+});
+test('notification uses real resolved date at vespers, gold setting, black and empty discs',()=>{
+ const s=M.migrate({}),d={id:'nativity_of_the_lord',name:'Nativité du Seigneur',rank:'SOLEMNITY',precedence:'PROPER_OF_TIME_SOLEMNITY_2',colors:['WHITE']};const view={date:'2026-12-25',contextKey:'2026-12-24:vespers',days:[d]};
+ assert.equal(M.notificationDetails(s,view,C).date,'2026-12-25');assert.equal(M.notificationDetails(s,view,C).bg,'#e4be60');assert.equal(M.notificationDetails(M.preference(s,'gold',false),view,C).bg,'#f5f5f5');
+ const all={id:'commemoration_of_all_the_faithful_departed',name:'Défunts',rank:'FEAST',colors:['PURPLE','BLACK']};const black=M.notificationDetails(s,{date:'2026-11-02',days:[all]},C);assert.equal(black.letter,'');assert.equal(black.bg,'#171717');
+ const holy=M.notificationDetails(s,{date:'2027-03-27',days:[{id:'holy_saturday',name:'Samedi saint',colors:[]}]},C);assert.equal(holy.letter,'');assert.equal(holy.bg,'#59616d');
+ const period=M.notificationDetails(s,{date:'2026-12-21',days:[d]},C,null,'season:ADVENT');assert.equal(period.title,'Avent');assert.equal(period.letter,'');assert.equal(period.bg,'#724095');
 });

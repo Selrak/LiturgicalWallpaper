@@ -72,3 +72,73 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #preferencesDialog .dialog{max-height:90dvh;overflow-y:auto}
 
 .automationLog{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;text-align:left;font:inherit;font-size:12px}#preferencesDialog .dialog{max-height:90vh;overflow:auto}#preferencesDialog select{width:100%;padding:8px;font:inherit;color:inherit;background:var(--surface,#353535);border:1px solid currentColor;border-radius:6px}
+
+.calendarOpenButton{width:100%;text-align:left;text-transform:capitalize}
+#calendarDialog{position:fixed;inset:0;display:grid;place-items:center;z-index:25;background:var(--scrim);padding:10px}
+#calendarDialog .calendarPanel{width:min(100%,420px);max-height:calc(100dvh - 20px);padding:12px;display:flex;flex-direction:column;gap:6px;overflow:auto;overscroll-behavior:contain}
+.calendarHeading,.calendarTimeRow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0}
+.calendarHeading h2{margin:0;font-size:17px}
+#calendarDialog .calendarHeading button{width:auto;margin:0;font-size:13px;padding:7px;min-height:36px}
+#calendarHost{flex-shrink:0;width:100%}
+#calendarHost .flatpickr-calendar{width:100%;max-width:100%;background:var(--surface);color:var(--fg);border:1px solid var(--border);border-radius:8px;box-shadow:none;padding:3px;margin:0}
+#calendarHost .flatpickr-calendar.inline{top:0}
+#calendarHost .flatpickr-months .flatpickr-month{color:var(--fg);fill:var(--fg);background:transparent;height:36px}
+#calendarHost .flatpickr-current-month{font-size:100%;height:36px;padding:4px 0 0}
+#calendarHost .flatpickr-current-month .flatpickr-monthDropdown-months{display:inline-block;width:auto;max-width:62%;margin:0;padding:2px;color:var(--fg);background:var(--control);font-size:16px;font-weight:600}
+#calendarHost .flatpickr-current-month .numInputWrapper{width:6ch}
+#calendarHost .flatpickr-current-month input.cur-year{display:inline-block;width:100%;margin:0;padding:0;border:0;color:var(--fg);background:transparent;font-size:17px;font-weight:600}
+#calendarHost .flatpickr-prev-month,#calendarHost .flatpickr-next-month{fill:var(--fg);color:var(--fg)}
+#calendarHost .flatpickr-prev-month svg,#calendarHost .flatpickr-next-month svg{width:16px;height:16px;stroke:currentColor;stroke-width:.7;stroke-linejoin:round}
+#calendarHost .flatpickr-weekday{color:var(--muted);background:transparent;font-size:12px}
+#calendarHost .flatpickr-innerContainer,#calendarHost .flatpickr-rContainer,#calendarHost .flatpickr-days,#calendarHost .dayContainer{width:100%;max-width:none;min-width:0}
+#calendarHost .flatpickr-day{flex:0 0 14.285714%;max-width:none;height:clamp(34px,5.25dvh,43px);line-height:24px;color:var(--fg);border-radius:7px;position:relative;padding-top:1px}
+#calendarHost .flatpickr-day.prevMonthDay,#calendarHost .flatpickr-day.nextMonthDay{opacity:.42}
+#calendarHost .flatpickr-day.today{border-color:var(--accent)}
+#calendarHost .flatpickr-day.selected{background:var(--control);color:var(--fg);border:2px solid #e6bc57;font-weight:750}
+#calendarHost .flatpickr-day:hover,#calendarHost .flatpickr-day:focus{background:var(--control);color:var(--fg);border-color:var(--accent)}
+#calendarHost .calendarDot{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:9px;height:9px;border:1px solid #888;border-radius:50%;pointer-events:none}
+.calendarTimeRow p{margin:0;flex:1}
+.calendarTimeRow label{margin:0;min-width:105px;font-size:12px}
+.calendarTimeRow input{margin:2px 0 0;padding:4px;min-height:32px}
+#calendarDayTitle{font-size:15px;text-transform:capitalize;margin:0;flex-shrink:0}
+#calendarResults{margin:0;max-height:min(28dvh,240px);min-height:80px;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;display:flex;flex-direction:column;flex:1 1 auto}
+/* The viewport may shrink, never a celebration row: even long transfer/omission details must fit. */
+#calendarResults button{display:flex;flex:0 0 auto;width:100%;margin:0;height:auto;min-height:44px;max-height:none;text-align:left;white-space:normal;overflow:visible}
+#calendarResults .resultContent{grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;white-space:normal;overflow-wrap:anywhere;min-width:0}
+#calendarResults .entryText,#calendarResults .genericDate,#calendarResults .dateLine{white-space:normal;overflow-wrap:anywhere;min-width:0}
+#calendarError{margin:0;color:var(--muted)}
+#calendarError:empty{display:none}
+.calendarActions{flex-shrink:0}
+#calendarDialog .calendarActions button{width:auto;margin:0;padding:8px}
+
+/* Screen guides are a separate layer, never part of the rendered wallpaper. */
+#guideOverlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;touch-action:none}
+#guideOpen[aria-pressed=true]{border:2px solid #e6bc57}
+.editorBottom{gap:6px;left:10px;right:10px}
+.editorBottom button{flex:1;min-width:0;padding:10px 6px;font-size:14px}
+/* Floating controls reserve no canvas area. */
+#guidePanel{display:block;position:absolute;inset:0;z-index:15;padding:0;overflow:hidden;background:#141414;touch-action:none}
+#guidePanel .guideStage{position:absolute;inset:0;min-height:0;overflow:hidden;touch-action:none}
+#guideTrace{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;touch-action:none;transform-origin:center center;will-change:transform}
+#guideTools{position:absolute;inset:0;z-index:2;pointer-events:none}
+#guideTools .guideTool{position:absolute;transform:translate(-50%,-50%);width:var(--guide-button-width,100px);height:44px;min-height:44px;margin:0;padding:4px 5px;font-size:12px;line-height:1.15;white-space:normal;overflow-wrap:anywhere;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;background:var(--editor);color:var(--editorInk);border:1px solid var(--accent);border-radius:9px;backdrop-filter:blur(4px)}
+#guideTools .guideTool[aria-disabled=true]{opacity:.42}
+#guideTools .guideTool.dragging{z-index:5;opacity:.95;border:2px solid #e6bc57}
+#guideTools #guideSave{font-weight:700}
+#guideStatus{position:absolute;left:12%;right:12%;top:45%;z-index:3;pointer-events:none;background:#000c;color:#fff;text-align:center;padding:8px;border-radius:8px;font-size:13px;margin:0}
+.editorBottom{align-items:flex-start}
+.guideEntry{flex:1;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:4px;pointer-events:none}
+.guideEntry button{width:100%;flex:none}
+.guideVisibility{display:flex;justify-content:center;align-items:center;gap:4px;margin:0;padding:4px 2px;font-size:12px;line-height:1.1;border-radius:6px;background:var(--editor);color:var(--editorInk);pointer-events:auto}
+.guideVisibility input[type=checkbox]{display:inline-block;width:16px;height:16px;margin:0;accent-color:var(--accent)}
+
+/* Reserve only touch initiation at the system navigation edge, not image area. */
+.editorBottom{bottom:max(24px,calc(var(--editor-edge,24px) + 4px),env(safe-area-inset-bottom))}
+#guideTools .guideTool:not(.dragging){transition:left 100ms ease-out,top 100ms ease-out}
+@media (prefers-reduced-motion:reduce){#guideTools .guideTool:not(.dragging){transition:none}}
+
+/* Independent notification settings screen, using the existing liturgical palette. */
+.headerActions{margin-top:8px}.headerActions button{flex:1;text-align:left}
+#notificationScreen{position:fixed;inset:0;z-index:24;background:var(--bg);color:var(--fg);overflow:auto;overscroll-behavior:contain}
+#notificationScreen .heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 12px 8px}#notificationScreen h1{font-size:21px;line-height:1.2}#notificationScreen .heading button{flex-shrink:0;font-size:14px;min-height:44px}
+#notificationScreen .notificationPreview{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--border);border-radius:12px;min-height:64px;overflow-wrap:anywhere}#notificationIcon{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:46px;height:46px;border-radius:12px;font-size:25px;font-weight:700}#notificationIcon[hidden],#notificationDiscPreview[hidden]{display:none}#notificationDiscPreview{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:40px;height:40px;border-radius:50%;border:2px solid #8a8a8a;font-size:22px;font-weight:700}#notificationPreviewTitle{font-size:16px}#notificationPreviewRank{margin-top:4px}#notificationAndroid{width:100%;margin-top:10px}

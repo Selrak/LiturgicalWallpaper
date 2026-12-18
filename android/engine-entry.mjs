@@ -3,7 +3,27 @@ import { Calendar, LiturgicalDayConfig, Romcal, RomcalConfig } from 'romcal-core
 import { France_Paris_Fr } from 'romcal-paris';
 import { resolveAt } from '../romcal-extensions/vespers.mjs';
 
-const config = new RomcalConfig({localizedCalendar: France_Paris_Fr, scope: 'liturgical'});
+// The French national bundle includes a conditional solemnity for the own church.
+// This app has diocesan scope, not the proper of a particular church.
+const inputs = {...France_Paris_Fr.inputs};
+const churchDedication = 'dedication_of_consecrated_churches';
+const louise = 'louise_de_marillac_religious';
+if (__LEGACY_PARIS_AUDIT__) {
+  // Test-only reconstruction of the six-correction bundle; checked against
+  // the original V0.7.2 digest across every definition, day and impediment.
+  const entries = Array.isArray(inputs[louise]) ? inputs[louise] : [inputs[louise]];
+  let restored = false;
+  const legacy = entries.map(input => {
+    if (String(input?.fromCalendarId || '').toLowerCase().replace(/[^a-z]/g,'') !== 'franceparis') return input;
+    restored = true;
+    return {...input, dateDef:{month:3,date:15}};
+  });
+  if (!restored) throw Error('Cannot reconstruct the legacy Paris definition of Louise');
+  inputs[louise] = Array.isArray(inputs[louise]) ? legacy : legacy[0];
+} else {
+  delete inputs[churchDedication];
+}
+const config = new RomcalConfig({localizedCalendar: {...France_Paris_Fr,inputs}, scope: 'liturgical'});
 for (const calendar of config.calendarsDef) calendar.buildAllDefinitions();
 
 export const seasons = Romcal.SEASONS;

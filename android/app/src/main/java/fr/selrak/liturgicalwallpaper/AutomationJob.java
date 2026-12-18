@@ -30,6 +30,7 @@ public final class AutomationJob extends JobService {
         void close(){handler.removeCallbacks(timeout);if(web!=null){web.removeJavascriptInterface("Native");web.destroy();web=null;}}
     }
     @Override public boolean onStartJob(JobParameters p){
+        if(p.getJobId()==LiturgicalNotification.REMINDER){try{LiturgicalNotification.remind(this);}catch(Exception e){AutomationSchedule.log(this,System.currentTimeMillis(),"notification","Rappel : "+e);}return false;}
         if(p.getJobId()==AutomationSchedule.REAL)AutomationSchedule.realRunning=true;
         Run r=new Run(p);runs.put(p.getJobId(),r);
         AutomationSchedule.log(this,r.due,r.test?"test "+r.kind:"réel "+r.kind,"Démarrage du job Android ; "+r.nowDate+" "+r.nowTime);
@@ -48,7 +49,7 @@ public final class AutomationJob extends JobService {
                     if("https".equals(u.getScheme())&&"liturgical.local".equals(u.getHost())&&"GET".equals(q.getMethod())&&(u.getPort()==-1||u.getPort()==443)){
                         try{
                             if("/automation.html".equals(path))return new WebResourceResponse("text/html","UTF-8",getAssets().open("automation.html"));
-                            if("/engine.js".equals(path)||"/model.js".equals(path)||"/automation.js".equals(path))return new WebResourceResponse("application/javascript","UTF-8",getAssets().open(path.substring(1)));
+                            if("/engine.js".equals(path)||"/model.js".equals(path)||"/calendar-model.js".equals(path)||"/automation.js".equals(path))return new WebResourceResponse("application/javascript","UTF-8",getAssets().open(path.substring(1)));
                         }catch(IOException ignored){}
                     }
                     return new WebResourceResponse("text/plain","UTF-8",403,"Forbidden",java.util.Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
@@ -61,7 +62,7 @@ public final class AutomationJob extends JobService {
         final Run r; Bridge(Run r){this.r=r;}
         @JavascriptInterface public String input(){try{return new JSONObject().put("library",r.snapshot).put("date",r.nowDate).put("time",r.nowTime).put("test",r.test).toString();}catch(Exception e){return "{}";}}
         @JavascriptInterface public void failure(String message){handler.post(()->finish(r,"Calcul : "+message,false));}
-        @JavascriptInterface public void complete(String json,String detail){
+        @JavascriptInterface public void complete(String json,String notification,String detail){
             handler.post(()->{
                 if(r.stopped||r.submitted||runs.get(r.p.getJobId())!=r)return;
                 r.submitted=true;r.close();
@@ -73,6 +74,12 @@ public final class AutomationJob extends JobService {
                         if(!r.test&&AutomationSchedule.foreground){message="Interface redevenue active ; aucun écrasement";}
                         else if(!r.snapshot.equals(AutomationSchedule.library(AutomationJob.this))){message="Bibliothèque modifiée pendant le calcul ; nouvelle tentative";retry=true;}
                         else{
+                            // Independently of personal wallpaper safety/availability, the same
+                            // resolved celebration drives the opt-in notification, including explicit tests.
+                            if(LiturgicalNotification.enabled(AutomationJob.this)&&notification!=null&&!"null".equals(notification)){
+                                boolean notified=LiturgicalNotification.publish(AutomationJob.this,notification,"real");
+                                AutomationSchedule.log(AutomationJob.this,r.due,r.test?"notification test":"notification réelle",notified?"Présentation traitée":"Publication non autorisée ou échouée");
+                            }
                             int count=WallpaperStore.forBackground(AutomationJob.this).apply(json,()->{});
                             message=detail+" ; "+count+" écran(s) actualisé(s)";
                         }

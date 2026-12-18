@@ -1,0 +1,8 @@
+{
+  "name": "liturgicalwallpaper-calendar-vendor",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "flatpickr": "4.6.13"
+  }
+}

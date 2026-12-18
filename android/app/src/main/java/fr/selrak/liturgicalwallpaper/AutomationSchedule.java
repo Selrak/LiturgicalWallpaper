@@ -124,6 +124,6 @@ public final class AutomationSchedule {
         }
     }
     public static final class Receiver extends BroadcastReceiver{
-        @Override public void onReceive(Context c,Intent i){ensure(c,true);}
+        @Override public void onReceive(Context c,Intent i){if(Intent.ACTION_BOOT_COMPLETED.equals(i.getAction()))LiturgicalNotification.onBoot(c);else LiturgicalNotification.ensureReminder(c);ensure(c,true);}
     }
 }

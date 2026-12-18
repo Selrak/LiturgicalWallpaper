@@ -17,16 +17,19 @@ const outdir=resolve(here,'app/build/generated/romcalAssets');mkdirSync(outdir,{
 const outfile=resolve(outdir,'engine.js');
 const bundleOptions={
  entryPoints:[resolve(here,'engine-entry.mjs')],bundle:true,format:'iife',
- globalName:'Liturgical',platform:'browser',target:'es2022',
+ globalName:'Liturgical',platform:'browser',target:'es2022',define:{__LEGACY_PARIS_AUDIT__:'false'},
  alias:{'romcal-core':core,'romcal-paris':paris},legalComments:'inline',minify:true,
 };
-function loadBundle(source){
+function loadBundle(source,label){
  const ctx=vm.createContext({console,setTimeout,clearTimeout,Intl,Date});
- vm.runInContext(source,ctx);
+ try { vm.runInContext(source,ctx,{filename:label+'.js',displayErrors:false}); }
+ catch(error){throw new Error(label+': '+error.name+': '+error.message+'\n'+String(error.stack).split('\n').filter(l=>l.length<500).slice(-8).join('\n'));}
  return ctx.Liturgical;
 }
-await esbuild.build({...bundleOptions,outfile});
-const e=loadBundle(readFileSync(outfile,'utf8'));
+await esbuild.build({...bundleOptions,define:{__LEGACY_PARIS_AUDIT__:'false'},outfile});
+const legacyBuild=await esbuild.build({...bundleOptions,define:{__LEGACY_PARIS_AUDIT__:'true'},write:false});
+const legacy=loadBundle(legacyBuild.outputFiles[0].text,'legacy-bundle');
+const e=loadBundle(readFileSync(outfile,'utf8'),'corrected-bundle');
 assert.equal((await e.day('2027-01-03'))[0].id,'epiphany_of_the_lord');
 assert.equal((await e.day('2027-01-04'))[0].id,'genevieve_of_paris_virgin');
 assert.equal((await e.day('2031-09-14'))[0].id,'exaltation_of_the_holy_cross');
@@ -96,7 +99,8 @@ const presentationCases=[
  ['2027-03-26','friday_of_the_passion_of_the_lord',''],
  ['2027-03-27','holy_saturday',''],
  ['2027-03-28','easter_sunday','S'],
- ['2027-03-29',e.day('2027-03-29')[0].id,'S']
+ ['2027-03-29',e.day('2027-03-29')[0].id,'S'],
+ ['2026-11-02','commemoration_of_all_the_faithful_departed','']
 ];
 for(const [date,id,letter] of presentationCases){
  const day=e.day(date).find(d=>d.id===id),definition=defs.find(d=>d.id===id);
@@ -114,6 +118,48 @@ for(let t=Date.UTC(2027,2,29);t<=Date.UTC(2027,3,3);t+=864e5){
 assert.equal(model.decoration(e.at('2027-03-25','17:59').days[0]).letter,'f');
 assert.equal(model.decoration(e.at('2027-03-25','18:00').days[0]).letter,'S');
 console.log('Triduum and Easter octave presentation: catalogue, actual dates and hourly views verified.');
+const {default:calendarModel}=await import('./app/src/main/assets/calendar-model.js');
+const calendarState=model.migrate({});
+for(const [date,time,id,phase] of [
+ ['2026-12-24','17:59',null,'day'],
+ ['2026-12-24','18:00','nativity_of_the_lord','first-vespers'],
+ ['2027-03-25','17:59','holy_thursday','day'],
+ ['2027-03-25','18:00','thursday_of_the_lords_supper','lords-supper'],
+ ['2027-03-27','12:00','holy_saturday','day'],
+ ['2027-03-28','12:00','easter_sunday','day']
+]){
+ const actual=e.at(date,time),mark=calendarModel.marker(calendarState,e,date,time,model);
+ assert.equal(mark.id,actual.days[0].id,date+' '+time);
+ if(id)assert.equal(mark.id,id,date+' '+time);
+ assert.equal(mark.phase,phase,date+' '+time);
+ assert.equal(mark.color,model.decoration(actual.days[0],calendarState).bg);
+}
+assert.equal(calendarModel.marker(calendarState,e,'2026-12-24','18:00',model).color,model.decoration(e.day('2026-12-25')[0],calendarState).bg);
+assert.equal(calendarModel.marker(model.preference(calendarState,'vespers',false),e,'2026-12-24','18:00',model).phase,'day');
+const allSoulsId='commemoration_of_all_the_faithful_departed';
+for(const d of [e.day('2026-11-02').find(d=>d.id===allSoulsId),defs.find(d=>d.id===allSoulsId)]){
+ assert.ok(d);assert.deepEqual(Array.from(d.colors),['PURPLE','BLACK']);assert.equal(model.colorFor(d,calendarState),'BLACK');
+ assert.equal(model.decoration(d,calendarState).bg,'#171717');assert.equal(model.decoration(d,calendarState).letter,'');
+}
+assert.equal(calendarModel.marker(calendarState,e,'2026-11-02','12:00',model).color,'#171717');
+// Verify contextual memorial colors against actual resolved dates, not season guesses.
+for(const [date,id,color] of [
+ ['2026-12-21','peter_canisius_priest','PURPLE'],
+ ['2027-03-17',null,'PURPLE'],
+ ['2026-12-29',null,'WHITE']
+]){
+ const days=e.at(date,'12:00').days,entries=model.datedEntries(days);
+ const raw=days.find(d=>(id?d.id===id:['MEMORIAL','OPTIONAL_MEMORIAL'].includes(d.rank))&&d.colors.length===0);
+ assert.ok(raw,date+' memorial without own liturgical colors');const contextual=entries.find(d=>d.id===raw.id);
+ assert.equal(model.isCommemoration(contextual),true,date);
+ assert.equal(model.colorFor(contextual,calendarState),color,date);
+ assert.equal(model.decoration(contextual,calendarState).letter,'m',date);
+ assert.equal(model.themeColor(calendarState,contextual,contextual),color,date);
+ assert.equal(raw.colors.length,0);assert.equal(raw.commemorationColor,undefined);
+}
+assert.equal(model.colorFor(defs.find(d=>d.id==='peter_canisius_priest'),calendarState),'WHITE');
+assert.equal(model.colorFor(e.day('2027-03-27')[0],calendarState),'NEUTRAL');
+console.log('Calendar markers: actual date/time, Vespers, Triduum, All Souls and preference verified; privileged weekday memorial colors verified.');
 const goldDays=defs.filter(d=>model.isGreatSolemnity(d));
 assert.equal(goldDays.length,5,'great solemnities in catalogue: '+goldDays.map(d=>d.id).join(','));
 const goldState=model.migrate({});
@@ -170,7 +216,7 @@ const boundaryBuild=await esbuild.build({
   }));
  }}],
 });
-const fixture=loadBundle(boundaryBuild.outputFiles[0].text);
+const fixture=loadBundle(boundaryBuild.outputFiles[0].text,'civil-year-boundary');
 const sylvester=(await fixture.upcoming('day:sylvester_i_pope','2021-12-30')).occurrence;
 assert.equal(sylvester.date,'2021-12-31');
 assert.equal(sylvester.moved.date,'2022-01-01');
@@ -180,22 +226,47 @@ assert.equal(fixture.impeded('2022-01-01').find(d=>d.id==='sylvester_i_pope').bl
 console.log('Dates de Paris, omissions, reports, cache et changement d’année civile vérifiés.');
 console.log('Paris/France origin smoke tests OK.');
 console.log('Bundle browser smoke tests OK; '+defs.length+' definitions.');
-// Differential test against the exact V0.7.2 distributed APK.
-const baseline=createHash('sha256');baseline.update(JSON.stringify(e.definitions()));
-let compared=0,evenings=0;
+// Compare the exact historical calendar (digest checked independently) against
+// the two approved changes. No other definition, resolved day or impediment may differ.
+const louise='louise_de_marillac_religious',dedication='dedication_of_consecrated_churches';
+const exclude=new Set([louise,dedication]);
+const unchanged=items=>items.filter(d=>!exclude.has(d.id));
+const same=(a,b,message)=>assert.equal(JSON.stringify(a),JSON.stringify(b),message);
+const oldDefs=legacy.definitions();
+assert.ok(oldDefs.some(d=>d.id===dedication),'Legacy conditional church dedication absent');
+assert.ok(defs.every(d=>d.id!==dedication),'Conditional church dedication leaked into catalogue');
+const oldLouise=oldDefs.find(d=>d.id===louise),newLouise=defs.find(d=>d.id===louise);
+assert.equal(oldLouise.dateDef.month,3);assert.equal(oldLouise.dateDef.date,15);
+assert.equal(newLouise.dateDef.month,5);assert.equal(newLouise.dateDef.date,9);
+assert.equal(newLouise.precedence,oldLouise.precedence);assert.equal(newLouise.name,oldLouise.name);
+same(unchanged(defs),unchanged(oldDefs),'Unrelated definitions changed');
+const baseline=createHash('sha256');baseline.update(JSON.stringify(oldDefs));
+let compared=0,evenings=0,changedDates=0,legacyDedicationDays=0,legacyDedicationBlocked=0;
 for(let t=Date.UTC(2000,0,1);t<Date.UTC(2041,0,1);t+=864e5){
- const date=new Date(t).toISOString().slice(0,10),days=e.day(date);
- baseline.update(JSON.stringify([date,days,e.impeded(date)]));compared++;
+ const date=new Date(t).toISOString().slice(0,10),days=e.day(date),oldDays=legacy.day(date);
+ const blocked=e.impeded(date),oldBlocked=legacy.impeded(date);
+ baseline.update(JSON.stringify([date,oldDays,oldBlocked]));compared++;
+ same(unchanged(days),unchanged(oldDays),date+' unrelated resolved celebrations');
+ same(unchanged(blocked),unchanged(oldBlocked),date+' unrelated impediments');
+ assert.ok(days.every(d=>d.id!==dedication)&&blocked.every(d=>d.id!==dedication),date+' conditional dedication leaked');
+ if(oldDays.some(d=>d.id===dedication))legacyDedicationDays++;
+ if(oldBlocked.some(d=>d.id===dedication))legacyDedicationBlocked++;
+ for(const d of [...days,...blocked])if(d.id===louise)assert.ok(date.endsWith('-05-09'),date+' Louise wrong date');
+ if(JSON.stringify([days,blocked])!==JSON.stringify([oldDays,oldBlocked])){changedDates++;assert.ok(/-(03-15|05-09|10-\d\d)$/.test(date),date+' unexpected changed date');}
  const disabled=e.at(date,'23:59',{enabled:false});
  assert.strictEqual(disabled.days,days,date);assert.equal(disabled.date,date);
- const view=e.at(date,'18:00',{enabled:true});
+ const view=e.at(date,'18:00',{enabled:true}),oldView=legacy.at(date,'18:00',{enabled:true});
+ same([view.date,view.phase,view.reason,unchanged(view.days)],[oldView.date,oldView.phase,oldView.reason,unchanged(oldView.days)],date+' hourly resolution changed');
  assert.ok(view.days.length,date);
  if(view.phase==='first-vespers'){evenings++;assert.strictEqual(view.days,e.day(view.date));assert.notEqual(view.date,date);}
  assert.strictEqual(e.day(date),days,date+' immutable day cache');
 }
 assert.equal(compared,14976);
-assert.equal(baseline.digest('hex'),'f0d67bd6c354d08dbc7b5204f9b9db3c6b106eedc5bcabb7e536290cdc7b2599','V0.7.2 full definitions, days, impediments');
-console.log('V0.7.2 differential: '+compared+' civil dates, definitions and impediments identical; '+evenings+' first-vespers evenings.');
+assert.equal(baseline.digest('hex'),'f0d67bd6c354d08dbc7b5204f9b9db3c6b106eedc5bcabb7e536290cdc7b2599','Exact V0.7.2 baseline reconstructed');
+assert.equal((await e.upcoming('day:'+louise,'2026-01-01')).occurrence.date,'2026-05-09');
+assert.equal((await e.upcoming('day:'+dedication,'2026-01-01')).occurrence,null);
+assert.ok(e.day('2027-06-01').some(d=>d.id==='dedication_of_the_notre_dame_de_paris_cathedral_paris_france'));
+console.log('Paris audit differential: '+compared+' dates; '+changedDates+' changed dates; '+legacyDedicationDays+' legacy selectable dedication days; '+legacyDedicationBlocked+' legacy blocked dedication dates; '+evenings+' first-vespers evenings. Exact historical digest verified, no unrelated differences.');
 const eveningCases=[
  ['2026-12-24','nativity_of_the_lord','first-vespers'],
  ['2023-12-24','nativity_of_the_lord','first-vespers'],
@@ -225,6 +296,8 @@ for(const [date,id,phase] of eveningCases){
  const view=e.at(date,'18:00'),result=model.realPlan(model.migrate({}),view,e);
  assert.equal(result.selected,'day:'+id,date);
  assert.equal(result.phase,phase,date);
+ const notice=model.notificationDetails(model.migrate({}),view,calendarModel,null,result.selected);
+ assert.equal(notice.id,'day:'+id,date);assert.equal(notice.date,view.date,date);assert.equal(notice.bg,model.decoration(model.datedEntries(view.days)[0],model.migrate({})).bg,date);
 }
 console.log('Background real plan tested against resolved reference evenings.');
 // Keep the upstream license with the distributed code.
