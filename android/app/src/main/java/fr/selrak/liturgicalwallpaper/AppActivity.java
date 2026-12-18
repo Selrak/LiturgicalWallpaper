@@ -247,6 +247,8 @@ public class AppActivity extends Activity {
     private JSONObject reconcile() throws Exception {return store.reconcile();}
     private JSONObject checkedRecord(JSONObject q) throws Exception {return store.checkedRecord(q);}
     public final class Bridge {
+        /** Screen to reopen after an icon restart, read once. */
+        @JavascriptInterface public String reopenScreen(){String s=getIntent().getStringExtra("reopen");getIntent().removeExtra("reopen");return s==null?"":s;}
         @JavascriptInterface public void theme(String background,String accent,boolean light){
             if(background==null||accent==null||!background.matches("#[0-9a-fA-F]{6}")||!accent.matches("#[0-9a-fA-F]{6}"))return;
             runOnUiThread(()->{
@@ -458,9 +460,25 @@ public class AppActivity extends Activity {
     @Override protected void onResume(){super.onResume();AutomationSchedule.foreground=true;LiturgicalNotification.ensureReminder(this);AutomationSchedule.ensure(this,false);if(web!=null)web.evaluateJavascript("window.refreshReal && window.refreshReal()",null);}
     @Override protected void onPause(){AutomationSchedule.foreground=false;super.onPause();}
     // The launcher icon changes only while the screen is not visible, otherwise Android would close it.
-    @Override protected void onStart(){super.onStart();LauncherIcon.uiVisible=true;}
+    @Override protected void onStart(){super.onStart();LauncherIcon.uiVisible=true;LauncherIcon.onDeferred=this::requestIconRestart;}
+    /** Changing the launcher alias closes this screen: if the UI is idle, restart it on the same screen right away. */
+    private void requestIconRestart(){runOnUiThread(()->{
+        if(web==null||isFinishing())return;
+        web.evaluateJavascript("window.iconRestartScreen ? window.iconRestartScreen() : ''",value->{
+            String screen=value==null?"":value.replace("\"","");
+            if(screen.isEmpty()||screen.equals("null"))return; // editing: the icon waits until the app is left
+            final android.content.Context app=getApplicationContext();
+            if(!LauncherIcon.applyPendingNow(app))return;
+            android.os.Handler h=new android.os.Handler(android.os.Looper.getMainLooper());
+            h.postDelayed(()->{
+                Intent i=new Intent(app,AppActivity.class).putExtra("reopen",screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                try{app.startActivity(i);}catch(Exception e){AutomationSchedule.log(app,System.currentTimeMillis(),"icône","Réouverture : "+e);}
+            },350);
+            h.postDelayed(()->LiturgicalNotification.repostAfterIconChange(app),900);
+        });
+    });}
     @Override protected void onStop(){
-        LauncherIcon.uiVisible=false;super.onStop();
+        LauncherIcon.uiVisible=false;LauncherIcon.onDeferred=null;super.onStop();
         if(LauncherIcon.applyPending(this)){
             // Let LauncherApps see the new alias before SystemUI reloads the notification icon.
             final android.content.Context app=getApplicationContext();

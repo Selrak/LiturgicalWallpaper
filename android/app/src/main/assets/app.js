@@ -836,6 +836,11 @@ for(const [id,p] of Object.entries(prefControls))$(id).addEventListener('change'
  await update(true);
 });
 $('vespersTime').addEventListener('change',()=>{try{if(commit(M.setVespersTime(state,$('vespersTime').value)))update(true);else showPrefs();}catch(e){showPrefs();status(e.message);}});
+// Screen to reopen if the app may restart now for a launcher icon change; '' while editing or computing.
+window.iconRestartScreen=()=>{
+ if(!ready||draft||pending||busy||menu||picker||guideDraft||calendarOpen())return '';
+ return !$('notificationScreen').hidden?'notification':!$('preferencesDialog').hidden?'preferences':'main';
+};
 window.refreshReal=()=>{if(!ready)return;showNotificationStatus();if(mode!=='real')syncNotification();Native.syncPersonal();if(!calendarOpen()&&!draft&&!pending&&!busy&&!menu&&!picker){if(mode==='real')update(true);else{try{refreshTheme();}catch(e){status(e.message);}if(mode==='direct'&&dateDetails)setNextDate();else if(mode==='date')applyEffective();}}};
 async function init(){try{
  const definitions=await Liturgical.definitions();
@@ -843,6 +848,8 @@ async function init(){try{
  const seasonColors={ADVENT:'PURPLE',CHRISTMAS_TIME:'WHITE',LENT:'PURPLE',PASCHAL_TRIDUUM:'RED',EASTER_TIME:'WHITE',ORDINARY_TIME:'GREEN'};
  all.forEach(entry=>{entry.genericDate=M.genericDate(entry);if(entry.kind)entry.colors=[seasonColors[entry.kind==='season'?entry.id:parents[entry.id]]||'WHITE'];});
  confirmedDirect=all.some(a=>a.key===state.ui.direct&&M.available(state,a.key))?state.ui.direct:null;ready=true;showNotificationStatus();showPrefs();showPersonal();setMode(mode);
+ const reopen=Native.reopenScreen?Native.reopenScreen():'';
+ if(reopen==='notification')openNotification();else if(reopen==='preferences'){showPrefs();$('preferencesDialog').hidden=false;}
 }catch(e){$('today').textContent='Moteur non chargé : '+e.message;status(e.message);}}
 init();
 // Foreground refresh complements the durable Android scheduler; do not touch simulations.

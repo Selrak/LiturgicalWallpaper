@@ -14,10 +14,17 @@ final class LauncherIcon {
     private static final Object LOCK=new Object();
     /** Visible activity: disabling the alias it was launched from makes Android finish it. */
     static volatile boolean uiVisible=false;
+    /** Set by the visible activity: asked to restart itself so the icon can change at once. */
+    static volatile Runnable onDeferred;
     private static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("launcher_icon",Context.MODE_PRIVATE);}
     /** @return true if the launcher icon changed now (not deferred, not already active). */
     static boolean apply(Context c,String alias){synchronized(LOCK){
-        if(uiVisible){prefs(c).edit().putString("pending",alias).commit();return false;}
+        if(uiVisible){
+            boolean fresh=!alias.equals(prefs(c).getString("pending",null))&&!active(c,alias);
+            prefs(c).edit().putString("pending",alias).commit();
+            Runnable restart=onDeferred;if(fresh&&restart!=null)restart.run();
+            return false;
+        }
         prefs(c).edit().remove("pending").commit();
         return switchTo(c,alias);
     }}
@@ -28,6 +35,18 @@ final class LauncherIcon {
         prefs(c).edit().remove("pending").commit();
         return switchTo(c,alias);
     }}
+    /** Applies the pending icon even while visible: the caller restarts its screen. */
+    static boolean applyPendingNow(Context c){synchronized(LOCK){
+        String alias=prefs(c).getString("pending",null);
+        if(alias==null)return false;
+        prefs(c).edit().remove("pending").commit();
+        return switchTo(c,alias);
+    }}
+    private static boolean active(Context c,String alias){
+        int state=c.getPackageManager().getComponentEnabledSetting(new ComponentName(c,c.getPackageName()+"."+alias));
+        if(state==PackageManager.COMPONENT_ENABLED_STATE_ENABLED)return true;
+        return state==PackageManager.COMPONENT_ENABLED_STATE_DEFAULT&&NotificationPolicy.FIXED_ALIAS.equals(alias);
+    }
     private static boolean switchTo(Context c,String alias){try{
         PackageManager pm=c.getPackageManager();String pkg=c.getPackageName();
         PackageInfo info=pm.getPackageInfo(pkg,PackageManager.GET_ACTIVITIES|PackageManager.MATCH_DISABLED_COMPONENTS);

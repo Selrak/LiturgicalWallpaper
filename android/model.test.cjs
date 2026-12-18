@@ -60,6 +60,16 @@ test('every palette color and mark has a launcher alias and an adaptive icon',()
  assert.deepEqual(palette,model);
  for(const [name,[bg]] of Object.entries({WHITE:['#f5f5f5'],RED:['#a82b32'],GREEN:['#287543'],PURPLE:['#724095'],ROSE:['#df9aae'],BLACK:['#171717'],GOLD:['#e4be60']}))assert.ok(Object.values(model).includes(bg),name);
 });
+test('icon restart only from an idle screen, reopening the visible one',()=>{
+ const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'app/src/main/assets/app.js'),'utf8');
+ const start=src.indexOf('window.iconRestartScreen='),end=src.indexOf('window.refreshReal=',start);
+ const screen=(vars,open={})=>{const w={};require('node:vm').runInNewContext(src.slice(start,end),{window:w,ready:true,draft:null,pending:null,busy:false,menu:null,picker:null,guideDraft:null,calendarOpen:()=>false,...vars,
+  $:id=>({hidden:!open[id]})});return w.iconRestartScreen();};
+ assert.equal(screen({}),'main');
+ assert.equal(screen({},{notificationScreen:true}),'notification');
+ assert.equal(screen({},{preferencesDialog:true}),'preferences');
+ for(const v of [{ready:false},{draft:{}},{pending:{}},{busy:true},{menu:{}},{picker:{}},{guideDraft:{}},{calendarOpen:()=>true}])assert.equal(screen(v,{notificationScreen:true}),'');
+});
 test('migrates V0.1 and splits both, explicit screen wins',()=>{let s=M.migrate({'home|season:ADVENT':a,'both|season:ADVENT':b});assert.deepEqual(s.associations['home|season:ADVENT'],a);assert.deepEqual(s.associations['lock|season:ADVENT'],b);s=M.migrate({'both|season:ADVENT':b,'home|season:ADVENT':a});assert.deepEqual(s.associations['home|season:ADVENT'],a);});
 test('persistence round trip with distinct choices',()=>{let s=M.migrate({});s=M.put(s,'home',advent,a);s=M.put(s,'home',wed,b);s=M.put(s,'lock',wed,a);s.ui={mode:'direct',direct:'day:advent_2_wednesday',slot:wed};assert.deepEqual(M.migrate(JSON.parse(JSON.stringify(s))),s);});
 test('draft does not mutate saved record',()=>{let s=M.put(M.migrate({}),'home',advent,a);const draft={...s.associations['home|season:ADVENT']};draft.x=5;assert.equal(s.associations['home|season:ADVENT'].x,.1);});
