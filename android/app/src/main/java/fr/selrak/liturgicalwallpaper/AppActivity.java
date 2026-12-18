@@ -115,9 +115,10 @@ public class AppActivity extends Activity {
                         android.util.AtomicFile saved=guideReferenceFile(p.endsWith("/home")?"home":"lock");
                         return new WebResourceResponse("image/jpeg",null,200,"OK",java.util.Collections.singletonMap("Cache-Control","no-store"),saved.openRead());
                     }
-                    if (p!=null && p.startsWith("/image/")) {
+                    if (p!=null && (p.startsWith("/image/")||p.startsWith("/thumb/"))) {
+                        boolean small=p.startsWith("/thumb/");
                         File f=imageFile(p.substring(7));
-                        Bitmap preview=decode(f,2048);
+                        Bitmap preview=decode(f,small?1280:2048);
                         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
                         try {preview.compress(Bitmap.CompressFormat.JPEG,94,bytes);} finally {preview.recycle();}
                         return new WebResourceResponse("image/jpeg",null,new ByteArrayInputStream(bytes.toByteArray()));
@@ -329,9 +330,15 @@ public class AppActivity extends Activity {
         }
         @JavascriptInterface public boolean save(String json){
             if(json==null||json.length()>2000000)return false;
-            try{JSONObject q=new JSONObject(json);if(q.optInt("version")!=2||q.optJSONObject("associations")==null)return false;}catch(Exception e){return false;}
+            try{JSONObject q=new JSONObject(json);if(q.optInt("version")!=3||q.optJSONObject("associations")==null)return false;}catch(Exception e){return false;}
             synchronized(personalLock){boolean ok=getSharedPreferences("library",MODE_PRIVATE).edit().putString("v2",json).commit();if(ok)AutomationSchedule.ensure(AppActivity.this,false);return ok;}
         }
+        @JavascriptInterface public String loadRotation(){return AutomationSchedule.rotation(AppActivity.this);}
+        /** Real rotation only (Aujourd’hui); also reschedules for an hourly album deadline. */
+        @JavascriptInterface public boolean saveRotation(String json,String due){
+            synchronized(personalLock){boolean ok=AutomationSchedule.saveRotation(AppActivity.this,json,due);if(ok)AutomationSchedule.ensure(AppActivity.this,false);return ok;}
+        }
+        @JavascriptInterface public void pickMany(String method){pickImages(method,true);}
         @JavascriptInterface public void fullscreen(boolean full){runOnUiThread(()->AppActivity.this.fullscreen(full));}
         @JavascriptInterface public String personal(){synchronized(personalLock){return personalState().toString();}}
         @JavascriptInterface public void permission(){
@@ -360,20 +367,7 @@ public class AppActivity extends Activity {
                 storePersonal(s);return true;
             }catch(Exception e){return false;}}
         }
-        @JavascriptInterface public void pick(String method){
-            runOnUiThread(()->{
-                if(picking)return;picking=true;
-                Intent i;
-                if("gallery".equals(method))i=new Intent(Intent.ACTION_PICK).setType("image/*").setPackage("com.sec.android.gallery3d");
-                else if("photo".equals(method)&&android.os.Build.VERSION.SDK_INT>=33)i=new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*");
-                else i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
-                try{startActivityForResult(i,PICK);}
-                catch(Exception e){
-                    try{Intent fallback=android.os.Build.VERSION.SDK_INT>=33&&"gallery".equals(method)?new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*"):new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(fallback,PICK);}
-                    catch(Exception ex){picking=false;emit("onNativeError",ex.toString());}
-                }
-            });
-        }
+        @JavascriptInterface public void pick(String method){pickImages(method,false);}
         @JavascriptInterface public void applyPlan(String json){
             runOnUiThread(() -> {
                 if (web == null || isDestroyed() || isFinishing() || applyPending) return;
@@ -405,6 +399,8 @@ public class AppActivity extends Activity {
                 catch(ActivityNotFoundException|SecurityException unavailable){notificationSettings();}
             }
         });}
+        /** Same presentation as the notification, independent of its activation. */
+        @JavascriptInterface public void widgetUpdate(String json){if(json!=null&&json.length()<4096)LiturgicalWidget.update(AppActivity.this,json);}
         @JavascriptInterface public String automationStatus(){return AutomationSchedule.status(AppActivity.this);}
         @JavascriptInterface public boolean automationTest(String date,String kind,int minutes){
             try{return AutomationSchedule.test(AppActivity.this,date,kind,minutes);}catch(Exception e){return false;}
@@ -412,6 +408,25 @@ public class AppActivity extends Activity {
         @JavascriptInterface public void automationCancel(){AutomationSchedule.cancelTest(AppActivity.this);}
     }
 
+    private Intent multiple(Intent i,boolean many){
+        if(!many)return i;
+        if(MediaStore.ACTION_PICK_IMAGES.equals(i.getAction()))return i.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX,100);
+        return i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+    }
+    private void pickImages(String method,boolean many){
+        runOnUiThread(()->{
+            if(picking)return;picking=true;
+            Intent i;
+            if("gallery".equals(method))i=new Intent(Intent.ACTION_PICK).setType("image/*").setPackage("com.sec.android.gallery3d");
+            else if("photo".equals(method)&&android.os.Build.VERSION.SDK_INT>=33)i=new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*");
+            else i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+            try{startActivityForResult(multiple(i,many),PICK);}
+            catch(Exception e){
+                try{Intent fallback=android.os.Build.VERSION.SDK_INT>=33&&"gallery".equals(method)?new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*"):new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(multiple(fallback,many),PICK);}
+                catch(Exception ex){picking=false;emit("onNativeError",ex.toString());}
+            }
+        });
+    }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
         if(request==PICK_GUIDE){
@@ -439,21 +454,28 @@ public class AppActivity extends Activity {
         }
         if(request!=PICK)return;
         picking=false;
-        if(result!=RESULT_OK||data==null||data.getData()==null){emit("onNativeCancelled","");return;}
-        Uri uri=data.getData();
+        java.util.ArrayList<Uri> uris=new java.util.ArrayList<>();
+        if(result==RESULT_OK&&data!=null){
+            android.content.ClipData clip=data.getClipData();
+            if(clip!=null)for(int k=0;k<clip.getItemCount();k++){Uri u=clip.getItemAt(k).getUri();if(u!=null&&!uris.contains(u))uris.add(u);}
+            else if(data.getData()!=null)uris.add(data.getData());
+        }
+        if(uris.isEmpty()){emit("onNativeCancelled","");return;}
         worker.execute(()->{
-            String id=UUID.randomUUID().toString(); File f=null;
+            // Copy every original unchanged; a picked list is all-or-nothing.
+            java.util.ArrayList<String> ids=new java.util.ArrayList<>();
             try {
-                f=imageFile(id);
-                try(InputStream in=getContentResolver().openInputStream(uri); OutputStream out=new FileOutputStream(f)){
-                    if(in==null)throw new IOException("Image inaccessible");
-                    byte[] buf=new byte[32768]; int n;long size=0;
-                    while((n=in.read(buf))!=-1){size+=n;if(size>MAX_BYTES)throw new IOException("Image supérieure à 60 Mo");out.write(buf,0,n);}
+                for(Uri uri:uris){
+                    try(InputStream in=getContentResolver().openInputStream(uri)){
+                        if(in==null)throw new IOException("Image inaccessible");
+                        ids.add(store.copyImage(in));
+                    }
                 }
-                // Validate decoder support; keep original bytes unchanged.
-                Bitmap check=decode(f,512);check.recycle();
-                emit("onNativePicked",id);
-            } catch(Exception|OutOfMemoryError e){if(f!=null)f.delete();emit("onNativeError",e.toString());}
+                emit("onNativePicked",new org.json.JSONArray(ids).toString());
+            } catch(Exception|OutOfMemoryError e){
+                for(String id:ids){try{imageFile(id).delete();}catch(Exception ignored){}}
+                emit("onNativeError",e.toString());
+            }
         });
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){super.onRequestPermissionsResult(request,permissions,grants);if(request==NOTIFY_PERMISSION&&web!=null)web.evaluateJavascript("window.refreshNotification && window.refreshNotification("+(grants.length>0&&grants[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)+")",null);}

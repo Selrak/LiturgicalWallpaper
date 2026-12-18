@@ -16,12 +16,13 @@ public final class AutomationJob extends JobService {
     private static final String ORIGIN="https://liturgical.local";
     final class Run {
         final JobParameters p; final long due; final String kind,date; final boolean test;
-        final String snapshot,nowDate,nowTime; final Runnable timeout;
+        final String snapshot,rotation,nowDate,nowTime; final Runnable timeout;
         WebView web; volatile boolean stopped=false; boolean submitted=false;
         Run(JobParameters p){
             this.p=p;due=p.getExtras().getLong("due");kind=p.getExtras().getString("kind","réel");date=p.getExtras().getString("date","");
             test=p.getJobId()==AutomationSchedule.TEST;
             snapshot=AutomationSchedule.library(AutomationJob.this);
+            rotation=AutomationSchedule.rotation(AutomationJob.this);
             LocalDateTime now=LocalDateTime.now();
             nowDate=test?date:now.toLocalDate().toString();
             nowTime=test?(kind.equals("midnight")?"00:00":AutomationSchedule.time(AutomationJob.this)):now.toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
@@ -60,9 +61,9 @@ public final class AutomationJob extends JobService {
     }
     public final class Bridge {
         final Run r; Bridge(Run r){this.r=r;}
-        @JavascriptInterface public String input(){try{return new JSONObject().put("library",r.snapshot).put("date",r.nowDate).put("time",r.nowTime).put("test",r.test).toString();}catch(Exception e){return "{}";}}
+        @JavascriptInterface public String input(){try{return new JSONObject().put("library",r.snapshot).put("rotation",r.rotation).put("date",r.nowDate).put("time",r.nowTime).put("test",r.test).toString();}catch(Exception e){return "{}";}}
         @JavascriptInterface public void failure(String message){handler.post(()->finish(r,"Calcul : "+message,false));}
-        @JavascriptInterface public void complete(String json,String notification,String detail){
+        @JavascriptInterface public void complete(String json,String notification,String detail,String rotation,String due){
             handler.post(()->{
                 if(r.stopped||r.submitted||runs.get(r.p.getJobId())!=r)return;
                 r.submitted=true;r.close();
@@ -72,10 +73,13 @@ public final class AutomationJob extends JobService {
                     try{synchronized(WallpaperStore.LOCK){
                         if(r.stopped)return;
                         if(!r.test&&AutomationSchedule.foreground){message="Interface redevenue active ; aucun écrasement";}
-                        else if(!r.snapshot.equals(AutomationSchedule.library(AutomationJob.this))){message="Bibliothèque modifiée pendant le calcul ; nouvelle tentative";retry=true;}
+                        else if(!r.snapshot.equals(AutomationSchedule.library(AutomationJob.this))||!r.rotation.equals(AutomationSchedule.rotation(AutomationJob.this))){message="Bibliothèque modifiée pendant le calcul ; nouvelle tentative";retry=true;}
                         else{
+                            // Real runs only: a test simulates a date and must not move the real rotation.
+                            if(!r.test&&!AutomationSchedule.saveRotation(AutomationJob.this,rotation,due))AutomationSchedule.log(AutomationJob.this,r.due,"rotation","État de rotation non enregistré");
                             // Independently of personal wallpaper safety/availability, the same
                             // resolved celebration drives the opt-in notification, including explicit tests.
+                            if(notification!=null&&!"null".equals(notification))LiturgicalWidget.update(AutomationJob.this,notification);
                             if(LiturgicalNotification.enabled(AutomationJob.this)&&notification!=null&&!"null".equals(notification)){
                                 boolean notified=LiturgicalNotification.publish(AutomationJob.this,notification,"real");
                                 AutomationSchedule.log(AutomationJob.this,r.due,r.test?"notification test":"notification réelle",notified?"Présentation traitée":"Publication non autorisée ou échouée");

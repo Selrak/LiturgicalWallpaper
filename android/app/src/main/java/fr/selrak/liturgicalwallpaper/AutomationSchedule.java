@@ -14,6 +14,18 @@ public final class AutomationSchedule {
         android.content.SharedPreferences p=c.getSharedPreferences("library",Context.MODE_PRIVATE);
         return p.getString("v2",p.getString("v1","{}"));
     }
+    // Real rotation state of the albums, outside the library: simulations never write it.
+    static String rotation(Context c){return c.getSharedPreferences("rotation",Context.MODE_PRIVATE).getString("real","{}");}
+    static long rotationDue(Context c){return c.getSharedPreferences("rotation",Context.MODE_PRIVATE).getLong("due",0L);}
+    static boolean saveRotation(Context c,String json,String due){
+        if(json==null||json.length()>500000||due==null)return false;
+        try{
+            new JSONObject(json);
+            long at=0L;
+            if(!due.isEmpty())at=LocalDateTime.parse(due).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+            return c.getSharedPreferences("rotation",Context.MODE_PRIVATE).edit().putString("real",json).putLong("due",at).commit();
+        }catch(Exception e){return false;}
+    }
     static JSONObject prefs(Context c){
         try{JSONObject ui=new JSONObject(library(c)).optJSONObject("ui");JSONObject p=ui==null?null:ui.optJSONObject("prefs");return p==null?new JSONObject():p;}catch(Exception e){return new JSONObject();}
     }
@@ -22,11 +34,15 @@ public final class AutomationSchedule {
     static long next(Context c){
         ZonedDateTime n=ZonedDateTime.now();
         ZonedDateTime midnight=n.toLocalDate().plusDays(1).atStartOfDay(n.getZone());
+        long best=midnight.toInstant().toEpochMilli();
         if(vespers(c)){
             ZonedDateTime evening=n.toLocalDate().atTime(LocalTime.parse(time(c))).atZone(n.getZone());
-            if(evening.isAfter(n)&&evening.isBefore(midnight))return evening.toInstant().toEpochMilli();
+            if(evening.isAfter(n)&&evening.isBefore(midnight))best=evening.toInstant().toEpochMilli();
         }
-        return midnight.toInstant().toEpochMilli();
+        // Albums rotating every N hours add their next boundary.
+        long rotation=rotationDue(c);
+        if(rotation>n.toInstant().toEpochMilli()&&rotation<best)best=rotation;
+        return best;
     }
     static JobScheduler scheduler(Context c){return c.getSystemService(JobScheduler.class);}
     static boolean schedule(Context c,int id,long due,String kind,String date){
@@ -49,15 +65,16 @@ public final class AutomationSchedule {
                     long prior=old.getExtras().getLong("due");
                     if(prior<=now||prior==due)return;
                 }
-                if(!schedule(c,REAL,due,catchup?"rattrapage":reasonFor(due),""))log(c,due,"réel","Planification refusée");
+                if(!schedule(c,REAL,due,catchup?"rattrapage":reasonFor(c,due),""))log(c,due,"réel","Planification refusée");
             }catch(Exception e){log(c,System.currentTimeMillis(),"réel","Planification : "+e);}
         }
     }
-    static String reasonFor(long due){
+    static String reasonFor(Context c,long due){
+        if(due==rotationDue(c))return "rotation";
         return Instant.ofEpochMilli(due).atZone(ZoneId.systemDefault()).toLocalTime().equals(LocalTime.MIDNIGHT)?"minuit":"vêpres";
     }
     static void nextAfterRun(Context c){
-        synchronized(SCHEDULE_LOCK){try{long due=next(c);if(!schedule(c,REAL,due,reasonFor(due),""))log(c,due,"réel","Planification suivante refusée");}
+        synchronized(SCHEDULE_LOCK){try{long due=next(c);if(!schedule(c,REAL,due,reasonFor(c,due),""))log(c,due,"réel","Planification suivante refusée");}
         catch(Exception e){log(c,System.currentTimeMillis(),"réel","Planification suivante : "+e);}}
     }
     static boolean test(Context c,String date,String kind,int minutes){

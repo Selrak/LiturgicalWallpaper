@@ -7,6 +7,9 @@ const parents={CHRISTMAS_OCTAVE:'CHRISTMAS_TIME',DAYS_BEFORE_EPIPHANY:'CHRISTMAS
 let state,personal={},ready=false,confirmedDirect=null,personalEpoch=0,applying=false,queuedPlan=false;
 try{state=M.migrate(JSON.parse(Native.load()));}catch(e){state=M.migrate({});}
 try{personal=JSON.parse(Native.personal())||{};}catch{}
+// Real album rotation (Aujourd’hui only); simulations read it without moving it.
+let rotation={},rotationDue='';
+try{rotation=JSON.parse(Native.loadRotation())||{};}catch{}
 let mode=['real','date','direct'].includes(state.ui.mode)?state.ui.mode:'real',all=[],current=[],choices=[],selected=null,epoch=0,renderEpoch=0,busy=false,pending=null,draft=null,menu=null,picker=null,editorImage=null,imageEpoch=0;
 const [sw,sh]=Native.screen().split('x').map(Number);
 const canvas=$('editorCanvas'),ctx=canvas.getContext('2d');canvas.width=sw;canvas.height=sh;
@@ -72,8 +75,8 @@ function appendEntry(list,entry,idFragments=[],direct=false,options=null){
   if(entry.moved){addDetail(content,'Date initiale · '+formatDate(entry.moved.date),'dateLine');if(entry.moved.blocker)addDetail(content,'Empêchée par '+entry.moved.blocker,'dateLine');}
  }
  if(entry.blocked){
-  if(entry.blocked.blocker)addDetail(content,'Empêchée par : '+entry.blocked.blocker,'dateLine');
-  addDetail(content,entry.blocked.destination?(entry.blocked.provisional?'Report prévu au : ':'Reportée au : ')+formatDate(entry.blocked.destination):'Omise','dateLine');
+  if(entry.blocked.blocker)addDetail(content,(entry.kind?'Empêché par : ':'Empêchée par : ')+entry.blocked.blocker,'dateLine');
+  if(!entry.kind)addDetail(content,entry.blocked.destination?(entry.blocked.provisional?'Report prévu au : ':'Reportée au : ')+formatDate(entry.blocked.destination):'Omise','dateLine');
  }
  if(idFragments.length)appendReason(content,entry.id,idFragments);
  button.append(content);
@@ -174,7 +177,7 @@ function instant(date,time){
 }
 function refreshTheme(apply=true){
  const now=instant(dateNow(),timeNow());
- realDay=M.todayChoice(contextualEntries(now.days),state.ui,now.contextKey);
+ realDay=M.todayChoice(M.blockSeasons(contextualEntries(now.days),Liturgical.impeded(now.date),now.days),state.ui,now.contextKey);
  if(apply)applyTheme();
 }
 function contextualEntries(days){
@@ -190,9 +193,9 @@ function contextualEntries(days){
  return output;
 }
 function buildDatedContext(date,time,showBlocked){
- const view=instant(date,time),days=view.days;
- return {date:view.contextKey,civilDate:date,effectiveDate:view.date,phase:view.phase,reason:view.reason,days,entries:contextualEntries(days),
-  blocked:showBlocked?Liturgical.impeded(view.date).map(d=>({...d,key:'day:'+d.id})):[]};
+ const view=instant(date,time),days=view.days,impeded=Liturgical.impeded(view.date);
+ return {date:view.contextKey,civilDate:date,effectiveDate:view.date,phase:view.phase,reason:view.reason,days,entries:M.blockSeasons(contextualEntries(days),impeded,days),
+  blocked:showBlocked?impeded.map(d=>({...d,key:'day:'+d.id})):[]};
 }
 function renderDatedEntries(context,container,buttons,choice,choose){
  const list=document.createDocumentFragment(),options={buttons,choose};
@@ -226,7 +229,7 @@ function present(d,apply=false){
  }
  if(d)writeDisplayName($('imageTarget'),d);else $('imageTarget').textContent='Choisir un élément dans la liste.';
  if(mode!=='direct')renderDated();
- renderPreviews();remember();syncNotification();if(apply)applyEffective();
+ syncRotation();renderPreviews();remember();syncNotification();if(apply)applyEffective();
 }
 function chooseDated(key){
  if(busy||!datedContext)return;
@@ -249,7 +252,8 @@ async function update(apply=false){
   }
   const date=mode==='real'?dateNow():$('date').value;if(!date)return;
   const time=mode==='real'?timeNow():$('time').value;
-  const context=buildDatedContext(date,time,mode==='date');if(turn!==epoch)return;
+  // Impeded celebrations are listed in Aujourd’hui too (user decision of 18/12/2026), greyed and inactive.
+  const context=buildDatedContext(date,time,true);if(turn!==epoch)return;
   datedContext=context;
   const saved=state.ui[mode==='real'?'realChoice':'dateChoice'];
   const legacy=context.phase==='day'&&state.ui.mode===mode&&!saved&&state.ui.optional?'day:'+state.ui.optional:null;
@@ -324,6 +328,7 @@ function openCalendar(){
 }
 function closeCalendar(){
  if(!calendarDraft)return;
+ resetCalendarSwipe();
  if(calendarPicker){calendarPicker.destroy();calendarPicker=null;}
  calendarDraft=null;calendarMarkers.clear();calendarButtons.clear();
  $('calendarResults').replaceChildren();$('calendarDialog').hidden=true;$('mainView').inert=false;
@@ -338,6 +343,72 @@ function confirmCalendar(){
  $('date').value=d.date;$('time').value=d.time;
  closeCalendar();syncCalendarDateLabel();update(true);
 }
+// Swipe over the days to change month (left or up = next). A strip of three month grids follows
+// the finger, so both months are visible with their border under the finger; release settles on one.
+let calendarSwipe=null,calendarSwipeClick=false;
+const calendarDays=()=>$('calendarHost').querySelector('.flatpickr-days');
+function monthSnapshot(offset){
+ calendarPicker.changeMonth(offset);const grid=calendarDays().querySelector('.dayContainer').cloneNode(true);calendarPicker.changeMonth(-offset);
+ return grid;
+}
+function startCalendarStrip(s){
+ const days=calendarDays();if(!days)return;
+ const w=days.clientWidth,h=days.clientHeight,real=days.querySelector('.dayContainer');
+ const frame=document.createElement('div');frame.className='calendarStrip';
+ const strip=document.createElement('div');strip.className='calendarStripTrack'+(s.axis==='y'?' vertical':'');
+ for(const grid of [monthSnapshot(-1),real.cloneNode(true),monthSnapshot(1)]){
+  const panel=document.createElement('div');panel.className='calendarStripPanel';panel.style.width=w+'px';panel.style.height=h+'px';panel.append(grid);strip.append(panel);
+ }
+ frame.append(strip);days.append(frame);real.style.visibility='hidden';
+ s.strip={frame,strip,real,size:s.axis==='x'?w:h};
+}
+function placeCalendarStrip(s,d,animate){
+ const t=s.strip;if(!t)return;
+ t.strip.style.transition=animate?'transform .2s ease-out':'none';
+ const offset=-t.size+Math.max(-t.size,Math.min(t.size,d));
+ t.strip.style.transform=s.axis==='x'?'translateX('+offset+'px)':'translateY('+offset+'px)';
+}
+// Remove a strip left by a gesture whose end was never delivered (finger lifted elsewhere).
+function resetCalendarSwipe(){
+ const s=calendarSwipe;calendarSwipe=null;
+ if(s?.strip){s.strip.frame.remove();s.strip.real.style.visibility='';}
+}
+$('calendarHost').addEventListener('pointerdown',e=>{
+ if(!calendarPicker||!e.isPrimary||!e.target.closest('.flatpickr-days'))return;
+ if(calendarSwipe&&!calendarSwipe.settling)resetCalendarSwipe();
+ if(calendarSwipe)return;
+ calendarSwipe={id:e.pointerId,x:e.clientX,y:e.clientY,axis:null,strip:null};calendarSwipeClick=false;
+});
+$('calendarHost').addEventListener('pointermove',e=>{
+ const s=calendarSwipe;if(!s||s.id!==e.pointerId||s.settling)return;
+ const dx=e.clientX-s.x,dy=e.clientY-s.y;
+ if(!s.axis&&Math.hypot(dx,dy)>10){
+  s.axis=Math.abs(dx)>=Math.abs(dy)?'x':'y';calendarSwipeClick=true;
+  // Keep receiving the gesture when the finger leaves the grid or the screen.
+  try{$('calendarHost').setPointerCapture(e.pointerId);}catch{}
+  startCalendarStrip(s);
+ }
+ if(s.axis)placeCalendarStrip(s,s.axis==='x'?dx:dy,false);
+});
+function endCalendarSwipe(e,cancel){
+ const s=calendarSwipe;if(!s||s.id!==e.pointerId||s.settling)return;
+ if(!s.strip){calendarSwipe=null;return;}
+ const d=s.axis==='x'?e.clientX-s.x:e.clientY-s.y,dir=!cancel&&Math.abs(d)>Math.min(60,s.strip.size*.25)?(d<0?1:-1):0;
+ s.settling=true;placeCalendarStrip(s,-dir*s.strip.size,true);
+ const finish=()=>{
+  if(calendarSwipe!==s)return;calendarSwipe=null;
+  s.strip.frame.remove();s.strip.real.style.visibility='';
+  if(dir&&calendarPicker)calendarPicker.changeMonth(dir);
+ };
+ s.strip.strip.addEventListener('transitionend',finish,{once:true});setTimeout(finish,260);
+}
+$('calendarHost').addEventListener('pointerup',e=>endCalendarSwipe(e,false));
+$('calendarHost').addEventListener('pointercancel',e=>endCalendarSwipe(e,true));
+$('calendarHost').addEventListener('lostpointercapture',e=>endCalendarSwipe(e,false));
+// A swipe must not also select the day under the finger.
+$('calendarHost').addEventListener('click',e=>{if(calendarSwipeClick){e.preventDefault();e.stopImmediatePropagation();calendarSwipeClick=false;}},true);
+// Only the click that immediately follows a swipe is ignored.
+$('calendarHost').addEventListener('pointerup',()=>{if(calendarSwipeClick)setTimeout(()=>{calendarSwipeClick=false;},350);});
 $('openCalendar').addEventListener('click',openCalendar);
 $('calendarCancel').addEventListener('click',closeCalendar);
 $('calendarConfirm').addEventListener('click',confirmCalendar);
@@ -405,11 +476,36 @@ for(const type of ['pointerup','pointercancel','lostpointercapture'])resultList.
 resultList.addEventListener('click',e=>{if(suppressListClick&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation();suppressListClick=false;}},{capture:true});
 function slotName(k){return choices.find(a=>a.key===k)?.name||k;}
 function paint(c,image,r){
- const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);
+ const g=c.getContext('2d');g.imageSmoothingQuality='high';g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);
  if(!image||!r)return;const s=Math.max(c.width/image.naturalWidth,c.height/image.naturalHeight)*r.z,w=image.naturalWidth*s,h=image.naturalHeight*s;
  g.drawImage(image,c.width*(.5+r.x)-w/2,c.height*(.5+r.y)-h/2,w,h);
 }
-function inheritedFor(screen){return M.inheritedImage(state,screen,chain(),slotKey());}
+function inheritedFor(screen){return M.fallbackSource(state,screen,chain(),slotKey(),rotation);}
+// Real deadlines only: the key of each deadline makes repeated calls harmless.
+function rotationContext(){
+ if(mode!=='real'||!datedContext)return null;
+ return {litDate:datedContext.effectiveDate,civilDate:dateNow(),time:timeNow()};
+}
+function syncRotation(){
+ const ctx=rotationContext();if(!ctx||!selected||!choices.length)return;
+ const next=M.rotate(state,rotation,chain(),ctx),due=M.nextDue(state,chain(),ctx)||'';
+ if(JSON.stringify(next)===JSON.stringify(rotation)&&due===rotationDue)return;
+ try{if(Native.saveRotation(JSON.stringify(next),due)){rotation=next;rotationDue=due;}else status('État de rotation non enregistré.');}catch(e){status('Rotation : '+e.message);}
+}
+const badgeIcons={
+ album:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><rect x="7.5" y="2.5" width="14" height="14" rx="2"/><rect x="2.5" y="7.5" width="14" height="14" rx="2" fill="#000"/><path d="M4.5 19.5l4-5 3 3.5 2-2.2 2.5 3.7z" fill="#fff" stroke="none"/></svg>',
+ hours:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
+ daily:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+ occurrence:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#fff"/><path d="M9 6.5h7v2.4h-4.4v2.6h3.8v2.3h-3.8v4.7H9z" fill="#111"/></svg>',
+ random:'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h3.5c4.5 0 6.5 12 11 12H21M3 18h3.5c4.5 0 6.5-12 11-12H21M18 3l3 3-3 3M18 15l3 3-3 3"/></svg>'
+};
+// Indicators only, never a liturgical rank: nothing for a single photo or the fixed mode frequency.
+function showBadges(el,album){
+ const many=!!album&&album.photos.length>1;el.hidden=!many;el.replaceChildren();if(!many)return;
+ const parts=['album'];if(album.mode!=='fixed'){parts.push(album.mode);if(album.order==='random')parts.push('random');}
+ for(const p of parts){const s=document.createElement('span');s.innerHTML=badgeIcons[p];el.append(s.firstChild);if(p==='hours'){const b=document.createElement('b');b.textContent=album.hours+'h';el.append(b);}}
+ el.setAttribute('aria-label','Album de '+album.photos.length+' photos');
+}
 function previewAvailability(screen,cap){
  const slot=slotKey();
  $('edit'+cap).disabled=busy||!slot;
@@ -422,15 +518,18 @@ function previewAvailability(screen,cap){
 function renderPreviews(){
  const turn=++renderEpoch,slot=slotKey();
  for(const screen of M.screens){
-  const cap=screen==='home'?'Home':'Lock',c=$(screen+'Canvas'),r=state.associations[M.key(screen,slot)];
+  const cap=screen==='home'?'Home':'Lock',c=$(screen+'Canvas'),ownAlbum=slot?M.album(state,screen,slot):null,broken=M.broken(ownAlbum);
+  // An album with every photo hidden is in error: shown with a warning, skipped by the fallback rules.
+  const own=broken?{album:ownAlbum,record:(({id,x,y,z})=>({id,x,y,z}))(ownAlbum.photos[0])}:slot?M.find(state,screen,[slot],rotation):null,r=own?.record;
+  showBadges($(screen+'Badges'),own?.album);$(screen+'Warning').hidden=!broken;
   c.width=240;c.height=Math.round(240*sh/sw);paint(c,null,null);
   previewAvailability(screen,cap);
   $(screen+'Empty').hidden=!!r;
   if(r){const i=new Image();i.onload=()=>{if(turn===renderEpoch)paint(c,i,r)};i.onerror=()=>{if(turn===renderEpoch){$(screen+'Empty').hidden=false;$(screen+'Empty').textContent='Image indisponible';}};i.src='/image/'+r.id;}else $(screen+'Empty').textContent='Aucun';
   const effective=M.effectiveImage(state,screen,chain());
-  $(screen+'Effective').textContent=(!M.enabled(state,screen)?'Désactivé · fond personnel':effective?(effective.slot===slot?'Image propre':'Fond de repli : '+slotName(effective.slot)):M.pref(state,'missing')&&slot?'Fond manquant · PIP':'Fond personnel');
+  $(screen+'Effective').textContent=(broken?'⚠ Album inactif (toutes les photos masquées) · ':'')+(inheritedFor(screen)?.broken?'⚠ Repli « '+slotName(inheritedFor(screen).slot)+' » inactif (toutes les photos masquées) · ':'')+(!M.enabled(state,screen)?'Désactivé · fond personnel':effective?(effective.slot===slot?'Image propre':'Fond de repli : '+slotName(effective.slot)):M.pref(state,'missing')&&slot?'Fond manquant · PIP':'Fond personnel');
   const fallback=inheritedFor(screen),fc=$('fallback'+cap+'Canvas'),empty=$('fallback'+cap+'Empty');
-  $('fallback'+cap).hidden=!fallback;
+  $('fallback'+cap).hidden=!fallback;showBadges($('fallback'+cap+'Badges'),fallback?.album);$('fallback'+cap+'Warning').hidden=!fallback?.broken;
   empty.hidden=true;fc.width=240;fc.height=Math.round(240*sh/sw);paint(fc,null,null);
   if(fallback){
    const image=new Image();
@@ -441,22 +540,170 @@ function renderPreviews(){
   $('use'+cap).checked=M.enabled(state,screen);
  }
 }
-function setBusy(v){busy=v;$('mainView').classList.toggle('busy',v);for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','openCalendar','search','preferences','notificationOpen','prefMissing','prefTraditional','prefSubdivisions','prefGold','prefThemeSelection','prefVespers','vespersTime','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;$('vespersTime').disabled=v||!M.pref(state,'vespers');}
+function setBusy(v){busy=v;$('mainView').classList.toggle('busy',v);for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','openCalendar','search','preferences','notificationOpen','prefMissing','prefTraditional','prefSubdivisions','prefGold','prefThemeSelection','prefVespers','captionOpen','vespersTime','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;$('vespersTime').disabled=v||!M.pref(state,'vespers');}
 function openFor(screen,slot=slotKey()){
  if(busy||!slot)return;
- const r=state.associations[M.key(screen,slot)];
  const dest={screen,slot,personal:false};
- if(r){menu=dest;$('editMenuTitle').textContent=slot===slotKey()?'Image associée':'Fond de repli : '+slotName(slot);$('editMenu').hidden=false;}else openPicker(dest);
+ if(M.album(state,screen,slot))openAlbum(dest);else openPicker(dest,false,true);
 }
-function openPicker(dest,replace=false){picker={dest,replace};$('picker').hidden=false;}
+function openPicker(dest,replace=false,many=false){picker={dest,replace,many};$('picker').hidden=false;}
 function closePicker(){$('picker').hidden=true;picker=null;}
 $('cancelPicker').addEventListener('click',closePicker);
-$('cancelMenu').addEventListener('click',()=>{$('editMenu').hidden=true;menu=null});
-$('editExisting').addEventListener('click',()=>{const d=menu;$('editMenu').hidden=true;menu=null;if(d)openEditor(d,state.associations[M.key(d.screen,d.slot)]);});
-$('newImage').addEventListener('click',()=>{const d=menu;$('editMenu').hidden=true;menu=null;if(d)openPicker(d);});
 document.querySelectorAll('[data-picker]').forEach(b=>b.addEventListener('click',()=>{
- if(!picker||busy)return;pending=picker;closePicker();setBusy(true);Native.pick(b.dataset.picker);
+ if(!picker||busy)return;pending=picker;closePicker();setBusy(true);if(pending.many)Native.pickMany(b.dataset.picker);else Native.pick(b.dataset.picker);
 }));
+// Album screen: settings, selection (short press) and reordering (long press, then drag).
+let albumSelection=new Set(),albumDrag=null,albumEpoch=0,albumMulti=false;
+const screenNames={home:'Accueil',lock:'Verrouillage'};
+function setAlbumMulti(on){albumMulti=on;if(!on)albumSelection=new Set();refreshAlbumState();}
+function openAlbum(dest){
+ menu=dest;albumSelection=new Set();albumMulti=false;$('albumStatus').textContent='';
+ $('mainView').inert=true;$('albumScreen').hidden=false;renderAlbum();
+}
+function closeAlbum(){
+ if(!menu)return;menu=null;albumDrag=null;$('albumScreen').hidden=true;$('mainView').inert=false;
+ renderPreviews();applyEffective();
+}
+function thumb(item,photo){const c=document.createElement('canvas');c.width=9;c.height=Math.round(9*sh/sw);item.append(c);item.thumbPhoto=photo;}
+// Draw at the real device resolution once the grid is laid out: a fixed small canvas looked blurry.
+function paintThumbs(){
+ const turn=albumEpoch,ratio=window.devicePixelRatio||1;
+ for(const item of $('albumGrid').querySelectorAll('.albumItem')){
+  const c=item.querySelector('canvas'),photo=item.thumbPhoto,w=Math.max(1,Math.round(c.getBoundingClientRect().width*ratio));
+  c.width=w;c.height=Math.round(w*sh/sw);
+  // Decoded thumbnails are kept (bounded): a re-render paints at once instead of flashing black.
+  const cached=thumbCache.get(photo.id);
+  if(cached){thumbCache.delete(photo.id);thumbCache.set(photo.id,cached);paint(c,cached,photo);continue;}
+  paint(c,null,null);
+  const i=new Image();i.onload=()=>{thumbCache.set(photo.id,i);while(thumbCache.size>80)thumbCache.delete(thumbCache.keys().next().value);if(turn===albumEpoch)paint(c,i,photo);};i.src='/thumb/'+photo.id;
+ }
+}
+const thumbCache=new Map();
+function renderAlbum(){
+ const d=menu;if(!d)return;
+ const album=M.album(state,d.screen,d.slot);
+ if(!album){closeAlbum();return;}
+ ++albumEpoch;
+ $('albumTitle').textContent='Album · '+screenNames[d.screen];
+ $('albumTarget').textContent=slotName(d.slot)+(d.slot!==slotKey()?' · fond de repli':'');
+ $('albumMode').value=album.mode;$('albumHours').value=String(album.hours);$('albumOrder').value=album.order;
+ const many=album.photos.length>1;
+ $('albumHours').hidden=$('albumHoursLabel').hidden=album.mode!=='hours';
+ $('albumOrder').hidden=$('albumOrderLabel').hidden=album.mode==='fixed';
+ const current=M.currentPhoto(album,rotation[M.key(d.screen,d.slot)]);
+ $('albumInfo').textContent=M.broken(album)?'⚠ Toutes les photos sont masquées : l’album est inactif. Le fond de repli, le PIP ou le fond personnel s’applique à sa place.':many&&album.mode!=='fixed'?'La rotation réelle avance seulement aux échéances d’Aujourd’hui ; les simulations montrent la photo en cours. Les photos masquées restent dans l’album mais sont sautées.':'';
+ $('albumInfo').classList.toggle('albumError',M.broken(album));
+ const list=document.createDocumentFragment();
+ for(const [n,p] of album.photos.entries()){
+  const item=document.createElement('div');item.className='albumItem';item.dataset.pid=p.pid;item.setAttribute('role','option');
+  item.classList.toggle('selected',albumSelection.has(p.pid));item.setAttribute('aria-selected',String(albumSelection.has(p.pid)));
+  thumb(item,p);
+  // Fixed mode: hidden marks are kept for a later rotation, but not shown.
+  if(p.skip&&album.mode!=='fixed'){item.classList.add('skipped');const eye=document.createElement('span');eye.className='albumSkipped';eye.innerHTML=skipIcon;item.append(eye);item.setAttribute('aria-label','Masquée dans la rotation');}
+  const num=document.createElement('span');num.className='albumNumber';num.textContent=String(n+1);item.append(num);
+  if(p.pid===current?.pid){const m=document.createElement('span');m.className='albumMark';m.textContent=album.mode==='fixed'||!many?'Image fixe':'En cours';item.append(m);}
+  list.append(item);
+ }
+ $('albumGrid').replaceChildren(list);paintThumbs();refreshAlbumState();
+}
+// Selection changes touch classes only: no rebuild, no repaint of the thumbnails.
+function refreshAlbumState(){
+ const d=menu,album=d&&M.album(state,d.screen,d.slot);if(!album)return;
+ const many=album.photos.length>1;
+ for(const item of $('albumGrid').querySelectorAll('.albumItem')){const on=albumSelection.has(item.dataset.pid);item.classList.toggle('selected',on);item.setAttribute('aria-selected',String(on));}
+ $('albumGrid').classList.toggle('multi',albumMulti);
+ $('albumMultiBar').hidden=!albumMulti;$('albumCount').textContent=albumSelection.size+' sélectionnée'+(albumSelection.size>1?'s':'');
+ $('albumHint').textContent=albumMulti?'Toucher : cocher ou décocher. Appui long puis glisser : réordonner.':'Toucher : sélectionner une photo. Appui long : sélection multiple. Appui long puis glisser : réordonner.';
+ for(const id of [...albumSelection])if(!album.photos.some(p=>p.pid===id))albumSelection.delete(id);
+ $('albumFrame').disabled=albumSelection.size!==1;$('albumRemove').disabled=!albumSelection.size;
+ $('albumFixed').hidden=album.mode!=='fixed'||!many;$('albumFixed').disabled=albumSelection.size!==1;
+ const chosen=album.photos.filter(p=>albumSelection.has(p.pid));
+ $('albumSkip').hidden=album.mode==='fixed';$('albumSkip').disabled=!chosen.length;$('albumSkip').textContent=chosen.length&&chosen.every(p=>p.skip)?'Montrer':'Masquer';
+}
+function albumCommit(next,message){
+ if(!commit(next)){$('albumStatus').textContent='Échec de sauvegarde. Réessayer.';return false;}
+ $('albumStatus').textContent=message||'';renderAlbum();return true;
+}
+$('albumClose').addEventListener('click',closeAlbum);
+$('albumDone').addEventListener('click',()=>setAlbumMulti(false));
+const skipIcon='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18" stroke-width="2.4"/></svg>';
+$('albumSkip').addEventListener('click',()=>{
+ const d=menu,album=d&&M.album(state,d.screen,d.slot);if(!album||!albumSelection.size)return;
+ const chosen=album.photos.filter(p=>albumSelection.has(p.pid)),skip=!chosen.every(p=>p.skip);
+ albumCommit(M.setSkip(state,d.screen,d.slot,[...albumSelection],skip),skip?'Photo'+(chosen.length>1?'s':'')+' masquée'+(chosen.length>1?'s':'')+' dans la rotation.':'Photo'+(chosen.length>1?'s':'')+' de nouveau montrée'+(chosen.length>1?'s':'')+' dans la rotation.');
+});
+for(const id of ['albumMode','albumHours','albumOrder'])$(id).addEventListener('change',()=>{
+ const d=menu;if(!d)return;
+ try{albumCommit(M.configure(state,d.screen,d.slot,{mode:$('albumMode').value,hours:Number($('albumHours').value),order:$('albumOrder').value}),'Réglage enregistré.');}catch(e){$('albumStatus').textContent=e.message;renderAlbum();}
+});
+$('albumAdd').addEventListener('click',()=>{if(menu&&!busy)openPicker(menu,false,true);});
+$('albumFrame').addEventListener('click',()=>{
+ const d=menu,album=d&&M.album(state,d.screen,d.slot);if(!album||albumSelection.size!==1)return;
+ const p=album.photos.find(x=>albumSelection.has(x.pid));if(p)openEditor({...d,pid:p.pid},p);
+});
+$('albumFixed').addEventListener('click',()=>{
+ const d=menu;if(!d||albumSelection.size!==1)return;
+ try{albumCommit(M.configure(state,d.screen,d.slot,{fixed:[...albumSelection][0]}),'Image fixe choisie.');}catch(e){$('albumStatus').textContent=e.message;}
+});
+$('albumRemove').addEventListener('click',()=>{
+ const d=menu,album=d&&M.album(state,d.screen,d.slot);if(!album||!albumSelection.size)return;
+ const every=albumSelection.size>=album.photos.length;
+ const shared=d.slot!==slotKey()?' Les autres célébrations utilisant ce fond de repli seront aussi affectées.':'';
+ if(!confirm((every?'Retirer toutes les photos ? L’album sera supprimé et le fond de repli, le PIP ou le fond personnel sera utilisé.':'Retirer '+albumSelection.size+' photo'+(albumSelection.size>1?'s':'')+' de l’album ?')+shared+' Les images originales restent conservées.'))return;
+ const next=M.removePhotos(state,d.screen,d.slot,[...albumSelection]);albumSelection=new Set();
+ albumCommit(next,'Photos retirées. Images originales conservées.');
+});
+const albumGrid=$('albumGrid');
+function albumIndexAt(x,y){
+ let best=-1,dist=Infinity;
+ [...albumGrid.querySelectorAll('.albumItem')].forEach((el,i)=>{const r=el.getBoundingClientRect(),dx=x-(r.left+r.width/2),dy=y-(r.top+r.height/2),dd=dx*dx+dy*dy;if(dd<dist){dist=dd;best=i;}});
+ return best;
+}
+albumGrid.addEventListener('pointerdown',e=>{
+ const item=e.target.closest('.albumItem');if(!item||!e.isPrimary||albumDrag)return;
+ const start={pointer:e.pointerId,item,x:e.clientX,y:e.clientY,active:false,moved:false};
+ start.timer=setTimeout(()=>{
+  if(albumDrag!==start||start.moved)return;start.active=true;item.classList.add('dragging');try{item.setPointerCapture(start.pointer);}catch{}if(navigator.vibrate)navigator.vibrate(15);
+  // Announce the multiple selection at once; the first movement withdraws it (reordering instead).
+  start.preview=!albumMulti||!albumSelection.has(item.dataset.pid);
+  if(start.preview){albumGrid.classList.add('multi');start.wasSelected=item.classList.contains('selected');item.classList.add('selected');}
+ },450);
+ albumDrag=start;
+});
+albumGrid.addEventListener('pointermove',e=>{
+ const d=albumDrag;if(!d||d.pointer!==e.pointerId)return;
+ if(!d.active){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>10){d.moved=true;clearTimeout(d.timer);}return;}
+ if(!d.dragged&&Math.hypot(e.clientX-d.x,e.clientY-d.y)>10){
+  d.dragged=true;
+  if(d.preview){albumGrid.classList.toggle('multi',albumMulti);if(!d.wasSelected)d.item.classList.remove('selected');}
+ }
+ const items=[...albumGrid.querySelectorAll('.albumItem')],from=items.indexOf(d.item),to=albumIndexAt(e.clientX,e.clientY);
+ if(to>=0&&to!==from)albumGrid.insertBefore(d.item,to>from?items[to].nextSibling:items[to]);
+});
+// While dragging, keep the browser from turning the gesture into a scroll.
+albumGrid.addEventListener('touchmove',e=>{if(albumDrag?.active)e.preventDefault();},{passive:false});
+function endAlbumPointer(e,cancel){
+ const d=albumDrag;if(!d||d.pointer!==e.pointerId)return;
+ albumDrag=null;clearTimeout(d.timer);
+ const m=menu,album=m&&M.album(state,m.screen,m.slot);if(!album)return;
+ const pid=d.item.dataset.pid;
+ if(d.active){
+  d.item.classList.remove('dragging');
+  const from=album.photos.findIndex(p=>p.pid===pid),to=[...albumGrid.querySelectorAll('.albumItem')].indexOf(d.item);
+  // Long press released in place: enter multiple selection with this photo checked.
+  if(!cancel&&!d.dragged){if(!albumMulti)albumSelection=new Set(albumSelection);albumMulti=true;albumSelection.add(pid);refreshAlbumState();return;}
+  if(cancel||from<0||to<0||from===to){renderAlbum();return;}
+  albumCommit(M.movePhoto(state,m.screen,m.slot,from,to),'Ordre enregistré.');return;
+ }
+ if(cancel||d.moved)return;
+ // Single mode: a tap replaces the selection (tap again to clear); multiple mode: toggle.
+ if(albumMulti){if(albumSelection.has(pid))albumSelection.delete(pid);else albumSelection.add(pid);}
+ else albumSelection=albumSelection.has(pid)&&albumSelection.size===1?new Set():new Set([pid]);
+ refreshAlbumState();
+}
+albumGrid.addEventListener('pointerup',e=>endAlbumPointer(e,false));
+albumGrid.addEventListener('pointercancel',e=>endAlbumPointer(e,true));
+albumGrid.addEventListener('contextmenu',e=>e.preventDefault());
 // Rollback is visual only: logical state is restored synchronously before animation.
 let rollbackFrame=null,rollbackFinish=null,guideReturn=null;
 function finishRollback(){if(rollbackFrame!==null)cancelAnimationFrame(rollbackFrame);rollbackFrame=null;const finish=rollbackFinish;rollbackFinish=null;if(finish)finish();}
@@ -668,13 +915,14 @@ function endGuidePointer(e,cancelled){
 guideStage.addEventListener('pointerup',e=>endGuidePointer(e,false));
 for(const event of ['pointercancel','lostpointercapture'])guideStage.addEventListener(event,e=>endGuidePointer(e,true));
 function openEditor(dest,r){
+ if(menu)$('albumScreen').hidden=true;
  draft={dest,record:{id:r.id,x:r.x,y:r.y,z:r.z}};editorImage=null;showGuideOverlay();
  $('mainView').hidden=true;$('editor').hidden=false;$('editorMessage').textContent='Chargement…';Native.fullscreen(true);
  const n=++imageEpoch,i=new Image();$('validate').disabled=true;paint(canvas,null,null);
  i.onload=()=>{if(draft&&n===imageEpoch){editorImage=i;paint(canvas,i,draft.record);$('validate').disabled=false;$('editorMessage').textContent='';}};
  i.onerror=()=>{if(draft&&n===imageEpoch)$('editorMessage').textContent='Image non décodable.';};i.src='/image/'+r.id;
 }
-function closeEditor(){finishRollback();if(guideDraft)closeGuides();++imageEpoch;draft=null;showGuideOverlay();editorImage=null;pointers.clear();previous=null;framingBeforeGesture=null;$('editor').hidden=true;$('mainView').hidden=false;Native.fullscreen(false);renderPreviews();}
+function closeEditor(){finishRollback();if(guideDraft)closeGuides();++imageEpoch;draft=null;showGuideOverlay();editorImage=null;pointers.clear();previous=null;framingBeforeGesture=null;$('editor').hidden=true;$('mainView').hidden=false;Native.fullscreen(false);renderPreviews();if(menu){$('albumScreen').hidden=false;renderAlbum();}}
 $('cancel').addEventListener('click',closeEditor);
 $('replace').addEventListener('click',()=>{if(draft&&!busy)openPicker(draft.dest,true)});
 for(const [id,action] of [['reset','recenter'],['fit','fit'],['fill','fill']])$(id).addEventListener('click',()=>{if(draft&&editorImage){draft.record=M.framing(draft.record,action,sw,sh,editorImage.naturalWidth,editorImage.naturalHeight);paint(canvas,editorImage,draft.record);}});
@@ -683,25 +931,39 @@ $('validate').addEventListener('click',()=>{
  if(dest.personal){
   try{if(!Native.setPersonal(dest.screen,JSON.stringify(record)))throw Error('Écriture refusée ou changement externe');closeEditor();status('Référence personnelle enregistrée.');Native.syncPersonal();applyEffective();}catch(e){$('editorMessage').textContent=e.message;}
  }else{
-  if(commit(M.put(state,dest.screen,dest.slot,record))){closeEditor();status('Association et cadrage enregistrés.');applyEffective();}
+  let next;
+  try{next=dest.pid?M.updatePhoto(state,dest.screen,dest.slot,dest.pid,record):M.album(state,dest.screen,dest.slot)?M.addPhotos(state,dest.screen,dest.slot,[record]):M.put(state,dest.screen,dest.slot,record);}
+  catch(e){$('editorMessage').textContent=e.message;return;}
+  if(commit(next)){closeEditor();if(menu)$('albumStatus').textContent='Cadrage enregistré.';else{status('Association et cadrage enregistrés.');applyEffective();}}
   else $('editorMessage').textContent='Échec de sauvegarde. Réessayer.';
  }
 });
-window.onNativePicked=id=>{
- const p=pending;pending=null;setBusy(false);if(!p)return;openEditor(p.dest,{id,x:0,y:0,z:1});
+// Several photos: added with the default framing, to adjust in the album. One: framed first.
+window.onNativePicked=payload=>{
+ const p=pending;pending=null;setBusy(false);if(!p)return;
+ let ids;try{ids=String(payload).startsWith('[')?JSON.parse(payload):[payload];}catch{ids=[];}
+ if(!ids.length)return;
+ if(p.dest.personal||p.replace||ids.length===1){openEditor(p.dest,{id:ids[0],x:0,y:0,z:1});return;}
+ try{if(!commit(M.addPhotos(state,p.dest.screen,p.dest.slot,ids.map(id=>({id,x:0,y:0,z:1}))))){status('Échec de sauvegarde.');return;}}
+ catch(e){status(e.message);return;}
+ if(!menu)openAlbum(p.dest);else renderAlbum();
+ $('albumStatus').textContent=ids.length+' photos ajoutées.';
 };
 window.onNativeCancelled=()=>{pending=null;setBusy(false);if(draft)Native.fullscreen(true);};
 window.onNativeError=e=>{pending=null;applying=false;queuedPlan=false;setBusy(false);if(draft){$('editorMessage').textContent='Erreur : '+e;Native.fullscreen(true);}else status('Erreur : '+e);Native.syncPersonal();};
 window.onNativeApplied=s=>{applying=false;setBusy(false);status(s);Native.syncPersonal();if(queuedPlan){queuedPlan=false;applyEffective();}};
 function remove(screen,slot=slotKey()){
  if(busy||!state.associations[M.key(screen,slot)])return;
- const prompt=slot===slotKey()?'Supprimer cette association ? Le fond de repli, le PIP ou le fond personnel sera utilisé.':'Supprimer l’association source « '+slotName(slot)+' » ? Les autres célébrations utilisant ce fond de repli seront aussi affectées.';
+ const n=state.associations[M.key(screen,slot)].photos.length,what=n>1?'cet album ('+n+' photos)':'cette association';
+ const prompt=slot===slotKey()?'Supprimer '+what+' ? Le fond de repli, le PIP ou le fond personnel sera utilisé. Images originales conservées.':'Supprimer l’album source « '+slotName(slot)+' » ? Les autres célébrations utilisant ce fond de repli seront aussi affectées.';
  if(confirm(prompt)&&commit(M.remove(state,screen,slot))){renderPreviews();status('Association retirée. Image originale conservée.');applyEffective();}
 }
 function applyEffective(){
  if(!ready||!selected||!choices.length||draft||pending||menu||picker)return;
  if(applying){queuedPlan=true;return;}if(busy)return;
- const plan=M.plan(state,chain());
+ syncRotation();
+ let notice=null;try{notice=notificationPayload();}catch{}
+ const plan=M.withCaption(state,M.plan(state,chain(),rotation),notice);
  applying=true;setBusy(true);status('Vérification des fonds…');Native.applyPlan(JSON.stringify(plan));
 }
 for(const screen of M.screens){const c=screen==='home'?'Home':'Lock';$('edit'+c).addEventListener('click',()=>openFor(screen));$('remove'+c).addEventListener('click',()=>remove(screen));$('use'+c).addEventListener('change',e=>{if(commit(M.usage(state,screen,e.target.checked))){renderPreviews();applyEffective();}else renderPreviews();});
@@ -734,7 +996,7 @@ canvas.addEventListener('pointerdown',e=>{if(!pointers.size&&draft)framingBefore
 canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const g=gesture(),b=canvas.getBoundingClientRect();if(previous&&g&&g.n===previous.n&&draft&&editorImage&&!busy){const r=draft.record,ratio=g.n===2&&previous.d>1?clamp(r.z*g.d/previous.d,M.MIN_ZOOM,4)/r.z:1;const px=(previous.x-b.left)/b.width-.5,py=(previous.y-b.top)/b.height-.5;r.x=clamp(px+(r.x-px)*ratio+(g.x-previous.x)/b.width,-10,10);r.y=clamp(py+(r.y-py)*ratio+(g.y-previous.y)/b.height,-10,10);r.z=clamp(r.z*ratio,M.MIN_ZOOM,4);paint(canvas,editorImage,r);}previous=g;});
 canvas.addEventListener('pointerup',e=>{pointers.delete(e.pointerId);previous=gesture();if(!pointers.size)framingBeforeGesture=null;});
 for(const evt of ['pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>{if(!pointers.has(e.pointerId))return;if(draft&&framingBeforeGesture){const from={...draft.record},to={...framingBeforeGesture},owner=draft;draft.record=to;animateRollback(t=>{if(draft===owner)paint(canvas,editorImage,G.interpolate(from,to,t));},()=>{if(draft===owner)paint(canvas,editorImage,draft.record);});}pointers.clear();previous=null;framingBeforeGesture=null;});
-window.onSystemBack=()=>{if(guideDraft){closeGuides();return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('notificationScreen').hidden){closeNotification();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(menu){$('editMenu').hidden=true;menu=null;return true;}if(draft){closeEditor();return true;}return false;};
+window.onSystemBack=()=>{if(guideDraft){closeGuides();return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('notificationScreen').hidden){closeNotification();return true;}if(!$('captionScreen').hidden){closeCaption();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(draft){closeEditor();return true;}if(menu&&albumMulti){setAlbumMulti(false);return true;}if(menu){closeAlbum();return true;}return false;};
 // Stateful native settings are independent of the wallpaper library and its Use switches.
 let notificationConfig={enabled:false,importance:2,reminder:0,iconMode:"disc",emptyCross:false};
 function notificationPayload(){
@@ -766,12 +1028,16 @@ function showNotificationStatus(){
   // Changing icon: the application icon itself. Disc: exact color on the right of the card.
   for(const id of ['notificationIcon','notificationDiscPreview']){const e=$(id);e.textContent=p.letter||(c.emptyCross?'✝':'');e.style.backgroundColor=p.bg;e.style.color=p.fg;e.style.boxShadow='none';}
  }
- $('notificationPreviewTitle').textContent=p?.title||'Sélection indisponible';$('notificationPreviewRank').textContent=p?.rank||'';
+ // Same convention as the lists: the O antiphon in italics, the rest upright.
+ const previewTitle=$('notificationPreviewTitle'),antiphon=/O (Sapientia|Adonai|Radix Jesse|Clavis David|Oriens|Rex Gentium|Emmanuel)\b/.exec(p?.title||'');
+ if(antiphon){const em=document.createElement('em');em.textContent=antiphon[0];previewTitle.replaceChildren(p.title.slice(0,antiphon.index),em,p.title.slice(antiphon.index+antiphon[0].length));}
+ else previewTitle.textContent=p?.title||'Sélection indisponible';$('notificationPreviewRank').textContent=p?.rank||'';
 }
 function syncNotification(manual=false){
  if(!ready)return;
  try{
   const p=notificationPayload();
+  if(p&&typeof Native.widgetUpdate==='function')Native.widgetUpdate(JSON.stringify(p));
   if(notificationConfig.enabled&&p){const ok=Native.notificationUpdate(JSON.stringify(p),manual);if(!ok&&(manual||(!($('notificationScreen').hidden)&&notificationConfig.allowed&&notificationConfig.channelEnabled))){showNotificationStatus();$('notificationStatus').textContent+=' Publication refusée.';return;}}
   if(!$('notificationScreen').hidden)showNotificationStatus();
  }catch(e){if(!$('notificationScreen').hidden)$('notificationStatus').textContent='Notification : '+e.message;}
@@ -791,6 +1057,27 @@ $('notificationPermission').addEventListener('click',()=>Native.notificationPerm
 $('notificationDnd').addEventListener('click',()=>Native.notificationDndSettings());
 const prefControls={prefMissing:'missing',prefTraditional:'traditional',prefSubdivisions:'subdivisions',prefGold:'gold',prefThemeSelection:'themeSelection',prefVespers:'vespers'};
 function showAutomation(){try{const a=JSON.parse(Native.automationStatus());$('automationLog').textContent=a.text||'Aucune exécution enregistrée.';}catch(e){$('automationLog').textContent=e.message;}}
+// Lock caption screen: each change is committed and immediately rewrites the lock wallpaper.
+function showCaption(){
+ const s=M.captionStyle(state),on=M.lockCaption(state);
+ $('prefLockCaption').checked=on;$('captionDisc').checked=s.disc;$('captionPill').value=s.pill;$('captionAlpha').value=String(s.alpha);$('captionAlphaValue').textContent=s.alpha+' %';$('captionInk').value=s.ink;
+ for(const id of ['captionDisc','captionPill','captionAlpha','captionInk'])$(id).disabled=!on||busy;
+ $('captionAlpha').hidden=$('captionAlphaLabel').hidden=s.pill==='none';
+}
+function openCaption(){if(busy)return;showCaption();$('captionStatus').textContent='';$('mainView').inert=true;$('captionScreen').hidden=false;}
+function closeCaption(){$('captionScreen').hidden=true;$('mainView').inert=false;$('captionOpen').focus({preventScroll:true});}
+$('captionOpen').addEventListener('click',openCaption);$('captionClose').addEventListener('click',closeCaption);
+function captionChanged(next){
+ if(!commit(next)){$('captionStatus').textContent='Réglage non enregistré.';showCaption();return;}
+ showCaption();$('captionStatus').textContent='Réglage enregistré ; fond de verrouillage mis à jour.';applyEffective();
+}
+$('prefLockCaption').addEventListener('change',e=>captionChanged(M.setLockCaption(state,e.target.checked)));
+$('captionDisc').addEventListener('change',e=>captionChanged(M.setCaptionStyle(state,{disc:e.target.checked})));
+$('captionPill').addEventListener('change',e=>captionChanged(M.setCaptionStyle(state,{pill:e.target.value})));
+// The label follows the finger; the wallpaper is rewritten only on release.
+$('captionAlpha').addEventListener('input',e=>{$('captionAlphaValue').textContent=e.target.value+' %';});
+$('captionAlpha').addEventListener('change',e=>captionChanged(M.setCaptionStyle(state,{alpha:Number(e.target.value)})));
+$('captionInk').addEventListener('change',e=>captionChanged(M.setCaptionStyle(state,{ink:e.target.value})));
 function showPrefs(){showAutomation();if(!$('automationDate').dataset.initialized){try{suggestTestDate();$('automationDate').dataset.initialized='true';}catch{}}for(const [id,p] of Object.entries(prefControls))$(id).checked=M.pref(state,p);$('vespersTime').value=M.vespersTime(state);$('vespersTime').disabled=busy||!M.pref(state,'vespers');}
 $('preferences').addEventListener('click',()=>{if(!busy){showPrefs();$('preferencesDialog').hidden=false;}});
 function suggestTestDate(){
@@ -839,7 +1126,7 @@ $('vespersTime').addEventListener('change',()=>{try{if(commit(M.setVespersTime(s
 // Screen to reopen if the app may restart now for a launcher icon change; '' while editing or computing.
 window.iconRestartScreen=()=>{
  if(!ready||draft||pending||busy||menu||picker||guideDraft||calendarOpen())return '';
- return !$('notificationScreen').hidden?'notification':!$('preferencesDialog').hidden?'preferences':'main';
+ return !$('notificationScreen').hidden?'notification':!$('captionScreen').hidden?'caption':!$('preferencesDialog').hidden?'preferences':'main';
 };
 window.refreshReal=()=>{if(!ready)return;showNotificationStatus();if(mode!=='real')syncNotification();Native.syncPersonal();if(!calendarOpen()&&!draft&&!pending&&!busy&&!menu&&!picker){if(mode==='real')update(true);else{try{refreshTheme();}catch(e){status(e.message);}if(mode==='direct'&&dateDetails)setNextDate();else if(mode==='date')applyEffective();}}};
 async function init(){try{
@@ -849,8 +1136,8 @@ async function init(){try{
  all.forEach(entry=>{entry.genericDate=M.genericDate(entry);if(entry.kind)entry.colors=[seasonColors[entry.kind==='season'?entry.id:parents[entry.id]]||'WHITE'];});
  confirmedDirect=all.some(a=>a.key===state.ui.direct&&M.available(state,a.key))?state.ui.direct:null;ready=true;showNotificationStatus();showPrefs();showPersonal();setMode(mode);
  const reopen=Native.reopenScreen?Native.reopenScreen():'';
- if(reopen==='notification')openNotification();else if(reopen==='preferences'){showPrefs();$('preferencesDialog').hidden=false;}
+ if(reopen==='notification')openNotification();else if(reopen==='caption')openCaption();else if(reopen==='preferences'){showPrefs();$('preferencesDialog').hidden=false;}
 }catch(e){$('today').textContent='Moteur non chargé : '+e.message;status(e.message);}}
 init();
 // Foreground refresh complements the durable Android scheduler; do not touch simulations.
-setInterval(()=>{if(!ready||calendarOpen()||document.hidden||mode!=='real'||busy||draft||pending||menu||picker||!$('preferencesDialog').hidden||listDrag)return;try{const now=instant(dateNow(),timeNow());if(datedContext?.date!==now.contextKey||datedContext?.phase!==now.phase)update(true);}catch(e){status(e.message);}},15000);
+setInterval(()=>{if(!ready||calendarOpen()||document.hidden||mode!=='real'||busy||draft||pending||menu||picker||!$('preferencesDialog').hidden||listDrag)return;try{const now=instant(dateNow(),timeNow());if(datedContext?.date!==now.contextKey||datedContext?.phase!==now.phase||(rotationDue&&dateNow()+'T'+timeNow()>=rotationDue))update(true);}catch(e){status(e.message);}},15000);

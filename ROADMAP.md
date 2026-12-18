@@ -10,13 +10,15 @@ Référence physique : V0.11.5 validée et passage réel à minuit réussi. Depu
 | 4 | Stabilisation de l'automatisation | Minuit réel validé ; premières vêpres réelles, redémarrage, protection des fonds personnels, changement de fuseau, conditions de veille prolongée et non-régression à compléter. Ne pas modifier l'horloge réelle pour tester. |
 | 5 | Vigile pascale | Fond distinct, transition à la tombée de la nuit locale, option horaire manuel désactivée par défaut, rares relevés de position le Samedi saint. Détails astronomiques, permissions et replis à confirmer (SPEC §33). |
 | 6 | Export/import complet | Sauvegarde/restauration images, cadrages, associations, préférences, repères et références personnelles. Format à penser avec futurs albums ; tester intégrité, migration, récupération et absence d'écrasement. |
-| 7 | Albums multiples et rotation | Demandé mais suspendu. Plusieurs fonds pour une célébration ; cadence, ordre, portée, reprise et migration à spécifier (SPEC §32). |
-| 8 | Import de la photothèque historique | Demandé mais différé. Analyser organisation et couples original/capture, récupérer cadrages avec contrôle avant import groupé (SPEC §32). |
+| 7 | Albums multiples et rotation | **V0.13.0 implémentée (18/12/2026)** : albums par écran et cible, modes fixe / occurrence / quotidien / N heures, ordre séquentiel ou aléatoire durable, état de rotation réel séparé et idempotent, écran d'album. Recette physique à faire ; exclusion d'une photo (« Masquer ») ajoutée ; « Image suivante » reportée (SPEC §32.1–32.2). |
+| 8 | Import de la photothèque historique | **Fait par import ponctuel ADB (18/12/2026)** : 33 dossiers Galerie, 285 photos, captures remplacées par leurs originaux avec le cadrage repris (SPEC §32.2). Un outil d'import dans l'app reste possible plus tard. |
 | 9 | Audit liturgique et Romcal | Sept corrections locales et premières vêpres isolées. Obtenir propre diocésain et ordo, vérifier report Geneviève, décret Louise, éventuels nouveaux cas ; contrôler PR #1274 et préparer contributions séparées sans publication automatique. |
 | 10 | Consolidation V1.0 | Rassembler la branche active et les fonctions validées, main, documentation, tests, signature fixe et sauvegarde ; prévoir nettoyage prudent des images orphelines. |
 
 ## Chantiers suspendus ou facultatifs
-- Widget verrouillage : variante native 2×1 physiquement validée mais trop étroite ; notification privilégiée. Ne pas intégrer automatiquement, conserver les expériences ; reprise seulement si intérêt.
+- Widget verrouillage : le firmware One UI 9 limite tout widget tiers sous l'horloge à 1×1 ou 2×1 (analyse du 18/12/2026, SPEC §43.8). Remplacé par l'**intitulé incrusté** dans le fond de verrouillage, entre le verrou et l'horloge (validé dans son principe, écran de réglages dédié). Les widgets de test « Liturgie A/B » restent dans l'APK, en attente de décision.
+- Widgets accueil : « disque » et « bandeau », redimensionnables, avec réglages par widget (disque, opacité 0–100 %, couleur liturgique ou neutre). En essai ; à valider.
+- Now Bar (notification promue) : essayée, sans intérêt pour l'utilisateur, retirée ; suggestion seulement.
 - Détection native de la disposition des widgets/horloge : retirée en V0.11.2 ; repères manuels validés, pas de réintroduction sans décision.
 - Fond post-Épiphanie : suggestion facultative, non demandée. Antiennes Ô traitées dans les intitulés, pas comme subdivision d'Avent.
 - Les chantiers d'albums, import historique et sauvegarde complète ont des dépendances de modèle ; leur ordre est à confirmer avant implémentation.

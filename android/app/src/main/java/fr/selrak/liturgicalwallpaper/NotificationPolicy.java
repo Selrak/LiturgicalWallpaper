@@ -3,7 +3,7 @@ package fr.selrak.liturgicalwallpaper;
 /** Pure decisions; a reminder must not reorder a present notification. */
 final class NotificationPolicy {
     /** V0.12.8: two exclusive renderings only. disc = fixed app icon + exact-color disc; dynamic = changing launcher icon. */
-    static final int APPEARANCE_VERSION=7;
+    static final int APPEARANCE_VERSION=8;
     static final String DISC="disc", DYNAMIC="dynamic";
     static final String FIXED_ALIAS="MainActivity";
     static boolean validIconMode(String mode){return DISC.equals(mode)||DYNAMIC.equals(mode);}

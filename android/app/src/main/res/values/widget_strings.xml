@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="widget_waiting">Ouvrir Fond liturgique</string>
+ <string name="widget_home_description">Célébration du jour, avec sa couleur liturgique.</string>
+ <string name="widget_lock_description">Intitulé liturgique du jour sous l’horloge.</string>
+</resources>

@@ -35,9 +35,9 @@ public final class NotificationPolicyTest {
         check(NotificationPolicy.launcherAlias("dynamic",false,"#724095","f",false).equals("MainActivity"));
         check(NotificationPolicy.launcherAlias("dynamic",true,null,"",false).equals("MainActivity"));
         // Appearance changes when the rendering or the mark of a letterless day changes.
-        check(NotificationPolicy.appearanceKey("disc","S",false).equals("7:disc:letter"));
-        check(NotificationPolicy.appearanceKey("dynamic","S",true).equals("7:dynamic:letter"));
-        check(NotificationPolicy.appearanceKey("native","",true).equals("7:disc:cross"));
+        check(NotificationPolicy.appearanceKey("disc","S",false).equals("8:disc:letter"));
+        check(NotificationPolicy.appearanceKey("dynamic","S",true).equals("8:dynamic:letter"));
+        check(NotificationPolicy.appearanceKey("native","",true).equals("8:disc:cross"));
         check(!NotificationPolicy.appearanceKey("disc","",true).equals(NotificationPolicy.appearanceKey("disc","",false)));
         check(!NotificationPolicy.appearanceKey("disc","S",false).equals(NotificationPolicy.appearanceKey("dynamic","S",false)));
         System.out.println("Notification policy tests OK");

@@ -139,6 +139,81 @@ final class WallpaperStore {
         if(!Double.isFinite(z)||!Double.isFinite(x)||!Double.isFinite(y)||z<0.000001||z>4||Math.abs(x)>10||Math.abs(y)>10)throw new IOException("Cadrage invalide");
         return new JSONObject().put("id",id).put("x",x).put("y",y).put("z",z).put("raw",q.optBoolean("raw"));
     }
+    static JSONObject checkedCaption(JSONObject q){
+        if(q==null)return null;
+        String title=q.optString("title",""),letter=q.optString("letter",""),bg=q.optString("bg",""),fg=q.optString("fg","");
+        if(title.isEmpty()||title.length()>300||!letter.matches("[SFfMmD]?")||!bg.matches("#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?")||!fg.matches("#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?"))return null;
+        JSONObject st=q.optJSONObject("style");if(st==null)st=new JSONObject();
+        String pill=st.optString("pill","none"),ink=st.optString("ink","auto");int alpha=st.optInt("alpha",100);
+        if(!pill.matches("none|liturgical|neutral")||!ink.matches("auto|white|black")||alpha<0||alpha>100)return null;
+        try{return new JSONObject().put("title",title).put("letter",letter).put("bg",bg).put("fg",fg)
+            .put("style",new JSONObject().put("disc",st.optBoolean("disc",true)).put("pill",pill).put("alpha",alpha).put("ink",ink));}catch(Exception e){return null;}
+    }
+    // Measured on the S25 (One UI 9, UI Automator, 2340 px high): lock icon 117–189 px, clock from 326 px.
+    // The caption stays between them, with margins: 201–316 px.
+    static final float CAPTION_TOP=0.086f,CAPTION_BOTTOM=0.135f;
+    private static int color(String v){if(v.length()==4)v="#"+v.charAt(1)+v.charAt(1)+v.charAt(2)+v.charAt(2)+v.charAt(3)+v.charAt(3);return Color.parseColor(v);}
+    private static double luminance(int c){return (0.2126*Color.red(c)+0.7152*Color.green(c)+0.0722*Color.blue(c))/255.0;}
+    /** Mean luminance of the wallpaper under a rectangle, after an optional pill (colour at alpha). */
+    private static double meanLuminance(Bitmap b,RectF r,int pill,float alpha){
+        double sum=0;int n=0;
+        for(int i=0;i<12;i++)for(int j=0;j<6;j++){
+            int x=Math.max(0,Math.min(b.getWidth()-1,(int)(r.left+(i+.5f)*r.width()/12))),y=Math.max(0,Math.min(b.getHeight()-1,(int)(r.top+(j+.5f)*r.height()/6)));
+            int px=b.getPixel(x,y);
+            int red=Math.round(Color.red(px)*(1-alpha)+Color.red(pill)*alpha),green=Math.round(Color.green(px)*(1-alpha)+Color.green(pill)*alpha),blue=Math.round(Color.blue(px)*(1-alpha)+Color.blue(pill)*alpha);
+            sum+=luminance(Color.rgb(red,green,blue));n++;
+        }
+        return sum/n;
+    }
+    /** Day title (and rank disc) centred in the band above the clock: notifications never cover it. */
+    void drawCaption(Canvas c,Bitmap out,JSONObject cap) throws Exception {
+        JSONObject st=cap.getJSONObject("style");
+        boolean withDisc=st.getBoolean("disc");String pill=st.getString("pill"),ink=st.getString("ink");float pillAlpha=st.getInt("alpha")/100f;
+        int bg=color(cap.getString("bg")),fg=color(cap.getString("fg")),pillColor=pill.equals("liturgical")?bg:0xff161616;
+        float top=screenH*CAPTION_TOP,bottom=screenH*CAPTION_BOTTOM,size=screenW*0.046f;
+        android.text.TextPaint p=new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
+        p.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
+        String letter=cap.getString("letter");CharSequence title=LiturgicalText.styled(cap.getString("title"));
+        boolean padded=!pill.equals("none")&&pillAlpha>0f;
+        float disc,gap,padX,padY,maxW;android.text.StaticLayout layout;
+        // Shrink the type until the whole caption (two lines, pill) fits between the lock icon and the clock.
+        for(int attempt=0;;attempt++){
+            p.setTextSize(size);
+            disc=withDisc?size*1.25f:0;gap=withDisc?size*0.45f:0;padX=padded?size*0.8f:0;padY=padded?size*0.3f:0;
+            maxW=screenW*0.88f-disc-gap-2*padX;
+            layout=android.text.StaticLayout.Builder.obtain(title,0,title.length(),p,(int)maxW)
+                .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).setMaxLines(2).setEllipsize(android.text.TextUtils.TruncateAt.END).build();
+            if(Math.max(disc,layout.getHeight())+2*padY<=bottom-top||attempt>=8)break;
+            size*=0.92f;
+        }
+        float textW=0;for(int i=0;i<layout.getLineCount();i++)textW=Math.max(textW,layout.getLineWidth(i));
+        float contentH=Math.max(disc,layout.getHeight()),blockW=disc+gap+textW,cy=(top+bottom)/2f,left=(screenW-blockW)/2f;
+        RectF box=new RectF(left-padX,cy-contentH/2f-padY,left+blockW+padX,cy+contentH/2f+padY);
+        // Text colour: forced, or chosen from the real mean tone under the caption (pill included).
+        boolean pillDrawn=!pill.equals("none")&&pillAlpha>0f;
+        double lum=meanLuminance(out,box,pillColor,pillDrawn?pillAlpha:0f);
+        int text=ink.equals("white")?Color.WHITE:ink.equals("black")?0xff1a1a1a:pill.equals("liturgical")&&pillAlpha==1f?fg:lum<0.55?Color.WHITE:0xff1a1a1a;
+        boolean lightText=luminance(text)>0.5;
+        if(pillDrawn){
+            Paint pp=new Paint(Paint.ANTI_ALIAS_FLAG);pp.setColor(pillColor);pp.setAlpha(Math.round(255*pillAlpha));
+            c.drawRoundRect(box,box.height()/2f,box.height()/2f,pp);
+        }
+        // Without an opaque pill, a soft contrasting shadow keeps the text readable over the photo.
+        if(!(pillDrawn&&pillAlpha==1f))p.setShadowLayer(size*0.18f,0,size*0.04f,lightText?0xC0000000:0x80FFFFFF);
+        p.setColor(text);
+        if(withDisc){
+            Paint d=new Paint(Paint.ANTI_ALIAS_FLAG);d.setColor(bg);
+            if(!pillDrawn)d.setShadowLayer(size*0.18f,0,size*0.04f,0x80000000);
+            c.drawCircle(left+disc/2f,cy,disc/2f,d);
+            d.clearShadowLayer();d.setStyle(Paint.Style.STROKE);d.setStrokeWidth(Math.max(2f,disc*0.03f));d.setColor(0xff8a8a8a);c.drawCircle(left+disc/2f,cy,disc/2f,d);
+            if(!letter.isEmpty()){
+                Paint l=new Paint(Paint.ANTI_ALIAS_FLAG);l.setColor(fg);l.setTypeface(android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD));l.setTextSize(disc*0.6f);
+                android.graphics.Rect b=new android.graphics.Rect();l.getTextBounds(letter,0,letter.length(),b);
+                c.drawText(letter,left+disc/2f-(b.left+b.right)/2f,cy-(b.top+b.bottom)/2f,l);
+            }
+        }
+        c.save();c.translate(left+disc+gap+textW/2f-maxW/2f,cy-layout.getHeight()/2f);layout.draw(c);c.restore();
+    }
     void setPip(WallpaperManager wm,int which) throws Exception {
         Bitmap out=Bitmap.createBitmap(screenW,screenH,Bitmap.Config.ARGB_8888);
         try{
@@ -166,6 +241,8 @@ final class WallpaperStore {
             double scale=Math.max((double)screenW/input.getWidth(),(double)screenH/input.getHeight())*q.getDouble("z");
             double w=input.getWidth()*scale,h=input.getHeight()*scale,cx=screenW*(0.5+q.getDouble("x")),cy=screenH*(0.5+q.getDouble("y"));
             c.drawBitmap(input,null,new RectF((float)(cx-w/2),(float)(cy-h/2),(float)(cx+w/2),(float)(cy+h/2)),new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG));
+            JSONObject caption=q.optJSONObject("caption");
+            if(caption!=null)drawCaption(c,out,caption);
             wm.setBitmap(out,new android.graphics.Rect(0,0,screenW,screenH),false,which);
         }finally{if(input!=null)input.recycle();if(out!=null)out.recycle();}
     }
@@ -199,6 +276,8 @@ final class WallpaperStore {
                         if(!v.optBoolean("safe")||!recordExists(v.optJSONObject("record")))throw new IOException("Sauvegarder d’abord les deux fonds personnels (accueil et verrouillage).");
                     }
                     JSONObject r=pip?null:checkedRecord(restoring?e.getJSONObject("record"):requested);if(!restoring&&!pip)r.put("raw",false);
+                    JSONObject caption=restoring||pip||!screen.equals("lock")?null:checkedCaption(requested.optJSONObject("caption"));
+                    if(caption!=null)r.put("caption",caption);
                     s.put("pending",true);storePersonal(s);
                     if(writes==0)onWrite.run();
                     int which=screen.equals("home")?WallpaperManager.FLAG_SYSTEM:WallpaperManager.FLAG_LOCK;

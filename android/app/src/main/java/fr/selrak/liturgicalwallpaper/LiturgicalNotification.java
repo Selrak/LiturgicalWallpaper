@@ -48,7 +48,7 @@ final class LiturgicalNotification {
         String mode=q.optString("iconMode",iconMode(c));boolean cross=q.optBoolean("emptyCross",emptyCross(c));
         if((level!=2&&level!=3)||(hours!=0&&hours!=1&&hours!=8)||!NotificationPolicy.validIconMode(mode))return false;
         boolean changed=!enabled(c)||importance(c)!=level;
-        SharedPreferences.Editor edit=prefs(c).edit().putBoolean("enabled",on).putInt("importance",level).putInt("reminder",hours).putString("iconMode",mode).putBoolean("emptyCross",cross).remove("neutralMode").remove("neutralDisc").remove("neutralBand").remove("disc");
+        SharedPreferences.Editor edit=prefs(c).edit().putBoolean("enabled",on).putInt("importance",level).putInt("reminder",hours).putString("iconMode",mode).putBoolean("emptyCross",cross).remove("promoted").remove("neutralMode").remove("neutralDisc").remove("neutralBand").remove("disc");
         if(!on||changed)edit.remove("last");
         if(!edit.commit())return false;
         if(!on||changed)manager(c).cancel(ID);
@@ -131,7 +131,7 @@ final class LiturgicalNotification {
         PendingIntent open=PendingIntent.getActivity(c,910,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b=new Notification.Builder(c,channel(c)).setSmallIcon(smallIcon(letter,cross))
             .setColor(background)
-            .setContentTitle(title).setContentText(rank).setStyle(new Notification.BigTextStyle().bigText(rank)).setCategory(Notification.CATEGORY_EVENT)
+            .setContentTitle(LiturgicalText.styled(title)).setContentText(rank).setStyle(new Notification.BigTextStyle().bigText(rank)).setCategory(Notification.CATEGORY_EVENT)
             .setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true).setOnlyAlertOnce(true).setAutoCancel(false).setShowWhen(false).setContentIntent(open).setWhen(System.currentTimeMillis());
         if(withDisc)b.setLargeIcon(disc(letter,background,parse(fg),cross));
         // Channel changes were cancelled in configure. A content change updates the single notification;

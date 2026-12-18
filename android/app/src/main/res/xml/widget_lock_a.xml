@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+ android:minWidth="110dp" android:minHeight="40dp" android:targetCellWidth="2" android:targetCellHeight="1"
+ android:initialLayout="@layout/widget_lock" android:previewLayout="@layout/widget_lock"
+ android:resizeMode="none" android:widgetCategory="home_screen" android:updatePeriodMillis="0"
+ android:description="@string/widget_lock_description"
+ app:targetHost="lock_and_aod" app:widgetSize="small|medium" app:widgetStyle="monotone"
+ app:monotoneInitialLayoutSmall="@layout/widget_lock" app:monotoneInitialLayoutMedium="@layout/widget_lock"
+ app:monotonePreviewLayoutSmall="@layout/widget_lock" app:monotonePreviewLayoutMedium="@layout/widget_lock"/>

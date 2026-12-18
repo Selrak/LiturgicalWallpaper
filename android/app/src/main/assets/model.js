@@ -5,27 +5,175 @@
  const valid=r=>r&&uuid.test(r.id)&&Number.isFinite(r.x)&&Number.isFinite(r.y)&&Number.isFinite(r.z)&&r.z>=.000001&&r.z<=4&&Math.abs(r.x)<=10&&Math.abs(r.y)<=10;
  const key=(screen,slot)=>screen+'|'+slot;
  const validSlot=s=>typeof s==='string'&&/^(day|period|season):[A-Za-z0-9_]+$/.test(s);
+ // V0.13 albums: one or more photos per screen and target, each with its own framing.
+ const MODES=['fixed','occurrence','daily','hours'],ORDERS=['sequential','random'],HOURS=[1,2,3,4,6,8,12],MAX_PHOTOS=300;
+ const validPid=p=>typeof p==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(p);
+ const strip=p=>({id:p.id,x:p.x,y:p.y,z:p.z});
+ function newPid(){return 'p'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);}
+ // Days are fixed by default; continuous seasons and periods rotate daily.
+ function defaultMode(slot){return String(slot).startsWith('day:')?'fixed':'daily';}
+ // Deterministic pids for migrated records: the background job migrates without saving.
+ function normalAlbum(slot,v){
+  if(valid(v))return {photos:[{pid:'m0',...strip(v)}],mode:defaultMode(slot),order:'sequential',hours:6};
+  if(!v||typeof v!=='object'||!Array.isArray(v.photos))return null;
+  const seen=new Set(),photos=[];
+  v.photos.slice(0,MAX_PHOTOS).forEach((p,i)=>{
+   if(!valid(p))return;let pid=validPid(p.pid)?p.pid:'m'+i;
+   while(seen.has(pid))pid+='_';seen.add(pid);photos.push(p.skip===true?{pid,...strip(p),skip:true}:{pid,...strip(p)});
+  });
+  if(!photos.length)return null;
+  const album={photos,mode:MODES.includes(v.mode)?v.mode:defaultMode(slot),order:ORDERS.includes(v.order)?v.order:'sequential',hours:HOURS.includes(v.hours)?v.hours:6};
+  if(validPid(v.fixed)&&seen.has(v.fixed))album.fixed=v.fixed;
+  return album;
+ }
  function migrate(raw){
   const source=raw&&typeof raw==='object'?raw:{};
-  const old=source.version===2?source.associations:source;
+  const old=source.version===2||source.version===3?source.associations:source;
   const associations={};
   if(old&&typeof old==='object'){
    for(const [k,v] of Object.entries(old)){
     const [screen,slot,...rest]=k.split('|');
-    if(rest.length||!validSlot(slot)||!valid(v))continue;
-    if(screen==='both'){for(const t of screens)if(!associations[key(t,slot)])associations[key(t,slot)]={...v};}
-    else if(screens.includes(screen))associations[key(screen,slot)]={...v};
+    if(rest.length||!validSlot(slot))continue;
+    const album=normalAlbum(slot,v);if(!album)continue;
+    if(screen==='both'){for(const t of screens)if(!associations[key(t,slot)])associations[key(t,slot)]=structuredClone(album);}
+    else if(screens.includes(screen))associations[key(screen,slot)]=album;
    }
   }
-  const ui=source.version===2&&source.ui&&typeof source.ui==='object'?{...source.ui}:{};
-  return {version:2,associations,ui};
+  const ui=(source.version===2||source.version===3)&&source.ui&&typeof source.ui==='object'?{...source.ui}:{};
+  return {version:3,associations,ui};
  }
+ function album(state,screen,slot){return state.associations[key(screen,slot)]||null;}
+ function withAlbum(state,screen,slot,a){
+  if(!screens.includes(screen)||!validSlot(slot))throw Error('Association invalide');
+  const associations={...state.associations};
+  if(a&&a.photos.length)associations[key(screen,slot)]=a;else delete associations[key(screen,slot)];
+  return {...state,associations};
+ }
+ function blank(slot){return {photos:[],mode:defaultMode(slot),order:'sequential',hours:6};}
+ // Single-photo album, keeping the album settings.
  function put(state,screen,slot,record){
   if(!screens.includes(screen)||!validSlot(slot)||!valid(record))throw Error('Association invalide');
-  return {...state,associations:{...state.associations,[key(screen,slot)]:{id:record.id,x:record.x,y:record.y,z:record.z}}};
+  const old=album(state,screen,slot),{fixed,...settings}=old||blank(slot);
+  return withAlbum(state,screen,slot,{...settings,photos:[{pid:old?.photos[0]?.pid||newPid(),...strip(record)}]});
+ }
+ function addPhotos(state,screen,slot,records,makePid=newPid){
+  if(!records.length||!records.every(valid))throw Error('Image invalide');
+  const old=album(state,screen,slot)||blank(slot);
+  if(old.photos.length+records.length>MAX_PHOTOS)throw Error('Album limité à '+MAX_PHOTOS+' photos');
+  const used=new Set(old.photos.map(p=>p.pid));
+  const added=records.map(r=>{let pid=makePid();while(used.has(pid))pid=makePid();used.add(pid);return {pid,...strip(r)};});
+  return withAlbum(state,screen,slot,{...old,photos:[...old.photos,...added]});
+ }
+ function updatePhoto(state,screen,slot,pid,record){
+  const old=album(state,screen,slot);
+  if(!old||!valid(record)||!old.photos.some(p=>p.pid===pid))throw Error('Photo introuvable');
+  return withAlbum(state,screen,slot,{...old,photos:old.photos.map(p=>p.pid===pid?{...p,...strip(record)}:p)});
+ }
+ // An ignored photo stays in the album but the rotation skips it.
+ function setSkip(state,screen,slot,pids,skip){
+  const old=album(state,screen,slot);if(!old)return state;
+  const set=new Set(pids);
+  return withAlbum(state,screen,slot,{...old,photos:old.photos.map(p=>{if(!set.has(p.pid))return p;const {skip:_,...rest}=p;return skip?{...rest,skip:true}:rest;})});
+ }
+ // Removing the last photo removes the association: empty equals absent.
+ function removePhotos(state,screen,slot,pids){
+  const old=album(state,screen,slot);if(!old)return state;
+  const gone=new Set(pids),next={...old,photos:old.photos.filter(p=>!gone.has(p.pid))};
+  if(gone.has(next.fixed))delete next.fixed;
+  return withAlbum(state,screen,slot,next);
+ }
+ function movePhoto(state,screen,slot,from,to){
+  const old=album(state,screen,slot);if(!old)return state;
+  const photos=[...old.photos];if(from<0||from>=photos.length||to<0||to>=photos.length)return state;
+  const [p]=photos.splice(from,1);photos.splice(to,0,p);
+  return withAlbum(state,screen,slot,{...old,photos});
+ }
+ function configure(state,screen,slot,settings){
+  const old=album(state,screen,slot);if(!old)throw Error('Album absent');
+  const next={...old};
+  if(settings.mode!==undefined){if(!MODES.includes(settings.mode))throw Error('Mode invalide');next.mode=settings.mode;}
+  if(settings.order!==undefined){if(!ORDERS.includes(settings.order))throw Error('Ordre invalide');next.order=settings.order;}
+  if(settings.hours!==undefined){if(!HOURS.includes(settings.hours))throw Error('Intervalle invalide');next.hours=settings.hours;}
+  if(settings.fixed!==undefined){if(!old.photos.some(p=>p.pid===settings.fixed))throw Error('Photo introuvable');next.fixed=settings.fixed;}
+  return withAlbum(state,screen,slot,next);
  }
  function remove(state,screen,slot){const a={...state.associations};delete a[key(screen,slot)];return {...state,associations:a};}
- function find(state,screen,slots){for(const slot of slots){const r=state.associations[key(screen,slot)];if(valid(r))return {slot,record:r};}return null;}
+ // Rotation state lives outside the library: {'screen|slot':{cur,idx,perm,mark}}.
+ const active=a=>a.photos.filter(p=>!p.skip);
+ const rotates=a=>!!a&&a.mode!=='fixed'&&active(a).length>1;
+ // Rotation with every photo hidden: an error, treated as no association (fallback, PIP or personal).
+ const broken=a=>!!a&&a.mode!=='fixed'&&a.photos.length>0&&!active(a).length;
+ // Full order (ignored photos keep their place in a random permutation), then the rotation order.
+ function fullSequence(a,r){
+  const pids=a.photos.map(p=>p.pid);
+  if(a.order!=='random'||!Array.isArray(r?.perm))return pids;
+  const kept=r.perm.filter(p=>pids.includes(p));
+  return [...kept,...pids.filter(p=>!kept.includes(p))];
+ }
+ function sequence(a,r){const on=new Set(active(a).map(p=>p.pid));return fullSequence(a,r).filter(p=>on.has(p));}
+ function shownIndex(a,r){
+  const seq=sequence(a,r),i=seq.indexOf(r?.cur);
+  return {seq,i:i>=0?i:Number.isInteger(r?.idx)?((r.idx%seq.length)+seq.length)%seq.length:0};
+ }
+ function currentPhoto(a,r){
+  if(!a?.photos.length||broken(a))return null;
+  if(!rotates(a))return a.photos.find(p=>p.pid===a.fixed)||active(a)[0]||a.photos[0];
+  const {seq,i}=shownIndex(a,r);return a.photos.find(p=>p.pid===seq[i]);
+ }
+ function adventStart(year){const c=new Date(Date.UTC(year,11,25)),wd=c.getUTCDay();return Date.UTC(year,11,25-(wd===0?7:wd)-21);}
+ function liturgicalYear(date){const t=Date.parse(date+'T00:00:00Z'),y=new Date(t).getUTCFullYear();return t>=adventStart(y)?y+1:y;}
+ // Deadline identity: a second run for the same deadline never advances again.
+ function deadline(a,slot,ctx){
+  if(a.mode==='daily')return 'd:'+ctx.litDate;
+  if(a.mode==='occurrence')return 'o:'+(String(slot).startsWith('day:')?ctx.litDate:liturgicalYear(ctx.litDate));
+  if(a.mode==='hours')return 'h'+a.hours+':'+ctx.civilDate+'#'+Math.floor(Number(ctx.time.slice(0,2))/a.hours);
+  return null;
+ }
+ function shuffle(list,random){const a=[...list];for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+ function rotateAlbum(a,slot,r,ctx,random=Math.random){
+  if(!rotates(a))return r;
+  const mark=deadline(a,slot,ctx);let next={...(r||{})};
+  if(a.order==='random'&&!Array.isArray(next.perm))next.perm=shuffle(a.photos.map(p=>p.pid),random);
+  const {seq,i}=shownIndex(a,next);
+  if(a.order==='random')next.perm=fullSequence(a,next);
+  // First use, or a new mode/interval: start here without consuming a photo.
+  const family=m=>String(m||'').split(':')[0];
+  const step=r?.mark&&r.mark!==mark&&family(r.mark)===family(mark)?1:0;
+  if(r?.mark===mark&&r.cur===seq[i]&&next.perm===r.perm)return r;
+  const k=(i+step)%seq.length;next.cur=seq[k];next.idx=k;next.mark=mark;
+  return next;
+ }
+ // Advance only the albums effectively used now (real time only, never simulations).
+ function rotate(state,rotation,slots,ctx,random=Math.random){
+  const out={...(rotation||{})};
+  for(const screen of screens){
+   const f=effectiveImage(state,screen,slots);if(!f)continue;
+   const k=key(screen,f.slot),a=album(state,screen,f.slot),next=rotateAlbum(a,f.slot,out[k],ctx,random);
+   if(next)out[k]=next;
+  }
+  return out;
+ }
+ function nextDue(state,slots,ctx){
+  let best=null;
+  for(const screen of screens){
+   const f=effectiveImage(state,screen,slots),a=f&&album(state,screen,f.slot);
+   if(!rotates(a)||a.mode!=='hours')continue;
+   const h=(Math.floor(Number(ctx.time.slice(0,2))/a.hours)+1)*a.hours;
+   let due;
+   if(h>=24){const d=new Date(ctx.civilDate+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+1);due=d.toISOString().slice(0,10)+'T00:00';}
+   else due=ctx.civilDate+'T'+String(h).padStart(2,'0')+':00';
+   if(!best||due<best)best=due;
+  }
+  return best;
+ }
+ function find(state,screen,slots,rotation){
+  for(const slot of slots){
+   const a=state.associations[key(screen,slot)];
+   const p=a&&currentPhoto(a,rotation?.[key(screen,slot)]);
+   if(p)return {slot,record:strip(p),pid:p.pid,album:a};
+  }
+  return null;
+ }
  function orderedSlots(slots,selected){const i=slots.indexOf(selected);return i<0?[]:slots.slice(i);}
  function normalize(s){return String(s||'').toLocaleLowerCase('fr').normalize('NFD').replace(/\p{Diacritic}/gu,'').trim();}
  function search(items,query,nameFor=entry=>entry.name){
@@ -171,17 +319,48 @@
   if(!drag.dragging&&Math.abs(y-drag.startY)<6)return {drag,delta:0};
   return {drag:{...drag,lastY:y,dragging:true},delta:drag.lastY-y};
  }
- function effectiveImage(state,screen,slots){
-  return enabled(state,screen)?find(state,screen,eligible(state,slots)):null;
+ function effectiveImage(state,screen,slots,rotation){
+  return enabled(state,screen)?find(state,screen,eligible(state,slots),rotation):null;
  }
- function inheritedImage(state,screen,slots,selected){
-  const image=effectiveImage(state,screen,slots);
+ function inheritedImage(state,screen,slots,selected,rotation){
+  const image=effectiveImage(state,screen,slots,rotation);
   return image&&image.slot!==selected?image:null;
  }
- function plan(state,slots){
+ // Nearest inherited source for the preview, even in error, so that it stays visible and editable.
+ function fallbackSource(state,screen,slots,selected,rotation){
+  if(!enabled(state,screen))return null;
+  for(const slot of eligible(state,slots)){
+   const a=album(state,screen,slot);
+   if(slot===selected){if(a&&!broken(a))return null;continue;}
+   if(!a)continue;
+   if(broken(a))return {slot,album:a,broken:true,record:strip(a.photos[0])};
+   return find(state,screen,[slot],rotation);
+  }
+  return null;
+ }
+ // Experimental lock caption (off by default): the day's title drawn into the lock wallpaper above the clock.
+ function lockCaption(state){return state?.ui?.prefs?.lockCaption===true;}
+ function setLockCaption(state,value){return {...state,ui:{...state.ui,prefs:{...state.ui?.prefs,lockCaption:!!value}}};}
+ // Look of the caption: disc, pill (none, liturgical colour or neutral), pill opacity and text colour.
+ function captionStyle(state){
+  const s=state?.ui?.prefs?.lockCaptionStyle||{};
+  return {disc:s.disc!==false,pill:['none','liturgical','neutral'].includes(s.pill)?s.pill:'none',alpha:Number.isInteger(s.alpha)&&s.alpha>=0&&s.alpha<=100?s.alpha:100,ink:['auto','white','black'].includes(s.ink)?s.ink:'auto'};
+ }
+ function setCaptionStyle(state,patch){
+  const next={...captionStyle(state),...patch};
+  if(typeof next.disc!=='boolean'||!['none','liturgical','neutral'].includes(next.pill)||!(Number.isInteger(next.alpha)&&next.alpha>=0&&next.alpha<=100)||!['auto','white','black'].includes(next.ink))throw Error('Réglage invalide');
+  return {...state,ui:{...state.ui,prefs:{...state.ui?.prefs,lockCaptionStyle:next}}};
+ }
+ function withCaption(state,p,notice){
+  const lock=p?.lock;
+  if(!lockCaption(state)||!notice||!lock?.record||lock.record.pip)return p;
+  const caption={title:String(notice.title).slice(0,300),letter:notice.letter||'',bg:notice.bg,fg:notice.fg,style:captionStyle(state)};
+  return {...p,lock:{record:{...lock.record,caption},rule:lock.rule+'|caption:'+JSON.stringify(caption)}};
+ }
+ function plan(state,slots,rotation){
   const out={};
   for(const screen of screens){
-   const f=effectiveImage(state,screen,slots);
+   const f=effectiveImage(state,screen,slots,rotation);
    out[screen]=f?{record:f.record,rule:JSON.stringify([f.slot,f.record.id,f.record.x,f.record.y,f.record.z])}:enabled(state,screen)&&pref(state,'missing')&&slots.length?{record:{pip:true},rule:'pip:v1'}:{record:null,rule:'personal'};
   }
   return out;
@@ -202,8 +381,15 @@
   const order=x=>{const i=periodOrder.indexOf(x);return i<0?99:i;};
   return [...new Set(['day:'+d.id,...[...(d.periods||[])].sort((a,b)=>order(a)-order(b)).map(x=>'period:'+x),...(d.seasons||[]).map(x=>'season:'+x)])].filter(k=>available(state,k));
  }
- function realPlan(state,view,engine,ignoreSaved=false){
-  const entries=datedEntries(view.days),seen=new Set(entries.map(d=>d.key));
+ // When the temporal day (feria or Sunday) is impeded by a non-temporal celebration, its seasons
+ // and periods are impeded with it: choosing them would mean celebrating the impeded day.
+ function blockSeasons(entries,impeded,days){
+  const feria=(impeded||[]).find(isTemporal),winner=(days||[]).find(d=>!d.blocked&&!d.optional);
+  if(!feria||!winner||isTemporal(winner))return entries;
+  return entries.map(e=>e.kind?{...e,blocked:{blocker:feria.blocked?.blocker||winner.name||'',season:true}}:e);
+ }
+ function realPlan(state,view,engine,ignoreSaved=false,rotation){
+  let entries=datedEntries(view.days);const seen=new Set(entries.map(d=>d.key));
   for(const d of view.days)for(const k of contextKeys(state,d)){
    if(seen.has(k))continue;
    const [kind,id]=k.split(':');
@@ -211,10 +397,11 @@
     entries.push({kind,id,key:k});seen.add(k);
    }
   }
+  entries=blockSeasons(entries,engine.impeded?engine.impeded(view.date):[],view.days);
   const d=ignoreSaved?contextChoice(entries,null):todayChoice(entries,state.ui,view.contextKey);
   let keys=d?fallbackSlots(d,contextKeys(state,d).map(key=>({key}))).map(e=>e.key):[];
   if(d?.kind){const source=contextKeys(state,view.days[0]),i=source.indexOf(d.key);if(i>=0)keys=source.slice(i);}
-  return {plan:plan(state,keys),keys,selected:d?.key||null,phase:view.phase,date:view.date};
+  return {plan:plan(state,keys,rotation),keys,selected:d?.key||null,phase:view.phase,date:view.date};
  }
  const ranks={SOLEMNITY:'S',FEAST:'F',WEEKDAY:'f',MEMORIAL:'M',OPTIONAL_MEMORIAL:'m',SUNDAY:'D'};
  const colors={WHITE:['#f5f5f5','#202020'],RED:['#a82b32','#fff'],GREEN:['#287543','#fff'],PURPLE:['#724095','#fff'],ROSE:['#df9aae','#222'],BLACK:['#171717','#fff'],GOLD:['#e4be60','#222']};
@@ -254,5 +441,5 @@
   const id=norm(d.sourceCalendar);
   return id==='franceparis'?'Paris':id==='france'?'France':'';
  }
- return {screens,valid,key,migrate,put,remove,find,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor,isTemporal,fallbackSlots,listScrollTarget,beginDrag,moveDrag,effectiveImage,inheritedImage,vespersTime,setVespersTime,contextKeys,realPlan,datedEntries,isCommemoration,notificationDetails};
+ return {screens,valid,key,migrate,put,remove,find,album,addPhotos,updatePhoto,removePhotos,movePhoto,configure,setSkip,broken,fallbackSource,blockSeasons,lockCaption,setLockCaption,withCaption,captionStyle,setCaptionStyle,currentPhoto,rotates,rotateAlbum,rotate,nextDue,liturgicalYear,defaultMode,MODES,ORDERS,HOURS,MAX_PHOTOS,newPid,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor,isTemporal,fallbackSlots,listScrollTarget,beginDrag,moveDrag,effectiveImage,inheritedImage,vespersTime,setVespersTime,contextKeys,realPlan,datedEntries,isCommemoration,notificationDetails};
 });

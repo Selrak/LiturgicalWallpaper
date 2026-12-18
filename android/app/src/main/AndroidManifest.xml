@@ -17,6 +17,30 @@
             </intent-filter>
         </activity-alias>
         <!-- Changing icon: exactly one launcher alias is enabled at a time (LauncherIcon). -->
+        <!-- widgets:start -->
+        <activity android:name=".WidgetSettingsActivity" android:exported="true" android:label="Widget Fond liturgique"
+            android:theme="@style/WidgetSettings" android:excludeFromRecents="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/></intent-filter>
+        </activity>
+        <receiver android:name=".LiturgicalWidget$Home" android:label="Liturgie · disque (accueil)" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_home"/>
+        </receiver>
+        <receiver android:name=".LiturgicalWidget$Band" android:label="Liturgie · bandeau (accueil)" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_band"/>
+        </receiver>
+        <receiver android:name=".LiturgicalWidget$LockA" android:label="Liturgie A · 2×1 ou 2×2 (verrouillage)" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_lock_a"/>
+            <meta-data android:name="widgetStyle" android:value="complication"/>
+        </receiver>
+        <receiver android:name=".LiturgicalWidget$LockB" android:label="Liturgie B · 2×2 (verrouillage)" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/><action android:name="android.appwidget.action.APPWIDGET_UPDATE_OPTIONS"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_lock_b"/>
+            <meta-data android:name="widgetStyle" android:value="complication"/>
+        </receiver>
+        <!-- widgets:end -->
         <!-- launcher-icons:start -->
         <activity-alias android:name=".Icon_white_solemnity" android:targetActivity=".AppActivity" android:icon="@mipmap/lit_white_solemnity" android:roundIcon="@mipmap/lit_white_solemnity" android:enabled="false" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
         <activity-alias android:name=".Icon_white_feast" android:targetActivity=".AppActivity" android:icon="@mipmap/lit_white_feast" android:roundIcon="@mipmap/lit_white_feast" android:enabled="false" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
