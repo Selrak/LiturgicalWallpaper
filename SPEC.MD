@@ -487,7 +487,7 @@ Vocabulaire de l'utilisateur : « widget verrouillage » (sous l'horloge de l'é
 
 **Mise en avant (Now Bar).** La notification a été demandée en « promoted ongoing » (Android 16, extras `android.requestPromotedOngoing` et `android.shortCriticalText`, permission POST_PROMOTED_NOTIFICATIONS). Android l'a acceptée (drapeau `PROMOTED_ONGOING`), mais l'utilisateur ne voit pas de différence utile. Retirée de l'application (option, permission et extras) et conservée comme simple suggestion. La version d'apparence de la notification est passée de 7 à 8 pour que la notification promue soit republiée normalement.
 
-**Widgets verrouillage de test laissés dans l'APK.** « Liturgie A » (2×1, seul proposé) et « Liturgie B » (2×2, rejeté par One UI) restent déclarés à titre d'essai. Le A affiche l'intitulé du jour en monotone. Décision à prendre : garder A comme option, ou retirer les deux au profit de l'intitulé incrusté.
+**Widgets verrouillage de test laissés dans l'APK.** « Liturgie A » (2×1, seul proposé) et « Liturgie B » (2×2, rejeté par One UI) restent déclarés à titre d'essai. Le A affiche l'intitulé du jour en monotone. Décision de l'utilisateur du 18/12/2026 : les laisser dans l'application, sans les mettre en avant ; l'intitulé incrusté est la solution retenue pour le verrouillage (« l'incrusté est top »).
 
 **Place sous la date, mesurée par UI Automator sur le S25** (1080 × 2340 px, 3 px/dp ; capture du verrouillage impossible, l'écran est protégé) :
 - date : texte de y = 591 à 663 px, conteneur de l'horloge jusqu'à 681 px ;
@@ -506,7 +506,7 @@ Une incrustation dans le fond sous la date n'aurait donc qu'environ 22 dp quand 
 
 En automatique, le texte est blanc si la luminance moyenne réelle sous l'intitulé (pastille comprise, 72 points) est inférieure à 0,55, et noir #1a1a1a sinon ; sur une pastille liturgique opaque, il prend la couleur d'encre liturgique. Une ombre contrastée est ajoutée sans pastille opaque. Tous les réglages font partie de la règle du fond : un changement réécrit aussitôt le fond de verrouillage.
 
-**Widgets accueil (essai).**
+**Widgets accueil — validés physiquement par l'utilisateur le 18/12/2026 (« tout bon »), avec leurs réglages.**
 - Deux fournisseurs, « Liturgie · disque (accueil) » et « Liturgie · bandeau (accueil) », 4×1 par défaut, redimensionnables jusqu'à toute la largeur. L'utilisateur demande de conserver les deux.
 - Réglages par widget, dans un écran Android natif (`WidgetSettingsActivity`, ouvert par la configuration standard reconfigurable du lanceur) : disque de rang affiché ou non ; opacité du fond réglable par un curseur de 0 à 100 % (0 % = transparent, avec texte ombré) ; couleur du fond liturgique ou neutre (voile sombre #161616).
 - Valeurs par défaut : disque sur fond transparent pour « disque », pas de disque et couleur liturgique opaque pour « bandeau ». Texte blanc ombré sur fond transparent ; couleur d'encre liturgique sur fond liturgique ; blanc sur fond neutre.

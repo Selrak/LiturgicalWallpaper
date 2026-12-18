@@ -16,8 +16,8 @@ Référence physique : V0.11.5 validée et passage réel à minuit réussi. Depu
 | 10 | Consolidation V1.0 | Rassembler la branche active et les fonctions validées, main, documentation, tests, signature fixe et sauvegarde ; prévoir nettoyage prudent des images orphelines. |
 
 ## Chantiers suspendus ou facultatifs
-- Widget verrouillage : le firmware One UI 9 limite tout widget tiers sous l'horloge à 1×1 ou 2×1 (analyse du 18/12/2026, SPEC §43.8). Remplacé par l'**intitulé incrusté** dans le fond de verrouillage, entre le verrou et l'horloge (validé dans son principe, écran de réglages dédié). Les widgets de test « Liturgie A/B » restent dans l'APK, en attente de décision.
-- Widgets accueil : « disque » et « bandeau », redimensionnables, avec réglages par widget (disque, opacité 0–100 %, couleur liturgique ou neutre). En essai ; à valider.
+- Widget verrouillage : le firmware One UI 9 limite tout widget tiers sous l'horloge à 1×1 ou 2×1 (analyse du 18/12/2026, SPEC §43.8). Remplacé par l'**intitulé incrusté** dans le fond de verrouillage, entre le verrou et l'horloge (validé dans son principe, écran de réglages dédié). Les widgets de test « Liturgie A/B » restent dans l'APK par décision de l'utilisateur (18/12/2026), sans être mis en avant ; l'intitulé incrusté est la solution retenue.
+- Widgets accueil : « disque » et « bandeau », redimensionnables, avec réglages par widget (disque, opacité 0–100 %, couleur liturgique ou neutre). **Validés par l'utilisateur le 18/12/2026.**
 - Now Bar (notification promue) : essayée, sans intérêt pour l'utilisateur, retirée ; suggestion seulement.
 - Détection native de la disposition des widgets/horloge : retirée en V0.11.2 ; repères manuels validés, pas de réintroduction sans décision.
 - Fond post-Épiphanie : suggestion facultative, non demandée. Antiennes Ô traitées dans les intitulés, pas comme subdivision d'Avent.
