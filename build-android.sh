@@ -6,6 +6,21 @@ if [[ "${1:-}" == "--compile-only" ]]; then COMPILE_ONLY=true; shift; fi
 SIGNING_CONFIG=${LW_SIGNING_CONFIG:-}
 unset LW_SIGNING_CONFIG
 if ! $COMPILE_ONLY && [[ -z "$SIGNING_CONFIG" ]]; then echo "Configure LW_SIGNING_CONFIG before a delivery build." >&2; exit 1; fi
+TOOLCHAIN="$HERE/work/toolchain"
+if [[ -d "$TOOLCHAIN/bin" ]]; then
+  export PATH="$TOOLCHAIN/bin:$PATH"
+  export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$TOOLCHAIN/gradle-user}"
+  export ANDROID_USER_HOME="${ANDROID_USER_HOME:-$TOOLCHAIN/android-user}"
+fi
+if [[ -z "${ANDROID_HOME:-}${ANDROID_SDK_ROOT:-}" && -d "$TOOLCHAIN/android-sdk" ]]; then
+  export ANDROID_HOME="$TOOLCHAIN/android-sdk"
+fi
+for tool in java javac gradle; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    echo "Outil manquant : $tool. Ajoutez le JDK 17 et Gradle 8.13 au PATH (voir README.md)." >&2
+    exit 1
+  fi
+done
 COMMIT=$(tr -d '[:space:]' < "$HERE/romcal-revision.txt")
 ROOT=$(mkdir -p "$(dirname "${1:-"$HERE/work/romcal-$COMMIT"}")" && cd "$(dirname "${1:-"$HERE/work/romcal-$COMMIT"}")" && pwd)/$(basename "${1:-"$HERE/work/romcal-$COMMIT"}")
 bash "$HERE/build.sh" "$ROOT"

@@ -25,8 +25,17 @@ Le premier build a compilé et réussi 8/8 tests du transformateur et 22/23 test
 Build nº 2 (commit 424c5894459408f08e260ebbb922970cc31e2392) : succès confirmé le 9 décembre 2026. 8/8 tests du transformateur, 59/59 tests Jest (4 suites, dont 28 tests parisiens), compilation et contrôle TypeScript réussis. Avertissement non bloquant concernant tslib pendant la génération ; vérifier lors de l'intégration Android. La PR amont #1274 reste un candidat non fusionné selon le dernier contrôle ; ce succès ne constitue pas un audit liturgique exhaustif. Prochaine étape : prototype Android du moteur hors ligne et du cadrage, selon SPEC.MD.
 [GitHub Actions](https://github.com/Selrak/LiturgicalWallpaper/actions/runs/48250221373)
 
-## Prototype Android V0.1
-Prérequis en plus du moteur : JDK 17, Gradle 8.13, Android SDK (platform 36 et build-tools 36.0.0), ANDROID_HOME ou SDK configuré. Depuis la racine :
+## Compilation Android locale
+Prévoir Node.js 24 LTS (Krypton) et npm, comme dans la CI, ainsi que le JDK 17 et Gradle 8.13. Ajouter leurs exécutables au `PATH` ou à `work/toolchain/bin/`, qui est prioritaire s’il existe. Définir `ANDROID_HOME` pour un SDK partagé ou installer les paquets `platform-tools`, `platforms;android-36`, `build-tools;35.0.0` (compilation) et `build-tools;36.0.0` (signature) dans `work/toolchain/android-sdk/`. Le répertoire `work/` est ignoré par Git.
+
+Depuis la racine du dépôt, la commande suivante lance les tests, la compilation et le lint Android. Elle produit `out/internal-build.apk` pour les contrôles de build.
+
+    bash build-android.sh --compile-only
+
+Voir « Signature obligatoire » ci-dessous pour produire un APK installable.
+
+## Prototype Android V0.1 (historique)
+Commande utilisée pour ce prototype :
 
     bash build-android.sh
 
