@@ -16,9 +16,9 @@ Use numbered canonical groups, not Romcal's internal subcategory order. Equal gr
 
 ## Upstream contributions
 
-1. **Paris proper**: already isolated in root apply.mjs, audit.json and paris-local-corrections.test.ts. Retain the six source-backed changes as a separate patch and verify against current upstream before submitting; no calendar change in V0.8.
+1. **Paris proper**: isolated in root apply.mjs, audit.json and paris-local-corrections.test.ts. Seven local Romcal corrections are now implemented: the original six plus removal of the Paris-only date override for Louise de Marillac (15 March, inheriting 9 May from France; V0.10.2, SPEC §§34–35). Verify all seven against current upstream and the current diocesan proper before submitting; a specific decree for Louise has not been located. The APK-only exclusion of the conditional dedication of churches of unknown dedication date is not a correction to the Paris proper and must not be included automatically.
 2. **Evening concurrence**: this pure module, tests and decision log. Port into Roman1969 rubric types as a separate proposed change, not Android code.
-3. **Impediments/transfer trace**: currently in engine-entry.mjs, future independent upstream proposal. Do not mix with evening resolution.
+3. **Impediments/transfer trace**: currently in `android/engine-entry.mjs`, an independent upstream proposal. Extend its scope to omissions before occurrence resolution and replace-in-definition cases, while distinguishing genuine impediments from definitions with no applicable occurrence. See the investigation and proposed contract below. Do not mix with evening resolution.
 
 No external PR opened. Do not publish without explicit decision. Differential fixture is derived from the exact distributed V0.7.2 APK (not a rebuilt approximation), 2000–2040 inclusive. The app remains offline.
 
@@ -27,3 +27,39 @@ Christmas evening always starts Christmas Time (UNLY 33 and 40), even on Advent 
 
 ## Paris contribution recheck (2026-12-14)
 Romcal dev at 5b40a297dbf90fa0fa5f0e70b570221a45882cce: Paris calendar blob d891d931c016a1d08893f05b91461c22cb7d8132 still identical to pinned upstream; dedication still 16 June and the six changes still relevant. French locale unchanged; martyrology and English locale differ, so rebase and test the patch before proposing a PR. No changes applied to the live pinned calendar or published upstream.
+
+## Impediments/transfer trace — extension of the existing contribution (2026-12-21)
+
+### Normative distinction
+
+- The Universal Norms on the Liturgical Year and the Calendar (UNLY, 1969), nos. 16, 42, 59–60 distinguish weekday conditions, priority, and omission/transfer. Nos. 7, 25, 35–36 define calendar-specific temporal assignments. See https://www.liturgyoffice.org/Calendar/Info/GNLY.pdf .
+- The *Ordo lectionum Missae*, editio typica altera (1981), Praenotanda n. 103, explicitly distinguishes Sundays belonging to another season from Sundays impeded by a coinciding solemnity, and names the Trinity and Christ the King as examples: “vel occurrente sollemnitate impediuntur”. Primary source: *Notitiae* 17 (1981), p. 396, https://www.cultodivino.va/content/dam/cultodivino/rivista-notitiae/1980/notitiae-17-%281981%29/Notitiae-180-181-182-183-1981.pdf#page=45 . N. 104 further distinguishes skipped Ordinary Time weeks and the opening of the season. This is a distinction grounded in liturgical law, not merely an artifact of the program's order of operations.
+- A weekday of 17–24 December has no weekday occurrence when its civil date is Sunday (UNLY 16, 42); its corresponding O antiphon may nevertheless be used on Sunday at Magnificat. Example: 20 December 2026, Advent IV, *O Clavis David* at Vespers (https://www.aelf.org/2026-12-20/romain/vepres). Do not manufacture an impeded weekday here. Likewise a nonprivileged Advent weekday after 16 December or a skipped Ordinary Time week is not a second impeded celebration. A true weekday losing to a coinciding feast/solemnity, by contrast, may be reported; the proposed diagnostics describe the liturgical formulary, not the disappearance of a civil day or of the obligation to attend Sunday Mass.
+
+### Evidence and scope
+
+Pinned Romcal revision `fdc7c0543f1f3c6e38bf1f8788595e6402a9af39` (see `romcal-revision.txt`; PR upstream #1274 is not our contribution):
+
+- [Calendar construction](https://github.com/romcal/romcal/blob/fdc7c0543f1f3c6e38bf1f8788595e6402a9af39/packages/generator/src/models/calendar.ts#L172-L213) removes null dates before the candidate list is built. [OccurrenceOutcome](https://github.com/romcal/romcal/blob/fdc7c0543f1f3c6e38bf1f8788595e6402a9af39/packages/generator/src/types/rubrics.ts#L102-L115) exposes retained days and transfers, not omissions. Our current app compares input candidates with the settled outcome, so it cannot identify candidates never constructed.
+- [Date functions](https://github.com/romcal/romcal/blob/fdc7c0543f1f3c6e38bf1f8788595e6402a9af39/packages/generator/src/utils/dates.ts): `privilegedWeekdayOfAdvent` (151–169), `weekdayWithinOctaveOfChristmas` (225–243), `secondSundayAfterChristmas` (272–291), `weekdayOrSundayOfEasterTime` (621–637), `dateOfOrdinaryTime` (774–820). The last suppresses the days of Trinity, Corpus Christi and Sacred Heart. Some null results are legitimate no-occurrence results; do not infer an impediment solely from null.
+- [Proper of Time](https://github.com/romcal/romcal/blob/fdc7c0543f1f3c6e38bf1f8788595e6402a9af39/packages/generator/src/proper-of-time/proper-of-time.ts#L542-L562) substitutes the Christ the King definition for the usual Sunday of week 34. There is no separate ordinary Sunday candidate to intercept. Although the substitution is permanent, the Lectionary explicitly calls this an impediment.
+
+**Verified manually by the user on the Galaxy S25 on 2026-12-21:** the following entries are absent from our dated list. Source inspection predicts these omissions; the tests confirm the UI gap.
+
+| Civil date (Paris) | Effective celebration | Missing impeded day/formulary | Mechanism |
+| --- | --- | --- | --- |
+| 2022-12-30 | Holy Family (Friday) | Sixth day in the Octave of Christmas | `weekdayWithinOctaveOfChristmas` returns null |
+| 2026-05-14 | Ascension | Thursday of week 6 of Easter | `weekdayOrSundayOfEasterTime` returns null |
+| 2026-05-31 | Trinity Sunday | Ninth Sunday in Ordinary Time | `dateOfOrdinaryTime` returns null |
+| 2026-11-22 | Christ the King | Thirty-fourth Sunday in Ordinary Time | Normal definition replaced |
+
+Advent IV on 2026-12-20: no weekday occurrence, not a bug; preserve effective Sunday. Other candidates for source review and automated tests, not yet device-validated: seventh Sunday of Easter where Ascension is assigned to that Sunday, second Sunday after Christmas where Epiphany occupies an otherwise valid second Sunday, Corpus Christi (Thursday/Sunday according to calendar), Sacred Heart (Friday), and negative controls for nonoccurring days, season boundaries and calendar-specific definitions. Do not treat every absent date as a defect.
+
+### Proposed upstream contract (not implemented)
+
+- Keep the existing default effective calendar and the precedence/transfer rules unchanged. Offer opt-in, structured occurrence diagnostics (e.g. a parallel index, result metadata or callback): retained/optional, impeded/omitted, transferred (nominal date, final settled date and blocker), and where useful no applicable occurrence (distinct reason, no fabricated date). Exact upstream API to be agreed with maintainers.
+- Capture the real reason at the relevant generation stage, including a suppressed temporal date and an explicit substitution where a true impeded formulary has no independently built definition. Do not simply turn every null into a date, invent an active celebration or alter priority. Keep stable existing IDs and distinguish a display-only nominal formulary from a selectable occurrence.
+- For our app, use diagnostics for inactive grey rows only (including the four device-confirmed cases), not the available celebrations, period inheritance, current selection, albums/rotation, notification, widget, or wallpaper automation. No counterfactual celebration can accidentally become active. Do not disrupt the catalogue or existing saved associations; decide nominal identities for definition-replacement cases before exposing them.
+- Evaluate the current upstream branch independently of our pin and the pending transfer work; provide source-backed regression fixtures and demonstrate that default resolved calendars/transfers remain identical over a representative multi-year range and multiple configurations. Include all four positive cases and the 20 December negative control plus transfer and optional/commemoration cases. Keep this PR separate from Paris and Evening concurrence.
+
+No Romcal PR opened or code/engine changed by this documentation update.
