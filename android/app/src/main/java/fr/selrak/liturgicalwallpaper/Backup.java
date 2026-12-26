@@ -32,7 +32,7 @@ final class Backup {
                 .put("app",appVersion).put("created",System.currentTimeMillis()).put("prefs",prefs);
             zip.putNextEntry(new ZipEntry(BackupFormat.MANIFEST));zip.write(manifest.toString().getBytes("UTF-8"));zip.closeEntry();
             // Only the images the library uses: personal references and orphans stay out.
-            Set<String> used=BackupFormat.imageIds(library(c));
+            Set<String> used=ImageStorage.refs(library(c));
             for(String id:used){File f=new File(images(c),id);if(f.isFile())stored(zip,"images/"+id,f);}
             for(String g:new String[]{"guide-reference-home.jpg","guide-reference-lock.jpg"}){File f=new File(c.getFilesDir(),g);if(f.isFile())stored(zip,"guides/"+g,f);}
         }
@@ -100,7 +100,7 @@ final class Backup {
             JSONObject l=new JSONObject(libJson);
             if(l.has("version")&&(l.optInt("version")<2||l.optInt("version")>4))throw new IOException("Format de bibliothèque inconnu");
             WallpaperStore check=WallpaperStore.forBackground(c);
-            for(String id:BackupFormat.imageIds(libJson)){
+            for(String id:ImageStorage.refs(libJson)){
                 File f=new File(imgs,id);
                 if(!f.isFile())throw new IOException("Sauvegarde incomplète : image manquante");
                 try{check.decode(f,256).recycle();}catch(Exception|OutOfMemoryError err){throw new IOException("Image illisible dans la sauvegarde");}
@@ -116,11 +116,10 @@ final class Backup {
         JSONObject prefs=manifest.getJSONObject("prefs");
         // Images: the archive's, plus those of this phone's personal references (never restored, never deleted).
         File imgs=images(c),staged=new File(dir,"images");
-        Set<String> keep=new HashSet<>(BackupFormat.imageIds(c.getSharedPreferences("wallpaper",Context.MODE_PRIVATE).getString("state","{}")));
+        Set<String> keep=new HashSet<>(ImageStorage.refs(c.getSharedPreferences("wallpaper",Context.MODE_PRIVATE).getString("state","{}")));
         File[] incoming=staged.listFiles();if(incoming==null)incoming=new File[0];
-        for(File f:incoming){keep.add(f.getName());File to=new File(imgs,f.getName());if(!f.renameTo(to)){copy(f,to);}}
-        File[] present=imgs.listFiles();
-        if(present!=null)for(File f:present)if(!keep.contains(f.getName()))f.delete();
+        for(File f:incoming){File to=new File(imgs,f.getName());if(keep.contains(f.getName())&&to.isFile()&&!ImageStorage.hash(to).equals(ImageStorage.hash(f)))throw new IOException("Une image de la sauvegarde aurait écrasé un fond personnel");}
+        for(File f:incoming){keep.add(f.getName());File to=new File(imgs,f.getName());if(!f.renameTo(to)){File tmp=new File(imgs,f.getName()+".restore");try{copy(f,tmp);if(!tmp.renameTo(to))throw new IOException("Image non restaurée");}finally{tmp.delete();}}}
         for(String g:new String[]{"guide-reference-home.jpg","guide-reference-lock.jpg"}){
             File cur=new File(c.getFilesDir(),g),src=new File(new File(dir,"guides"),g);cur.delete();
             if(src.isFile()&&!src.renameTo(cur))copy(src,cur);
@@ -142,6 +141,10 @@ final class Backup {
             }
             if(!e.commit())throw new IOException("Écriture des réglages impossible");
         }
+        // Old images remain until all restored preferences have been committed.
+        // Re-evaluate the live references (including personal) instead of deleting a shared file.
+        Set<String> obsolete=new HashSet<>();for(File f:ImageStorage.files(imgs))obsolete.add(f.getName());
+        ImageStorage.removeReleased(c,obsolete);ImageStorage.forgetMetadata(c);
         deleteTree(dir);
     }
     private static void copy(File from,File to) throws IOException {

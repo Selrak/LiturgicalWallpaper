@@ -59,6 +59,7 @@ public class AppActivity extends Activity {
     private boolean lightPalette;
     private final Object personalLock = WallpaperStore.LOCK;
     private WallpaperStore store;
+    private ImageStorage storage;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -74,6 +75,7 @@ public class AppActivity extends Activity {
         images = new File(getFilesDir(), "images");
         images.mkdirs();
         store=new WallpaperStore(this,screenW,screenH);
+        storage=new ImageStorage(this,store,screenW,screenH);
         getSharedPreferences("automation",MODE_PRIVATE).edit().putInt("screenW",screenW).putInt("screenH",screenH).apply();
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(22,25,30));
@@ -117,11 +119,11 @@ public class AppActivity extends Activity {
                     }
                     if (p!=null && (p.startsWith("/image/")||p.startsWith("/thumb/"))) {
                         boolean small=p.startsWith("/thumb/");
-                        File f=imageFile(p.substring(7));
-                        Bitmap preview=decode(f,small?1280:2048);
+                        File f=storage.preview(p.substring(7));
+                        Bitmap preview; synchronized(personalLock){preview=decode(f,small?720:2048);}
                         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
                         try {preview.compress(Bitmap.CompressFormat.JPEG,94,bytes);} finally {preview.recycle();}
-                        return new WebResourceResponse("image/jpeg",null,new ByteArrayInputStream(bytes.toByteArray()));
+                        return new WebResourceResponse("image/jpeg",null,200,"OK",java.util.Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(bytes.toByteArray()));
                     }
                 } catch(Exception ignored) {}
                 return denied();
@@ -131,6 +133,9 @@ public class AppActivity extends Activity {
         createApplyOverlay();
         setContentView(root);
         if(android.os.Build.VERSION.SDK_INT>=33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::handleBack);
+        if(!getSharedPreferences("app",MODE_PRIVATE).getBoolean("storage_cache_v1",false)){
+            web.clearCache(true);getSharedPreferences("app",MODE_PRIVATE).edit().putBoolean("storage_cache_v1",true).apply();
+        }
         web.loadUrl(ORIGIN+"/index.html");
     }
     private void createApplyOverlay() {
@@ -331,7 +336,50 @@ public class AppActivity extends Activity {
         @JavascriptInterface public boolean save(String json){
             if(json==null||json.length()>2000000)return false;
             try{JSONObject q=new JSONObject(json);if(q.optInt("version")!=4||q.optJSONObject("associations")==null)return false;}catch(Exception e){return false;}
-            synchronized(personalLock){boolean ok=getSharedPreferences("library",MODE_PRIVATE).edit().putString("v2",json).commit();if(ok)AutomationSchedule.ensure(AppActivity.this,false);return ok;}
+            synchronized(personalLock){
+                try{
+                    java.util.Set<String> old=ImageStorage.refs(ImageStorage.library(AppActivity.this));
+                    for(String id:ImageStorage.refs(json))if(storage.isStaged(id))return false;
+                    boolean ok=getSharedPreferences("library",MODE_PRIVATE).edit().putString("v2",json).commit();
+                    if(ok){old.removeAll(ImageStorage.refs(json));ImageStorage.removeReleased(AppActivity.this,old);AutomationSchedule.ensure(AppActivity.this,false);}return ok;
+                }catch(Exception e){return false;}
+            }
+        }
+        @JavascriptInterface public boolean stagedImage(String id){synchronized(personalLock){return storage.isStaged(id);}}
+        @JavascriptInterface public void discardImage(String id){worker.execute(()->{synchronized(personalLock){storage.discard(id);}});}
+        @JavascriptInterface public void saveImport(String json,boolean full){
+            worker.execute(()->{
+                try{synchronized(personalLock){
+                    if(json==null||json.length()>2000000||new JSONObject(json).optInt("version")!=4)throw new IOException("Bibliothèque invalide");
+                    String result=storage.saveImport(json,full);
+                    try{AutomationSchedule.ensure(AppActivity.this,false);}catch(Exception ignored){}
+                    emit("onImportSaved",result);
+                }}catch(Exception|OutOfMemoryError e){emit("onImportFailed",e.toString());}
+            });
+        }
+        @JavascriptInterface public boolean optimizeNew(){return storage.optimizeNew();}
+        @JavascriptInterface public boolean setOptimizeNew(boolean on){return storage.setOptimizeNew(on);}
+        @JavascriptInterface public void storageAction(String action,String id){
+            if("clearCache".equals(action)){
+                runOnUiThread(()->{
+                    if(web!=null)web.clearCache(true);
+                    worker.execute(()->{try{synchronized(personalLock){Backup.deleteTree(new File(getCacheDir(),"restore"));emit("onStorageStats",storage.stats().toString());}}catch(Exception|OutOfMemoryError e){emit("onStorageError",e.toString());}});
+                });return;
+            }
+            worker.execute(()->{
+                try{synchronized(personalLock){
+                    switch(action){
+                        case "stats":break;
+                        case "orphans":storage.cleanOrphans();break;
+                        case "dedup":emit("onStorageLibrary",storage.deduplicate());break;
+                        case "plan":emit("onStoragePlan",storage.plan(id==null?"":id).toString());return;
+                        case "cancel":storage.cancelPlan();break;
+                        case "optimize":emit("onStorageNotice",Long.toString(storage.applyPlan()));break;
+                        default:throw new IOException("Action inconnue");
+                    }
+                    emit("onStorageStats",storage.stats().toString());
+                }}catch(Exception|OutOfMemoryError e){emit("onStorageError",e.toString());}
+            });
         }
         @JavascriptInterface public String loadRotation(){return AutomationSchedule.rotation(AppActivity.this);}
         /** Real rotation only (Aujourd’hui); also reschedules for an hourly album deadline. */
@@ -352,10 +400,13 @@ public class AppActivity extends Activity {
             worker.execute(()->{try{synchronized(personalLock){emit("onPersonal",reconcile().toString());}}catch(Exception|OutOfMemoryError e){emit("onPersonal",personalState().toString());}});
         }
         @JavascriptInterface public void adopt(){
-            worker.execute(()->{try{synchronized(personalLock){JSONObject s=personalState();s.put("pending",false);s.remove("home");s.remove("lock");storePersonal(s);emit("onPersonal",reconcile().toString());}}catch(Exception e){emit("onNativeError",e.toString());}});
+            worker.execute(()->{try{synchronized(personalLock){JSONObject s=personalState();s.put("pending",false);for(String t:new String[]{"home","lock"}){JSONObject e=entry(s,t);e.put("managed",false).put("safe",false);e.remove("token");}storePersonal(s);emit("onPersonal",reconcile().toString());}}catch(Exception e){emit("onNativeError",e.toString());}});
         }
         @JavascriptInterface public boolean setPersonal(String screen,String json){
-            synchronized(personalLock){try{
+            synchronized(personalLock){try{return storage.savePersonalImport(json,value->savePersonalRecord(screen,value));}catch(Exception|OutOfMemoryError e){return false;}}
+        }
+        private boolean savePersonalRecord(String screen,String json){
+            try{
                 if(!screen.equals("home")&&!screen.equals("lock"))return false;
                 JSONObject r=checkedRecord(new JSONObject(json));r.put("raw",false);
                 WallpaperManager wm=WallpaperManager.getInstance(AppActivity.this);
@@ -365,7 +416,7 @@ public class AppActivity extends Activity {
                 if(e.optBoolean("managed")&&token(h,l,screen).equals(e.optString("token")))return false;
                 e.put("record",r).put("token",token(h,l,screen)).put("managed",false).put("safe",true).put("capturedAt",System.currentTimeMillis()).put("status","Référence personnelle importée manuellement");
                 storePersonal(s);return true;
-            }catch(Exception e){return false;}}
+            }catch(Exception e){return false;}
         }
         @JavascriptInterface public void pick(String method){pickImages(method,false);}
         @JavascriptInterface public void applyPlan(String json){
@@ -462,8 +513,9 @@ public class AppActivity extends Activity {
     }
     private String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "";}}
     private void restoreFrom(InputStream in) throws Exception {
-        File staged=Backup.stage(this,in);
-        synchronized(personalLock){Backup.writeSafety(this,versionName());Backup.apply(this,staged);}
+        File staged=new File(getCacheDir(),"restore");
+        try{synchronized(personalLock){staged=Backup.stage(this,in);Backup.writeSafety(this,versionName());Backup.apply(this,staged);}}
+        finally{Backup.deleteTree(staged);}
         runOnUiThread(()->{
             AutomationSchedule.ensure(this,false);
             android.widget.Toast.makeText(this,"Sauvegarde restaurée. L’état précédent est gardé comme sauvegarde de sécurité.",android.widget.Toast.LENGTH_LONG).show();
@@ -518,18 +570,19 @@ public class AppActivity extends Activity {
         }
         if(uris.isEmpty()){emit("onNativeCancelled","");return;}
         worker.execute(()->{
-            // Copy every original unchanged; a picked list is all-or-nothing.
+            // Stage each original privately; a picked list is all-or-nothing.
             java.util.ArrayList<String> ids=new java.util.ArrayList<>();
-            try {
+            try {synchronized(personalLock){
                 for(Uri uri:uris){
                     try(InputStream in=getContentResolver().openInputStream(uri)){
                         if(in==null)throw new IOException("Image inaccessible");
-                        ids.add(store.copyImage(in));
+                        ids.add(storage.stage(in));
                     }
                 }
+                if(isDestroyed()||isFinishing()){for(String id:ids)storage.discard(id);return;}
                 emit("onNativePicked",new org.json.JSONArray(ids).toString());
-            } catch(Exception|OutOfMemoryError e){
-                for(String id:ids){try{imageFile(id).delete();}catch(Exception ignored){}}
+            }} catch(Exception|OutOfMemoryError e){
+                synchronized(personalLock){for(String id:ids)storage.discard(id);}
                 emit("onNativeError",e.toString());
             }
         });
@@ -575,5 +628,5 @@ public class AppActivity extends Activity {
             new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->LiturgicalNotification.repostAfterIconChange(app),500);
         }
     }
-    @Override protected void onDestroy(){activeGuideRequest=0;guideReference=null;worker.shutdown();if(web!=null){web.removeJavascriptInterface("Native");web.destroy();web=null;}super.onDestroy();}
+    @Override protected void onDestroy(){activeGuideRequest=0;guideReference=null;if(storage!=null)worker.execute(storage::close);worker.shutdown();if(web!=null){web.removeJavascriptInterface("Native");web.destroy();web=null;}super.onDestroy();}
 }

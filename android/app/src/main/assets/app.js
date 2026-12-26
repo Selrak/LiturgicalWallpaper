@@ -10,6 +10,7 @@ try{personal=JSON.parse(Native.personal())||{};}catch{}
 // Real album rotation (Aujourd’hui only); simulations read it without moving it.
 let rotation={},rotationDue='';
 try{rotation=JSON.parse(Native.loadRotation())||{};}catch{}
+let importWork=null,storageBusy=false,storageData=null;
 let mode=['real','date','direct'].includes(state.ui.mode)?state.ui.mode:'real',all=[],current=[],choices=[],selected=null,epoch=0,renderEpoch=0,busy=false,pending=null,draft=null,menu=null,picker=null,editorImage=null,imageEpoch=0;
 const [sw,sh]=Native.screen().split('x').map(Number);
 const canvas=$('editorCanvas'),ctx=canvas.getContext('2d');canvas.width=sw;canvas.height=sh;
@@ -594,7 +595,7 @@ function paintThumbs(){
   const cached=thumbCache.get(photo.id);
   if(cached){thumbCache.delete(photo.id);thumbCache.set(photo.id,cached);paint(c,cached,photo);continue;}
   paint(c,null,null);
-  const i=new Image();i.onload=()=>{thumbCache.set(photo.id,i);while(thumbCache.size>80)thumbCache.delete(thumbCache.keys().next().value);if(turn===albumEpoch)paint(c,i,photo);};i.src='/thumb/'+photo.id;
+  const i=new Image();i.onload=()=>{thumbCache.set(photo.id,i);while(thumbCache.size>32)thumbCache.delete(thumbCache.keys().next().value);if(turn===albumEpoch)paint(c,i,photo);};i.src='/thumb/'+photo.id;
  }
 }
 const thumbCache=new Map();
@@ -991,20 +992,23 @@ function endGuidePointer(e,cancelled){
 guideStage.addEventListener('pointerup',e=>endGuidePointer(e,false));
 for(const event of ['pointercancel','lostpointercapture'])guideStage.addEventListener(event,e=>endGuidePointer(e,true));
 function openEditor(dest,r){
+ if(draft?.fresh&&draft.record.id!==r.id)Native.discardImage(draft.record.id);
  if(menu)$('albumScreen').hidden=true;
- draft={dest,record:{id:r.id,x:r.x,y:r.y,z:r.z},alt:{},undo:[],redo:[]};editorImage=null;showGuideOverlay();showEditorLink();updateUndo();
+ const fresh=Native.stagedImage(r.id);
+ draft={dest,record:{id:r.id,x:r.x,y:r.y,z:r.z},fresh,alt:{},undo:[],redo:[]};editorImage=null;
+ $('keepFullLabel').hidden=!fresh||dest.personal;$('keepFullImage').checked=!Native.optimizeNew();showGuideOverlay();showEditorLink();updateUndo();
  $('mainView').hidden=true;$('editor').hidden=false;$('editorMessage').textContent='Chargement…';Native.fullscreen(true);
  const n=++imageEpoch,i=new Image();$('validate').disabled=true;paint(canvas,null,null);
  i.onload=()=>{if(draft&&n===imageEpoch){editorImage=i;paint(canvas,i,draft.record);$('validate').disabled=false;$('editorMessage').textContent='';}};
  i.onerror=()=>{if(draft&&n===imageEpoch)$('editorMessage').textContent='Image non décodable.';};i.src='/image/'+r.id;
 }
-function closeEditor(){closeEditorMenus(null);finishRollback();if(guideDraft)closeGuides();++imageEpoch;draft=null;showGuideOverlay();editorImage=null;pointers.clear();previous=null;framingBeforeGesture=null;$('editor').hidden=true;$('mainView').hidden=false;Native.fullscreen(false);renderPreviews();if(menu){$('albumScreen').hidden=false;renderAlbum();}}
+function closeEditor(){closeEditorMenus(null);finishRollback();if(guideDraft)closeGuides();++imageEpoch;if(draft?.fresh)Native.discardImage(draft.record.id);draft=null;showGuideOverlay();editorImage=null;pointers.clear();previous=null;framingBeforeGesture=null;$('editor').hidden=true;$('mainView').hidden=false;Native.fullscreen(false);renderPreviews();if(menu){$('albumScreen').hidden=false;renderAlbum();}}
 // Undo / redo of framing actions (gesture, Recentrer/Ajuster/Remplir, framing taken from the other screen),
 // on whichever screen each was made. Leaving the editor without saving is Android's own back.
 const sameFraming=(a,b)=>a.x===b.x&&a.y===b.y&&a.z===b.z;
 function pushUndo(before){if(!draft||sameFraming(before,draft.record))return;draft.undo.push({screen:draft.dest.screen,record:{...before}});draft.redo=[];updateUndo();}
 // Something would be lost by leaving: a framing action not undone, or a picked image not yet saved.
-function editorDirty(){return !!draft&&(!draft.dest.pid||draft.undo.length>0);}
+function editorDirty(){return !!draft&&(draft.fresh||!draft.dest.pid||draft.undo.length>0);}
 function updateUndo(){$('undo').disabled=!draft?.undo?.length;$('redo').disabled=!draft?.redo?.length;}
 function historyStep(from,to,message){
  if(!draft?.[from]?.length)return;
@@ -1062,16 +1066,35 @@ $('validate').addEventListener('click',()=>{
   else $('editorMessage').textContent='Échec de sauvegarde. Réessayer.';
  }
 });
-// Several photos: added with the default framing, to adjust in the album. One: framed first.
+function framingSaved(){closeEditor();if(menu){$('albumStatus').textContent='Cadrage enregistré.';applyEffective(true);}else{status('Association et cadrage enregistrés.');applyEffective();}}
+function startImport(next,full,work){
+ importWork=work;setBusy(true);$('albumScreen').inert=true;$('validate').disabled=true;
+ if(work.editor)$('editorMessage').textContent='Enregistrement de l’image…';else{$('albumStatus').textContent='Enregistrement des images…';status('Enregistrement des images…');}
+ try{Native.saveImport(JSON.stringify(next),full);}catch(e){window.onImportFailed(e.message);}
+}
+function endImport(){const work=importWork;importWork=null;setBusy(false);$('albumScreen').inert=false;$('validate').disabled=!editorImage;return work;}
+window.onImportSaved=payload=>{
+ const work=endImport();if(!work)return;state=JSON.parse(payload);thumbCache.clear();
+ if(work.editor){framingSaved();return;}
+ if(!menu)openAlbum(work.dest);else renderAlbum();
+ $('albumStatus').textContent=work.ids.length+' photos ajoutées.';status(work.ids.length+' photos ajoutées.');
+};
+window.onImportFailed=error=>{
+ const work=endImport();if(!work)return;
+ if(work.editor){$('editorMessage').textContent='Erreur : '+error+' ; réessayer.';return;}
+ for(const id of work.ids)Native.discardImage(id);
+ $('albumStatus').textContent='Erreur : '+error;status('Erreur : '+error);
+};
+// Several photos: their default framing is used for sizing, without imposing individual editors.
 window.onNativePicked=payload=>{
- const p=pending;pending=null;setBusy(false);if(!p)return;
+ const p=pending;pending=null;setBusy(false);
  let ids;try{ids=String(payload).startsWith('[')?JSON.parse(payload):[payload];}catch{ids=[];}
- if(!ids.length)return;
- if(p.dest.personal||p.replace||ids.length===1){openEditor(p.dest,{id:ids[0],x:0,y:0,z:1});return;}
- try{if(!commit(M.create(state,p.dest.screen,p.dest.slot,s=>M.addPhotos(s,p.dest.screen,p.dest.slot,ids.map(id=>({id,x:0,y:0,z:1})))))){status('Échec de sauvegarde.');return;}}
- catch(e){status(e.message);return;}
- if(!menu)openAlbum(p.dest);else renderAlbum();
- $('albumStatus').textContent=ids.length+' photos ajoutées.';
+ if(!p){for(const id of ids)Native.discardImage(id);return;}if(!ids.length)return;
+ if(p.dest.personal||p.replace||ids.length===1){for(const id of ids.slice(1))Native.discardImage(id);openEditor(p.dest,{id:ids[0],x:0,y:0,z:1});return;}
+ try{
+  const next=M.create(state,p.dest.screen,p.dest.slot,s=>M.addPhotos(s,p.dest.screen,p.dest.slot,ids.map(id=>({id,x:0,y:0,z:1}))));
+  startImport(next,!Native.optimizeNew(),{editor:false,ids,dest:p.dest});
+ }catch(e){for(const id of ids)Native.discardImage(id);status(e.message);}
 };
 window.onNativeCancelled=()=>{pending=null;setBusy(false);if(draft)Native.fullscreen(true);};
 window.onNativeError=e=>{pending=null;applying=false;queuedPlan=false;setBusy(false);if(draft){$('editorMessage').textContent='Erreur : '+e;Native.fullscreen(true);}else status('Erreur : '+e);Native.syncPersonal();};
@@ -1121,7 +1144,7 @@ canvas.addEventListener('pointerdown',e=>{if(!pointers.size&&draft)framingBefore
 canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const g=gesture(),b=canvas.getBoundingClientRect();if(previous&&g&&g.n===previous.n&&draft&&editorImage&&!busy){const r=draft.record,ratio=g.n===2&&previous.d>1?clamp(r.z*g.d/previous.d,M.MIN_ZOOM,4)/r.z:1;const px=(previous.x-b.left)/b.width-.5,py=(previous.y-b.top)/b.height-.5;r.x=clamp(px+(r.x-px)*ratio+(g.x-previous.x)/b.width,-10,10);r.y=clamp(py+(r.y-py)*ratio+(g.y-previous.y)/b.height,-10,10);r.z=clamp(r.z*ratio,M.MIN_ZOOM,4);paint(canvas,editorImage,r);}previous=g;});
 canvas.addEventListener('pointerup',e=>{pointers.delete(e.pointerId);previous=gesture();if(!pointers.size){if(framingBeforeGesture)pushUndo(framingBeforeGesture);framingBeforeGesture=null;}});
 for(const evt of ['pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>{if(!pointers.has(e.pointerId))return;if(draft&&framingBeforeGesture){const from={...draft.record},to={...framingBeforeGesture},owner=draft;draft.record=to;animateRollback(t=>{if(draft===owner)paint(canvas,editorImage,G.interpolate(from,to,t));},()=>{if(draft===owner)paint(canvas,editorImage,draft.record);});}pointers.clear();previous=null;framingBeforeGesture=null;});
-window.onSystemBack=()=>{if(!$('aboutScreen').hidden){closeAbout();return true;}if(choiceEnd){choiceEnd(null);return true;}if(draft&&document.querySelector('#editor .menuToggle[aria-expanded=true]')){closeEditorMenus(null);return true;}if(guideDraft){closeGuides();return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('notificationScreen').hidden){closeNotification();return true;}if(!$('captionScreen').hidden){closeCaption();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(draft){if(!editorDirty()||confirm(draft.dest.pid?'Quitter l’éditeur sans enregistrer le cadrage ?':'Quitter sans ajouter l’image choisie ?'))closeEditor();return true;}if(menu&&albumMulti){setAlbumMulti(false);return true;}if(menu){closeAlbum();return true;}return false;};
+window.onSystemBack=()=>{if(importWork||storageBusy)return true;if(!$('storageScreen').hidden){closeStorage();return true;}if(!$('aboutScreen').hidden){closeAbout();return true;}if(choiceEnd){choiceEnd(null);return true;}if(draft&&document.querySelector('#editor .menuToggle[aria-expanded=true]')){closeEditorMenus(null);return true;}if(guideDraft){closeGuides();return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('notificationScreen').hidden){closeNotification();return true;}if(!$('captionScreen').hidden){closeCaption();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(draft){if(!editorDirty()||confirm(draft.dest.pid&&!draft.fresh?'Quitter l’éditeur sans enregistrer le cadrage ?':'Quitter sans ajouter l’image choisie ?'))closeEditor();return true;}if(menu&&albumMulti){setAlbumMulti(false);return true;}if(menu){closeAlbum();return true;}return false;};
 // Stateful native settings are independent of the wallpaper library and its Use switches.
 let notificationConfig={enabled:false,importance:2,reminder:0,iconMode:"disc",emptyCross:false};
 function notificationPayload(){
@@ -1222,6 +1245,88 @@ $('backupUndo').addEventListener('click',()=>{
  if(!confirm('Revenir à l’état d’avant la dernière restauration ? L’état actuel devient à son tour la sauvegarde de sécurité.'))return;
  backupBusy('Retour en cours… L’application se recharge à la fin.');Native.backupUndo();
 });
+// Disk usage. Sizes are measured by Android, not inferred from thumbnail counts.
+const storageFormat=n=>!Number.isFinite(n)||n<0?'Indisponible':n<1000?n+' o':n<1000000?(n/1000).toLocaleString('fr-FR',{maximumFractionDigits:1})+' Ko':(n/1000000).toLocaleString('fr-FR',{maximumFractionDigits:2})+' Mo';
+function storageWorking(message){
+ storageBusy=true;$('storageStatus').textContent=message;
+ for(const b of $('storageScreen').querySelectorAll('button,input'))b.disabled=true;
+}
+function storageDone(){
+ storageBusy=false;for(const b of $('storageScreen').querySelectorAll('button,input'))b.disabled=false;
+ if(storageData){
+  $('storageClean').disabled=!storageData.orphans.count;$('storageDedup').disabled=!storageData.duplicates.count;
+  $('storageOptimize').disabled=!storageData.liturgical.count;
+ }
+}
+function storageRequest(action,id='',message='Mesure du stockage…'){
+ if(storageBusy)return;storageWorking(message);Native.storageAction(action,id);
+}
+function openStorage(){
+ if(busy||storageBusy)return;
+ $('preferencesDialog').hidden=true;$('mainView').inert=true;$('storageScreen').hidden=false;
+ $('storageOptimizeNew').checked=Native.optimizeNew();$('storageStatus').textContent='';storageRequest('stats');
+}
+function closeStorage(){
+ if(storageBusy)return;$('storageScreen').hidden=true;$('mainView').inert=false;showPrefs();refreshBackupUi();$('preferencesDialog').hidden=false;renderPreviews();
+}
+$('storageOpen').addEventListener('click',openStorage);$('storageClose').addEventListener('click',closeStorage);
+$('storageRefresh').addEventListener('click',()=>storageRequest('stats'));
+$('storageOptimizeNew').addEventListener('change',e=>{if(!Native.setOptimizeNew(e.target.checked)){e.target.checked=Native.optimizeNew();$('storageStatus').textContent='Écriture refusée.';}});
+$('storageClean').addEventListener('click',()=>{if(confirm('Supprimer uniquement les copies privées qui ne sont référencées par aucun album ni fond personnel ? La Galerie n’est pas modifiée.'))storageRequest('orphans','','Nettoyage…');});
+$('storageDedup').addEventListener('click',()=>{if(confirm('Réunir les copies strictement identiques, sans changer les albums, leur rotation ni leurs cadrages ?'))storageRequest('dedup','','Déduplication…');});
+$('storageClearCache').addEventListener('click',()=>{thumbCache.clear();storageRequest('clearCache','','Vidage du cache des aperçus…');});
+$('storageOptimize').addEventListener('click',()=>storageRequest('plan','','Calcul du gain possible…'));
+function storageReferences(){
+ const refs=new Map();
+ for(const [key,a] of Object.entries(state.associations)){
+  const [screen,...rest]=key.split('|'),slot=rest.join('|');
+  a.photos.forEach((p,i)=>{if(!refs.has(p.id))refs.set(p.id,[]);refs.get(p.id).push(slotName(slot)+' · '+(screen==='both'?'Les deux écrans':screenNames[screen])+' · '+(i+1)+'/'+a.photos.length);});
+ }
+ return refs;
+}
+function renderStorage(data){
+ const rows=[
+  ['Fonds liturgiques',data.liturgical.bytes,data.liturgical.count],
+  ['Fonds personnels',data.personal.bytes,data.personal.count],
+  ['Fichiers partagés liturgiques / personnels',data.shared.bytes,data.shared.count],
+  ['Images orphelines',data.orphans.bytes,data.orphans.count],
+  ['Repères de cadrage',data.guides],['Sauvegarde de sécurité',data.safety],['Imports temporaires',data.pending],
+  ['Autres données',data.other],['Cache',data.cache],['Application',data.app]
+ ];
+ const list=$('storageBreakdown');list.replaceChildren();
+ for(const [label,bytes,count] of rows){
+  const r=document.createElement('div'),name=document.createElement('span'),value=document.createElement('strong');
+  name.textContent=label+(count===undefined?'':' ('+count+')');value.textContent=storageFormat(bytes);r.append(name,value);list.append(r);
+ }
+ $('storageTotal').textContent=data.data>=0?storageFormat(data.data+Math.max(0,data.app)):'—';
+ $('storageMissing').hidden=!data.missing;$('storageMissing').textContent=data.missing+' fichier(s) référencé(s) manquant(s).';
+ $('storageDedup').textContent='Réunir les doublons ('+storageFormat(data.duplicates.bytes)+')';
+ $('storageClean').textContent='Nettoyer les orphelins ('+storageFormat(data.orphans.bytes)+')';
+ $('storageOptimizeNew').checked=data.optimizeNew;
+ const refs=storageReferences(),images=$('storageImages');images.replaceChildren();
+ for(const f of data.images){
+  const item=document.createElement('div');item.className='storageImage';
+  const thumbnail=document.createElement('img');thumbnail.loading='lazy';thumbnail.src='/thumb/'+f.id;thumbnail.alt='';
+  const desc=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('p');
+  name.textContent=(refs.get(f.id)||['Image'])[0];
+  const more=refs.get(f.id)?.slice(1)||[];if(more.length)name.textContent+=' (+ '+more.length+' association'+(more.length>1?'s':'')+')';
+  meta.className='note';meta.textContent=storageFormat(f.bytes)+' · '+(f.width>0?f.width+' × '+f.height:'Dimensions inconnues')+(f.personal?' · Fond personnel protégé':'');
+  desc.append(name,meta);if(more.length){const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Autres associations';details.append(summary);for(const r of more){const p=document.createElement('p');p.className='note';p.textContent=r;details.append(p);}desc.append(details);}
+  const button=document.createElement('button');button.textContent='Optimiser';button.className='secondary storageOne';button.disabled=f.personal;button.addEventListener('click',()=>storageRequest('plan',f.id,'Calcul du gain possible…'));
+  // Protected references are never offered for recompression.
+  item.append(thumbnail,desc);if(!f.personal)item.append(button);images.append(item);
+ }
+}
+window.onStorageStats=payload=>{storageData=JSON.parse(payload);renderStorage(storageData);storageDone();if($('storageStatus').textContent.match(/^(Mesure du|Nettoyage|Déduplication|Vidage|Calcul|Optimisation…)/))$('storageStatus').textContent='Mesure actualisée.';};
+window.onStorageError=error=>{storageDone();$('storageStatus').textContent='Erreur : '+error;};
+window.onStorageLibrary=payload=>{state=JSON.parse(payload);thumbCache.clear();};
+window.onStorageNotice=message=>{$('storageStatus').textContent='Espace récupéré : '+storageFormat(Number(message)) + '.';thumbCache.clear();};
+window.onStoragePlan=payload=>{
+ const plan=JSON.parse(payload);storageDone();
+ if(!plan.count){$('storageStatus').textContent='Aucun gain significatif sans réduire la marge de cadrage.';storageRequest('cancel','','Aucun gain significatif.');return;}
+ if(confirm(plan.count+' image(s) : '+storageFormat(plan.bytes)+' récupérables (de '+storageFormat(plan.before)+' à '+storageFormat(plan.before-plan.bytes)+'). Les copies seront optimisées définitivement ; la Galerie et les fonds personnels sont conservés. Continuer ?'))storageRequest('optimize','','Optimisation…');
+ else storageRequest('cancel','','Optimisation annulée.');
+};
 // À propos: version, notices, privacy, licences; 7 taps on the version toggle the developer mode.
 let aboutTaps=0;
 function openAbout(){$('preferencesDialog').hidden=true;$('aboutVersion').textContent='Version '+(Native.appVersion?.()||'')+(developerMode()?' · mode développeur':'');$('aboutDeveloper').textContent='';aboutTaps=0;$('mainView').inert=true;$('aboutScreen').hidden=false;}
@@ -1282,10 +1387,10 @@ for(const [id,p] of Object.entries(prefControls))$(id).addEventListener('change'
 $('vespersTime').addEventListener('change',()=>{try{if(commit(M.setVespersTime(state,$('vespersTime').value)))update(true);else showPrefs();}catch(e){showPrefs();status(e.message);}});
 // Screen to reopen if the app may restart now for a launcher icon change; '' while editing or computing.
 window.iconRestartScreen=()=>{
- if(!ready||draft||pending||busy||menu||picker||guideDraft||calendarOpen())return '';
+ if(!ready||draft||pending||busy||storageBusy||!$('storageScreen').hidden||menu||picker||guideDraft||calendarOpen())return '';
  return !$('notificationScreen').hidden?'notification':!$('captionScreen').hidden?'caption':!$('preferencesDialog').hidden?'preferences':'main';
 };
-window.refreshReal=()=>{if(!ready)return;showNotificationStatus();if(mode!=='real')syncNotification();Native.syncPersonal();if(!calendarOpen()&&!draft&&!pending&&!busy&&!menu&&!picker){if(mode==='real')update(true);else{try{refreshTheme();}catch(e){status(e.message);}if(mode==='direct'&&dateDetails)setNextDate();else if(mode==='date')applyEffective();}}};
+window.refreshReal=()=>{if(!ready)return;showNotificationStatus();if(mode!=='real')syncNotification();Native.syncPersonal();if(!calendarOpen()&&$('storageScreen').hidden&&!draft&&!pending&&!busy&&!menu&&!picker){if(mode==='real')update(true);else{try{refreshTheme();}catch(e){status(e.message);}if(mode==='direct'&&dateDetails)setNextDate();else if(mode==='date')applyEffective();}}};
 async function init(){try{
  const definitions=await Liturgical.definitions();
  all=[...Liturgical.seasons.map(id=>({id,key:'season:'+id,kind:'season',name:label(id,seasonLabels)})),...Liturgical.periods.map(id=>({id,key:'period:'+id,kind:'period',name:label(id,periodLabels)})),...definitions.map(d=>({...d,key:'day:'+d.id})).sort((a,b)=>a.name.localeCompare(b.name,'fr'))];
@@ -1297,4 +1402,4 @@ async function init(){try{
 }catch(e){$('today').textContent='Moteur non chargé : '+e.message;status(e.message);}}
 init();
 // Foreground refresh complements the durable Android scheduler; do not touch simulations.
-setInterval(()=>{if(!ready||calendarOpen()||document.hidden||mode!=='real'||busy||draft||pending||menu||picker||!$('preferencesDialog').hidden||listDrag)return;try{const now=instant(dateNow(),timeNow());if(datedContext?.date!==now.contextKey||datedContext?.phase!==now.phase||(rotationDue&&dateNow()+'T'+timeNow()>=rotationDue))update(true);}catch(e){status(e.message);}},15000);
+setInterval(()=>{if(!ready||calendarOpen()||document.hidden||mode!=='real'||busy||draft||pending||menu||picker||!$('preferencesDialog').hidden||!$('storageScreen').hidden||listDrag)return;try{const now=instant(dateNow(),timeNow());if(datedContext?.date!==now.contextKey||datedContext?.phase!==now.phase||(rotationDue&&dateNow()+'T'+timeNow()>=rotationDue))update(true);}catch(e){status(e.message);}},15000);

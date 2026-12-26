@@ -66,12 +66,13 @@ test('every palette color and mark has a launcher alias and an adaptive icon',()
 test('icon restart only from an idle screen, reopening the visible one',()=>{
  const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'app/src/main/assets/app.js'),'utf8');
  const start=src.indexOf('window.iconRestartScreen='),end=src.indexOf('window.refreshReal=',start);
- const screen=(vars,open={})=>{const w={};require('node:vm').runInNewContext(src.slice(start,end),{window:w,ready:true,draft:null,pending:null,busy:false,menu:null,picker:null,guideDraft:null,calendarOpen:()=>false,...vars,
+ const screen=(vars,open={})=>{const w={};require('node:vm').runInNewContext(src.slice(start,end),{window:w,ready:true,draft:null,pending:null,busy:false,storageBusy:false,menu:null,picker:null,guideDraft:null,calendarOpen:()=>false,...vars,
   $:id=>({hidden:!open[id]})});return w.iconRestartScreen();};
  assert.equal(screen({}),'main');
  assert.equal(screen({},{notificationScreen:true}),'notification');
  assert.equal(screen({},{preferencesDialog:true}),'preferences');
- for(const v of [{ready:false},{draft:{}},{pending:{}},{busy:true},{menu:{}},{picker:{}},{guideDraft:{}},{calendarOpen:()=>true}])assert.equal(screen(v,{notificationScreen:true}),'');
+ assert.equal(screen({},{storageScreen:true}),'');
+ for(const v of [{ready:false},{draft:{}},{pending:{}},{busy:true},{storageBusy:true},{menu:{}},{picker:{}},{guideDraft:{}},{calendarOpen:()=>true}])assert.equal(screen(v,{notificationScreen:true}),'');
 });
 const only=(s,screen,slot)=>{const x=s.associations[screen+'|'+slot];assert.equal(x.photos.length,1);const {pid,...r}=x.photos[0];return r;};
 test('migrates V0.1 and splits both, explicit screen wins',()=>{let s=M.migrate({'home|season:ADVENT':a,'both|season:ADVENT':b});assert.deepEqual(only(s,'home','season:ADVENT'),a);assert.deepEqual(only(s,'lock','season:ADVENT'),b);s=M.migrate({'both|season:ADVENT':b,'home|season:ADVENT':a});assert.deepEqual(only(s,'home','season:ADVENT'),a);});

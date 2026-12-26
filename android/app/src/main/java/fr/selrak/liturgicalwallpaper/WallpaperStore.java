@@ -76,18 +76,32 @@ final class WallpaperStore {
         try{return new JSONObject(context.getSharedPreferences("wallpaper",MODE_PRIVATE).getString("state","{}"));}catch(Exception e){return new JSONObject();}
     }
     void storePersonal(JSONObject s) throws IOException {
+        String old=ImageStorage.personal(context);
         if(!context.getSharedPreferences("wallpaper",MODE_PRIVATE).edit().putString("state",s.toString()).commit())throw new IOException("Impossible de sauvegarder les références personnelles");
+        try{java.util.Set<String> released=ImageStorage.refs(old);released.removeAll(ImageStorage.refs(s.toString()));ImageStorage.removeReleased(context,released);}catch(Exception ignored){}
     }
     static String token(int home,int lock,String screen){return screen.equals("home")?("home:"+home):(lock>0?"lock:"+lock:"shared:"+home);}
     JSONObject entry(JSONObject s,String screen) throws Exception {JSONObject e=s.optJSONObject(screen);if(e==null){e=new JSONObject();s.put(screen,e);}return e;}
-    String copyImage(InputStream in) throws IOException {
-        String id=UUID.randomUUID().toString();File f=imageFile(id);
-        try(OutputStream out=new FileOutputStream(f)){
+    static void writeImage(InputStream in,File f)throws IOException{
+        try(FileOutputStream out=new FileOutputStream(f)){
             byte[] buf=new byte[32768];int n;long size=0;
             while((n=in.read(buf))!=-1){size+=n;if(size>MAX_BYTES)throw new IOException("Image supérieure à 60 Mo");out.write(buf,0,n);}
-        }catch(Exception e){f.delete();throw e;}
-        try{Bitmap check=decode(f,512);check.recycle();}catch(Exception|OutOfMemoryError e){f.delete();throw e;}
-        return id;
+            out.getFD().sync();
+        }catch(IOException e){f.delete();throw e;}
+    }
+    String copyImage(InputStream in) throws IOException {
+        String id=UUID.randomUUID().toString();File f=imageFile(id);
+        File tmp=new File(context.getFilesDir(),id+".capture");
+        try{
+            writeImage(in,tmp);Bitmap check=decode(tmp,512);check.recycle();
+            // Raw personal captures can share an exact copy; never recompress them.
+            String digest=null;
+            for(File existing:ImageStorage.files(images))if(existing.length()==tmp.length()){
+                try{if(digest==null)digest=ImageStorage.hash(tmp);if(digest.equals(ImageStorage.hash(existing)))return existing.getName();}catch(Exception ignored){}
+            }
+            if(!tmp.renameTo(f))throw new IOException("Sauvegarde du fond personnel impossible");
+            return id;
+        }finally{tmp.delete();}
     }
     JSONObject captured(WallpaperManager wm,int which) throws Exception {
         if(!canReadWallpaper())throw new IOException("Autorisation de lecture non accordée");
@@ -104,6 +118,7 @@ final class WallpaperStore {
         WallpaperManager wm=WallpaperManager.getInstance(context);
         JSONObject s=personalState();s.put("permission",canReadWallpaper());
         int h=wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM),l=wm.getWallpaperId(WallpaperManager.FLAG_LOCK);
+        java.util.Set<String> capturedIds=new java.util.HashSet<>();
         for(String screen:new String[]{"home","lock"}){
             JSONObject e=entry(s,screen);String t=token(h,l,screen);
             if(s.optBoolean("pending")){
@@ -123,7 +138,7 @@ final class WallpaperStore {
                     JSONObject home=entry(s,"home");
                     if(home.optBoolean("managed")||!home.optBoolean("safe")||!recordExists(home.optJSONObject("record")))throw new IOException("Fond partagé non identifiable comme personnel");
                     record=new JSONObject(home.getJSONObject("record").toString());
-                }else record=captured(wm,screen.equals("home")?WallpaperManager.FLAG_SYSTEM:WallpaperManager.FLAG_LOCK);
+                }else {record=captured(wm,screen.equals("home")?WallpaperManager.FLAG_SYSTEM:WallpaperManager.FLAG_LOCK);capturedIds.add(record.getString("id"));}
                 e.put("record",record).put("safe",true).put("capturedAt",System.currentTimeMillis()).put("status",screen.equals("lock")&&l<=0?"Fond personnel partagé sauvegardé":"Fond personnel sauvegardé");
             }catch(Exception ex){e.put("status",ex.getMessage()==null?"Lecture impossible":ex.getMessage());}
         }
@@ -131,7 +146,7 @@ final class WallpaperStore {
         if(h!=wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM)||l!=wm.getWallpaperId(WallpaperManager.FLAG_LOCK)){
             for(String screen:new String[]{"home","lock"})entry(s,screen).put("safe",false).put("status","Fond modifié pendant la sauvegarde ; actualiser");
         }
-        storePersonal(s);return s;
+        try{storePersonal(s);return s;}finally{ImageStorage.removeReleased(context,capturedIds);}
     }
     JSONObject checkedRecord(JSONObject q) throws Exception {
         String id=q.getString("id");if(!imageFile(id).isFile())throw new IOException("Image absente");

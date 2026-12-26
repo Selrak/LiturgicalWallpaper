@@ -32,11 +32,13 @@ javac -d "$TIMING_TEST_DIR" "$HERE/android/app/src/main/java/fr/selrak/liturgica
 java -cp "$TIMING_TEST_DIR" fr.selrak.liturgicalwallpaper.NotificationPolicyTest
 javac -d "$TIMING_TEST_DIR" "$HERE/android/app/src/main/java/fr/selrak/liturgicalwallpaper/BackupFormat.java" "$HERE/android/BackupFormatTest.java"
 java -cp "$TIMING_TEST_DIR" fr.selrak.liturgicalwallpaper.BackupFormatTest
+javac -d "$TIMING_TEST_DIR" "$HERE/android/app/src/main/java/fr/selrak/liturgicalwallpaper/StoragePolicy.java" "$HERE/android/StoragePolicyTest.java"
+java -cp "$TIMING_TEST_DIR" fr.selrak.liturgicalwallpaper.StoragePolicyTest
 npm ci --prefix "$HERE/android/calendar-vendor" --ignore-scripts --no-audit --no-fund
 node --check "$HERE/android/app/src/main/assets/app.js"
 node --check "$HERE/android/app/src/main/assets/calendar-model.js"
 node --check "$HERE/android/app/src/main/assets/guide-model.js"
-node --test "$HERE/android/guide.test.cjs" "$HERE/android/calendar.test.cjs" "$HERE/android/model.test.cjs" "$HERE/android/album.test.cjs" "$HERE/android/linked.test.cjs" "$HERE/romcal-extensions/vespers.test.mjs"
+node --test "$HERE/android/guide.test.cjs" "$HERE/android/calendar.test.cjs" "$HERE/android/model.test.cjs" "$HERE/android/album.test.cjs" "$HERE/android/linked.test.cjs" "$HERE/android/storage.test.cjs" "$HERE/romcal-extensions/vespers.test.mjs"
 node "$HERE/android/build-engine.mjs" "$ROOT"
 FLAT="$HERE/android/calendar-vendor/node_modules/flatpickr"
 ASSETS="$HERE/android/app/build/generated/romcalAssets"
@@ -50,5 +52,5 @@ mkdir -p "$HERE/out"
 if $COMPILE_ONLY; then
   cp "$HERE/android/app/build/outputs/apk/debug/app-debug.apk" "$HERE/out/internal-build.apk"
 else
-  LW_SIGNING_CONFIG="$SIGNING_CONFIG" bash "$HERE/android/sign-apk.sh" "$HERE/android/app/build/outputs/apk/debug/app-debug.apk" "$HERE/out/LiturgicalWallpaper-v1.0.0.apk"
+  LW_SIGNING_CONFIG="$SIGNING_CONFIG" bash "$HERE/android/sign-apk.sh" "$HERE/android/app/build/outputs/apk/debug/app-debug.apk" "$HERE/out/LiturgicalWallpaper-v1.1.0.apk"
 fi
