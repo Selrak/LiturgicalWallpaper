@@ -1,8 +1,9 @@
 name: Android prototype
-# Manual only: builds run locally on the Mac (install-local.sh); start this one with
-# `gh workflow run` when working away from it, e.g. from the phone.
+# One-off CI branch: build the V1.1.0 source without changing the manual-only main workflow.
 on:
   workflow_dispatch:
+  push:
+    branches: ['ci/v1.1.0']
 permissions:
   contents: read
 jobs:
