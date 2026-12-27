@@ -48,6 +48,14 @@ Depuis la racine du dépôt, la commande suivante lance les tests, la compilatio
 
 Voir « Signature obligatoire » ci-dessous pour produire un APK installable.
 
+
+## Compilation Android distante à la demande
+
+- Sur `main` : aucune compilation Android déclenchée par un push ; depuis le Mac, `bash install-local.sh` compile, signe et installe.
+- Hors du Mac : avancer la branche permanente `compil_auto` jusqu'au commit de `main` correspondant à la version à compiler. Le push sur cette seule branche déclenche automatiquement le workflow [Android prototype](https://github.com/Selrak/LiturgicalWallpaper/actions/workflows/android.yml). Les deux branches utilisent exactement le même workflow, les mêmes sources et la même clé de signature. Ne pas développer directement sur `compil_auto`, ne pas la forcer en cas de divergence.
+- Depuis un clone à jour : `git push origin main:compil_auto` (fast-forward uniquement). Le bouton Run workflow / `gh workflow run android.yml --ref main` reste également possible.
+- Télécharger l'artefact suffixé `stable` après succès ; la publication d'une GitHub Release reste une décision distincte.
+
 ## Prototype Android V0.1 (historique)
 Commande utilisée pour ce prototype :
 

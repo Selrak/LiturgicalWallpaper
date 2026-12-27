@@ -1,8 +1,9 @@
 name: Android prototype
-# Manual only: builds run locally on the Mac (install-local.sh); start this one with
-# `gh workflow run` when working away from it, e.g. from the phone.
+# main: manual builds only. Fast-forward compil_auto to the version to compile remotely.
 on:
   workflow_dispatch:
+  push:
+    branches: [compil_auto]
 permissions:
   contents: read
 jobs:
