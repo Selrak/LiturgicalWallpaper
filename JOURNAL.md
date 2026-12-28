@@ -55,6 +55,8 @@ Les liens relatifs inclus dans ces copies ont été conservés à l'identique po
 - [Artefact stable LiturgicalWallpaper-v1.1.1](https://github.com/Selrak/LiturgicalWallpaper/actions/runs/52242402550/artifacts/18029655480), ZIP 705781 octets ; SHA-256 du ZIP publié par Actions `c514d9339c209365fe4984358c75103d3491479b137b9a48a2379c2843d53910`. Ne pas confondre avec l'artefact interne. Octets de l'APK non téléchargés ni contrôlés indépendamment ici ; aucune installation ni validation physique revendiquée.
 - Relecture du parcours groupé : sa callback de réussite réactualise l'album, puis l'application du fond intervient quand on quitte l'écran d'album. Comportement antérieur, non modifié dans ce correctif ; vérifier en recette. Le cadrage unitaire corrigé applique le fond dès la réussite.
 
+- Retour utilisateur sur V1.1.1, 28 décembre 2026 : « Yep ça marche on dirait. » Retour informel positif après livraison des deux correctifs ; aucun détail sur le scénario testé ni résultat individualisé. Ne pas considérer la recette physique exhaustive de la ROADMAP comme terminée.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.
