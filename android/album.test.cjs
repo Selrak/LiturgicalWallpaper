@@ -226,7 +226,7 @@ test('seasons and periods are impeded with their temporal day, not on ferias or 
  assert.equal(M.blockSeasons([season],[feria],[{id:'advent_4_sunday',rank:'SUNDAY',sourceCalendar:'ProperOfTime'}])[0].blocked,undefined);
 });
 
-test('lock caption is opt-in, only on an image wallpaper, and part of the rule',()=>{
+test('lock caption is opt-in, on a liturgical image or missing wallpaper, and part of the rule',()=>{
  const s=albumOf(advent,1,{},'lock'),notice={title:'18 décembre - O Adonai',letter:'f',bg:'#724095',fg:'#fff'};
  const plain=M.plan(s,[advent]);
  assert.deepEqual(M.withCaption(s,plain,notice),plain);
@@ -240,6 +240,10 @@ test('lock caption is opt-in, only on an image wallpaper, and part of the rule',
  assert.equal(M.captionStyle(M.setCaptionStyle(on,{alpha:0})).alpha,0);
  assert.deepEqual(p.home,plain.home);
  assert.notEqual(M.withCaption(on,M.plan(on,[advent]),{...notice,title:'19 décembre'}).lock.rule,p.lock.rule);
- assert.deepEqual(M.withCaption(on,M.plan(on,[wed]),notice).lock,M.plan(on,[wed]).lock);
+ const missing=M.withCaption(on,M.plan(on,[wed]),notice);
+ assert.equal(missing.lock.record.pip,true);assert.equal(missing.lock.record.caption.title,notice.title);
+ assert.match(missing.lock.rule,/^pip:v1\|caption:/);
+ assert.deepEqual(missing.home,M.plan(on,[wed]).home);
+ assert.deepEqual(M.withCaption(M.usage(on,'lock',false),M.plan(M.usage(on,'lock',false),[wed]),notice).lock,{record:null,rule:'personal'});
  assert.equal(M.lockCaption(M.migrate(JSON.parse(JSON.stringify(on)))),true);
 });

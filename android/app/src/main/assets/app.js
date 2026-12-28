@@ -1053,7 +1053,7 @@ $('editorOther').addEventListener('click',()=>{
 $('replace').addEventListener('click',()=>{if(draft&&!busy)openPicker(draft.dest,true)});
 for(const [id,action] of [['reset','recenter'],['fit','fit'],['fill','fill']])$(id).addEventListener('click',()=>{if(draft&&editorImage){const before={...draft.record};draft.record=M.framing(draft.record,action,sw,sh,editorImage.naturalWidth,editorImage.naturalHeight);paint(canvas,editorImage,draft.record);pushUndo(before);}});
 $('validate').addEventListener('click',()=>{
- if(!draft||!editorImage||busy)return;const {dest,record}=draft;
+ if(!draft||!editorImage||busy||importWork)return;const {dest,record}=draft;
  if(dest.personal){
   try{if(!Native.setPersonal(dest.screen,JSON.stringify(record)))throw Error('Écriture refusée ou changement externe');closeEditor();status('Référence personnelle enregistrée.');Native.syncPersonal();applyEffective();}catch(e){$('editorMessage').textContent=e.message;}
  }else{
@@ -1062,20 +1062,24 @@ $('validate').addEventListener('click',()=>{
    // Linked album: the other screen's framing, if changed in the editor, is saved with it.
    if(dest.pid)for(const [t,r] of Object.entries(draft.alt||{}))if(t!==dest.screen)next=M.updatePhoto(next,t,dest.slot,dest.pid,r);}
   catch(e){$('editorMessage').textContent=e.message;return;}
-  if(commit(next)){closeEditor();if(menu){$('albumStatus').textContent='Cadrage enregistré.';applyEffective(true);}else{status('Association et cadrage enregistrés.');applyEffective();}}
+  // A staged file must be promoted and may be deduplicated before the library is committed.
+  if(draft.fresh){startImport(next,$('keepFullImage').checked,{editor:true,ids:[record.id],dest});return;}
+  if(commit(next))framingSaved();
   else $('editorMessage').textContent='Échec de sauvegarde. Réessayer.';
  }
 });
 function framingSaved(){closeEditor();if(menu){$('albumStatus').textContent='Cadrage enregistré.';applyEffective(true);}else{status('Association et cadrage enregistrés.');applyEffective();}}
 function startImport(next,full,work){
  importWork=work;setBusy(true);$('albumScreen').inert=true;$('validate').disabled=true;
- if(work.editor)$('editorMessage').textContent='Enregistrement de l’image…';else{$('albumStatus').textContent='Enregistrement des images…';status('Enregistrement des images…');}
+ // Freeze the entire editor until the native transaction completes: no unsaved changes can
+ // sneak in through a framing action, undo, screen switch or menu during compression.
+ if(work.editor){$('editor').inert=true;$('editorMessage').textContent='Enregistrement de l’image…';}else{$('albumStatus').textContent='Enregistrement des images…';status('Enregistrement des images…');}
  try{Native.saveImport(JSON.stringify(next),full);}catch(e){window.onImportFailed(e.message);}
 }
-function endImport(){const work=importWork;importWork=null;setBusy(false);$('albumScreen').inert=false;$('validate').disabled=!editorImage;return work;}
+function endImport(){const work=importWork;if(!work)return null;importWork=null;setBusy(false);$('albumScreen').inert=false;if(work.editor)$('editor').inert=false;$('validate').disabled=!editorImage;return work;}
 window.onImportSaved=payload=>{
  const work=endImport();if(!work)return;state=JSON.parse(payload);thumbCache.clear();
- if(work.editor){framingSaved();return;}
+ if(work.editor){if(draft)draft.fresh=false;framingSaved();return;}
  if(!menu)openAlbum(work.dest);else renderAlbum();
  $('albumStatus').textContent=work.ids.length+' photos ajoutées.';status(work.ids.length+' photos ajoutées.');
 };

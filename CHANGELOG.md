@@ -2,6 +2,12 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.1.1 — 28 décembre 2026 (développement)
+
+- L'intitulé liturgique incrusté activé reste visible sur le fond noir « ? » de verrouillage, avec le même style et une empreinte mise à jour ; accueil et fonds personnels inchangés.
+- Correctif de sauvegarde après cadrage initial d'une nouvelle image liturgique : promotion/déduplication transactionnelles, option pleine résolution, blocage temporaire de l'éditeur et nouvel essai possible après échec. Aucun changement de modèle ni de rotation.
+- Tests de non-régression du modèle, du parcours de validation et de la politique native d'empreinte.
+
 ## V1.1.0 — 26–27 décembre 2026 (développement)
 
 - Optimisation des copies d'images selon l'écran et le cadrage initial, avec marge de zoom ; exception pleine résolution et protection des originaux.

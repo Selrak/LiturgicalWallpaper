@@ -458,7 +458,7 @@
  }
  function withCaption(state,p,notice){
   const lock=p?.lock;
-  if(!lockCaption(state)||!notice||!lock?.record||lock.record.pip)return p;
+  if(!lockCaption(state)||!notice||!lock?.record)return p;
   const caption={title:String(notice.title).slice(0,300),letter:notice.letter||'',bg:notice.bg,fg:notice.fg,style:captionStyle(state)};
   return {...p,lock:{record:{...lock.record,caption},rule:lock.rule+'|caption:'+JSON.stringify(caption)}};
  }

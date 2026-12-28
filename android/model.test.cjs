@@ -327,3 +327,40 @@ test('notification uses real resolved date at vespers, gold setting, black and e
  const holy=M.notificationDetails(s,{date:'2027-03-27',days:[{id:'holy_saturday',name:'Samedi saint',colors:[]}]},C);assert.equal(holy.letter,'');assert.equal(holy.bg,'#59616d');
  const period=M.notificationDetails(s,{date:'2026-12-21',days:[d]},C,null,'season:ADVENT');assert.equal(period.title,'Avent');assert.equal(period.letter,'');assert.equal(period.bg,'#724095');
 });
+
+test('missing wallpaper keeps its question mark and adds the caption on lock only',()=>{
+ const state=M.setLockCaption(M.migrate({}),true),slot='day:holy_innocents_martyrs';
+ const notice={title:'Saints Innocents, martyrs',letter:'F',bg:'#a82b32',fg:'#ffffff'};
+ const base=M.plan(state,[slot]),result=M.withCaption(state,base,notice);
+ assert.deepEqual(result.home,{record:{pip:true},rule:'pip:v1'});
+ assert.deepEqual(result.lock.record,{pip:true,caption:{...notice,style:M.captionStyle(state)}});
+ assert.equal(result.lock.rule,'pip:v1|caption:'+JSON.stringify(result.lock.record.caption));
+ assert.deepEqual(base.lock,{record:{pip:true},rule:'pip:v1'});
+});
+test('PIP caption rule is stable for the same title and changes for a new title, style or removal',()=>{
+ const state=M.setLockCaption(M.migrate({}),true),slot='day:holy_innocents_martyrs';
+ const notice={title:'Saints Innocents, martyrs',letter:'F',bg:'#a82b32',fg:'#ffffff'};
+ const make=(s,n)=>M.withCaption(s,M.plan(s,[slot]),n);
+ const first=make(state,notice);
+ assert.deepEqual(make(state,notice),first);
+ assert.notEqual(make(state,{...notice,title:'Saint Thomas Becket'}).lock.rule,first.lock.rule);
+ const styled=M.setCaptionStyle(state,{disc:false,pill:'liturgical',alpha:42,ink:'white'});
+ const restyled=make(styled,notice);
+ assert.notEqual(restyled.lock.rule,first.lock.rule);
+ assert.deepEqual(restyled.lock.record.caption.style,M.captionStyle(styled));
+ assert.equal(make(M.setLockCaption(state,false),notice).lock.rule,'pip:v1');
+ assert.equal(make(state,null).lock.rule,'pip:v1');
+});
+test('caption keeps normal inherited images and never changes personal wallpaper, home or rotation',()=>{
+ const state=M.setLockCaption(M.put(M.migrate({}),'lock',advent,a),true);
+ const notice={title:'Mardi de la troisième semaine de l’Avent',letter:'f',bg:'#724095',fg:'#ffffff'};
+ const rotation={};const before=JSON.stringify({state,rotation});
+ const normal=M.withCaption(state,M.plan(state,[wed,advent],rotation),notice);
+ assert.equal(normal.lock.record.id,a.id);assert.equal(normal.lock.record.caption.title,notice.title);
+ assert.match(normal.lock.rule,/^\[.*\]\|caption:/);
+ assert.deepEqual(normal.home,{record:{pip:true},rule:'pip:v1'});
+ for(const s of [M.usage(state,'lock',false),M.preference(M.setLockCaption(M.migrate({}),true),'missing',false)]){
+  assert.deepEqual(M.withCaption(s,M.plan(s,[wed,advent],rotation),notice).lock,{record:null,rule:'personal'});
+ }
+ assert.equal(JSON.stringify({state,rotation}),before);
+});

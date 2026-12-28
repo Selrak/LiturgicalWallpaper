@@ -25,7 +25,7 @@
 | [AGENTS.md](AGENTS.md) | Règles de travail et de livraison. |
 | [romcal-extensions/README.md](romcal-extensions/README.md) | Sources, corrections liturgiques et contributions envisagées. |
 
-La dernière release publique est V1.0.0 ; le code de développement de `main` est V1.1.0 au 28 décembre 2026.
+La dernière release publique est V1.0.0 ; le code de développement de `main` est V1.1.1 au 28 décembre 2026.
 
 ## Développement
 

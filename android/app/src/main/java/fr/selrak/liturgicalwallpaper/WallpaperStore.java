@@ -229,18 +229,20 @@ final class WallpaperStore {
         }
         c.save();c.translate(left+disc+gap+textW/2f-maxW/2f,cy-layout.getHeight()/2f);layout.draw(c);c.restore();
     }
-    void setPip(WallpaperManager wm,int which) throws Exception {
+    void setPip(WallpaperManager wm,int which,JSONObject caption) throws Exception {
         Bitmap out=Bitmap.createBitmap(screenW,screenH,Bitmap.Config.ARGB_8888);
         try{
             Canvas c=new Canvas(out);c.drawColor(Color.BLACK);
             float s=Math.min(screenW/145f,screenH/314f);
-            c.translate((screenW-145*s)/2,(screenH-314*s)/2);c.scale(s,s);
+            c.save();c.translate((screenW-145*s)/2,(screenH-314*s)/2);c.scale(s,s);
             Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setColor(Color.WHITE);
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(7);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
             android.graphics.Path path=new android.graphics.Path();
             path.moveTo(53,91);path.cubicTo(53,65,96,65,96,90);path.cubicTo(96,111,73,111,73,128);path.lineTo(73,225);
             c.drawPath(path,p);c.drawLine(43,133,103,133,p);
             p.setStyle(Paint.Style.FILL);c.drawCircle(73,246,4.5f,p);
+            c.restore(); // the caption uses physical screen coordinates, not the question mark's scale
+            if(caption!=null)drawCaption(c,out,caption);
             wm.setBitmap(out,new android.graphics.Rect(0,0,screenW,screenH),false,which);
         }finally{out.recycle();}
     }
@@ -275,7 +277,15 @@ final class WallpaperStore {
                     JSONObject requested=q.optJSONObject("record");boolean restoring=requested==null;
                     String rule=q.getString("rule");
                     boolean pip=requested!=null&&requested.optBoolean("pip");
-                    if(rule.length()>512||restoring!=rule.equals("personal")||pip!=rule.equals("pip:v1"))throw new IOException("Règle de fond invalide");
+                    boolean hasCaption=requested!=null&&requested.has("caption");
+                    if(!WallpaperRulePolicy.valid(rule,restoring,pip,hasCaption,screen.equals("lock")))throw new IOException("Règle de fond invalide");
+                    JSONObject caption=null;
+                    if(hasCaption){
+                        caption=checkedCaption(requested.optJSONObject("caption"));
+                        JSONObject fromRule=checkedCaption(new JSONObject(WallpaperRulePolicy.captionJson(rule)));
+                        // Compare canonical validated fields, not JS vs Java escaping or key ordering.
+                        if(caption==null||fromRule==null||!caption.toString().equals(fromRule.toString()))throw new IOException("Intitulé liturgique invalide");
+                    }
                     // Always compare actual IDs before a write or a no-op attribution.
                     int h=wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM),l=wm.getWallpaperId(WallpaperManager.FLAG_LOCK);
                     for(String t:new String[]{"home","lock"})if(!token(h,l,t).equals(entry(s,t).optString("token")))throw new IOException("Fond modifié pendant la vérification ; actualiser.");
@@ -291,12 +301,11 @@ final class WallpaperStore {
                         if(!v.optBoolean("safe")||!recordExists(v.optJSONObject("record")))throw new IOException("Sauvegarder d’abord les deux fonds personnels (accueil et verrouillage).");
                     }
                     JSONObject r=pip?null:checkedRecord(restoring?e.getJSONObject("record"):requested);if(!restoring&&!pip)r.put("raw",false);
-                    JSONObject caption=restoring||pip||!screen.equals("lock")?null:checkedCaption(requested.optJSONObject("caption"));
-                    if(caption!=null)r.put("caption",caption);
+                    if(caption!=null&&!pip)r.put("caption",caption);
                     s.put("pending",true);storePersonal(s);
                     if(writes==0)onWrite.run();
                     int which=screen.equals("home")?WallpaperManager.FLAG_SYSTEM:WallpaperManager.FLAG_LOCK;
-                    if(pip)setPip(wm,which);else setRendered(wm,r,which);
+                    if(pip)setPip(wm,which,caption);else setRendered(wm,r,which);
                     int nh=wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM),nl=wm.getWallpaperId(WallpaperManager.FLAG_LOCK);
                     for(String t:new String[]{"home","lock"}){
                         JSONObject v=entry(s,t);String before=token(h,l,t),after=token(nh,nl,t);v.put("token",after);
