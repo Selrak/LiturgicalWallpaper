@@ -1,0 +1,107 @@
+# Fond liturgique — changelog
+
+Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
+
+## V1.1.0 — 26–27 décembre 2026 (développement)
+
+- Optimisation des copies d'images selon l'écran et le cadrage initial, avec marge de zoom ; exception pleine résolution et protection des originaux.
+- Import temporaire, promotion et nettoyage des références, déduplication sans perte, traitement des orphelins historiques.
+- Écran de gestion du stockage : mesures détaillées, liste des images, actions d'optimisation, cache et nettoyage.
+- Tests purs puis CI Android signée réussis. Pas de nouvelle release publique ni de recette physique confirmée pour cette version.
+- Branche `compil_auto` pour les builds à distance volontaires, sans compilation Android automatique de `main` ; aucun changement de signature.
+
+## V1.0.0 — 18 décembre 2026 (première release publique)
+
+- Consolidation des fonctions de fonds, calendrier, albums, notification, intitulé, widgets, sauvegarde et restauration.
+- Préférences et À propos, confidentialité, mode développeur, carte de démarrage et limitations Samsung explicitées.
+- [Notes de la release](RELEASE-NOTES-v1.0.0.md) et [APK public](https://github.com/Selrak/LiturgicalWallpaper/releases/tag/v1.0.0).
+
+## V0.15.0 — 18 décembre
+
+- Export/restauration de la bibliothèque, cadrages, associations, rotation et préférences ; sauvegarde de sécurité avant import ; données strictement liées à l'appareil exclues. Tests ADB.
+
+## V0.14.0 — 18 décembre
+
+- Albums liés verrouillage/accueil, liste commune, cadrages distincts, lien initial et migration des albums identiques ; liaison/déliaison et suppression contrôlée. Tests ADB.
+
+## V0.13.0 — 18 décembre
+
+- Albums multiples, rotation fixe / occurrence / quotidienne / horaire ; état durable réel et simulation isolée, ordre séquentiel ou permutation persistante.
+- Éditeur d'album : sélection, réorganisation, masquage, aperçu courant, gestion d'album inactif ; retouches issues de l'usage.
+- Import ponctuel ADB de la collection historique (33 dossiers, 285 photos), non une fonction d'import général.
+- Antiennes Ô en italique ; glissements du calendrier ; widgets accueil disque et bandeau acceptés. Expérimentation LockStar et intitulé incrusté.
+
+## V0.12.0–0.12.8 — 16–18 décembre
+
+Les versions intermédiaires sont des essais successifs, pas des modes tous encore disponibles :
+
+| Version | Changement |
+| --- | --- |
+| 0.12.0 | Notification persistante intégrée, activation, importance, rappel et synchronisation. |
+| 0.12.1 | Icône colorée native / lettre, premières vérifications visuelles du S25. |
+| 0.12.2 | Essais blanc/noir et signe absent/croix ; échec de la fidélité des neutres. |
+| 0.12.3 | Variantes chromatiques de diagnostic, analyse de classification SystemUI. |
+| 0.12.4 | Essais blanc/noir purs selon type d'icône. |
+| 0.12.5 | Accès aux exceptions de Ne pas déranger. |
+| 0.12.6 | Bande liturgique de couleur exacte pour blanc/noir, recette ADB. |
+| 0.12.7 | Disque dans la notification. |
+| 0.12.8 | Deux rendus exclusifs retenus : disque + icône fixe ou alias changeant sur Samsung ; correction de republication et redémarrage sûr au changement d'alias. Validés physiquement. |
+
+## V0.11.0–0.11.8 — 15–16 décembre
+
+- 0.11.0 : repères de cadrage indépendants par écran.
+- 0.11.1 : édition complète et détection Android expérimentale.
+- 0.11.2 : retrait de la détection native, éditeur manuel conservé.
+- 0.11.3 : zoom, sélection et références de cadrage persistantes.
+- 0.11.4 : éditeur de repères plein écran.
+- 0.11.5 : grille affinée et protection des gestes système ; passage réel à minuit confirmé.
+- 0.11.6 : antiennes Ô dans les intitulés.
+- 0.11.7 : commémoration des défunts sans lettre, disque noir.
+- 0.11.8 : mémoires sur féries privilégiées, couleur et rang de commémoration.
+
+## V0.10.0–0.10.2 — 15 décembre
+
+- Calendrier de consultation, simulation date/heure, navigation et listes.
+- 0.10.2 : suppression de la surcharge de date de Louise de Marillac (héritage France), exclusion de la dédicace conditionnelle pour l'APK, comparaison exhaustive et validation manuelle des cas corrigés.
+
+## V0.9.0–0.9.1 — 14 décembre
+
+- Automatisation durable par JobScheduler, passage aux échéances y compris hors activité, diagnostic et tests différés. Observations de changement réel de jour.
+
+## V0.8.0–0.8.1 — 14 décembre
+
+- Premières vêpres réglables, comparaison canonique et cas particuliers ; corrections de rang et de présentation.
+
+## V0.7.0–0.7.2 — 13 décembre
+
+- Repli réservé au temporal, gestes et sélection.
+- Correction du geste interrompu, aperçus hérités, signalement des célébrations empêchées reconnues, ascenseur.
+
+## V0.6.0–0.6.1 — 12 décembre
+
+- Thèmes et choix de l'or pour cinq grandes solennités.
+- Palette dorée, motif, sélection sans coche, thème suivant la fête active y compris simulation.
+
+## V0.5.0 — 11–12 décembre
+
+- Thème liturgique, présentation propre des boutons, retouches de sélection et préférences.
+
+## V0.4.0 — 11 décembre
+
+- Trois parcours Aujourd'hui / Autre date / Rechercher, liste unifiée, dates génériques et occurrences, préférences des subdivisions.
+
+## V0.3.0–0.3.1 — 10 décembre
+
+- Utiliser indépendant pour chaque écran, actions Recentrer/Ajuster/Remplir, présentation/rangs, icône adaptative croix et couleurs liturgiques ; livraison stable.
+
+## V0.2.0 — 9–10 décembre
+
+- Associations, Galerie, cadrage/aperçu, fonds personnels évolutifs et héritage. Retour physique et corrections ergonomiques.
+
+## V0.1.0 — 9 décembre
+
+- Prototype Android, moteur Romcal embarqué, premières compilations et correctifs du calendrier amont.
+
+## Documentation (28 décembre 2026)
+
+Réorganisation sans modification du code ni incrément de version : spec actuelle thématique, roadmap des chantiers non achevés, journal et archives historiques, changelog, instructions de build ajustées. Cahier des charges du futur éditeur (§48 historique) transféré à la roadmap ; il n'est pas implémenté par ce commit.
