@@ -6,7 +6,7 @@ Historique synthétique des versions de développement et de la première releas
 
 - Rognage réversible, remplissage noir, poignées flottantes et vue d'ensemble dédiée ; migration additive de tous les cadrages.
 - Aimantation géométrique avec hystérésis, zoom uniforme, détection locale de frontières chromatiques axées ; aucun changement liturgique.
-- 126 tests Node locaux réussis ; contrôles natifs et CI à relever, recette ADB/S25 [préparée](android/TEST-CADRAGE-ADB.md). Pas de sélecteur de couleur, pipette ni baguette dans cette version.
+- CI Android signée réussie (126 tests JS, 63 Romcal, 6 contrôles FramingEdges et autres contrôles JVM), recette ADB/S25 [préparée](android/TEST-CADRAGE-ADB.md). Pas de sélecteur de couleur, pipette ni baguette dans cette version.
 
 ## V1.1.1 — 28 décembre 2026 (développement)
 
