@@ -2,6 +2,11 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.3.0-web.3 — prototype local
+
+- Recherche et import HTTPS dans l’album, partage Android d’un lien ou d’une image, dimensions utiles et sources facultatives.
+- Recherche inversée assistée depuis l’aperçu et les albums. Proposition de corbeille pour les originaux locaux vérifiables. Rapport de rapprochement indépendant sur ordinateur.
+
 ## V1.2.3 — 28 décembre 2026 (développement)
 
 - « Terminer le rognage » reprend les marges intérieures communes de la barre d’édition. Le bouton s’adapte aux libellés sur plusieurs lignes.

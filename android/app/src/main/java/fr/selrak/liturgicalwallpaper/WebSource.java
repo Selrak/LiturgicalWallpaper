@@ -1,0 +1,40 @@
+package fr.selrak.liturgicalwallpaper;
+
+import java.net.URI;
+import java.net.InetAddress;
+import java.io.IOException;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Only public HTTPS resources, never credentials, app endpoints or local networks. */
+final class WebSource {
+    private WebSource(){}
+    static String url(String value) {
+        if(value==null || value.length()>8192 || value.indexOf('\\')>=0) return "";
+        try {
+            URI u=new URI(value.trim());
+            String host=u.getHost();
+            if(!"https".equalsIgnoreCase(u.getScheme()) || host==null || !host.contains(".")
+                || u.getUserInfo()!=null || (u.getPort()!=-1 && u.getPort()!=443)) return "";
+            String h=host.toLowerCase(java.util.Locale.ROOT);
+            if(h.endsWith(".local")||h.endsWith(".localhost")||h.endsWith(".internal")
+                ||h.endsWith(".")||h.matches(".*\\.[0-9]+")) return "";
+            return u.toASCIIString();
+        } catch(Exception e){return "";}
+    }
+
+    static String sharedLink(String text){
+        if(text==null || text.length()>16384)return "";
+        Matcher link=Pattern.compile("https://[^\\s<>\"“”]+",Pattern.CASE_INSENSITIVE).matcher(text);
+        return link.find()?url(link.group()):"";
+    }
+
+    static void checkHost(String host)throws IOException{
+        for(InetAddress address:InetAddress.getAllByName(host)){
+            if(address.isAnyLocalAddress()||address.isSiteLocalAddress()||address.isLoopbackAddress()
+                ||address.isLinkLocalAddress()||address.isMulticastAddress()||
+                (address.getAddress()[0]&0xfe)==0xfc && address.getAddress().length==16)
+                throw new IOException("Adresse privée non prise en charge.");
+        }
+    }
+}

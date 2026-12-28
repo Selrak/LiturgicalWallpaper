@@ -1,6 +1,6 @@
 # Fond liturgique — spécification fonctionnelle et technique
 
-État de référence : **V1.2.3** (versionCode 46), au 28 décembre 2026. La dernière version publiée sur GitHub Releases est V1.0.0. Les résultats des essais sur S25 figurent dans le [journal](JOURNAL.md).
+État de référence : **V1.3.0-web.3** (versionCode 49), au 28 décembre 2026. La dernière version publiée sur GitHub Releases est V1.0.0. Les résultats des essais sur S25 figurent dans le [journal](JOURNAL.md).
 
 Ce document décrit le comportement implémenté et ses limites connues, par domaine et non par version. « Implémenté » ne signifie pas « testé sur tous les téléphones ». Les travaux à venir, même décidés, sont dans [ROADMAP.md](ROADMAP.md), les versions dans [CHANGELOG.md](CHANGELOG.md), les essais, sources historiques et décisions successives dans [JOURNAL.md](JOURNAL.md). L'architecture détaillée, les contrats techniques et la couverture des tests sont dans [ARCHITECTURE.md](ARCHITECTURE.md). Les règles de contribution sont dans [AGENTS.md](AGENTS.md).
 
@@ -8,8 +8,8 @@ Ce document décrit le comportement implémenté et ses limites connues, par dom
 
 - Application Android autonome « Fond liturgique », en français ; calendrier du rite romain, propre de France et de l'archidiocèse de Paris. Elle indique la célébration et permet de lui associer des fonds d'écran. Ce calendrier indicatif ne se substitue ni au missel ni à l'ordo officiel ; le propre d'une paroisse ou d'une église particulière n'est pas calculé.
 - Android 9 minimum (API 28), compilation/cible API 36, Java 17 ; téléphone de référence Samsung Galaxy S25 SM-S931B, Android 17 / One UI 9. Les comportements spécifiques à Samsung ne sont pas supposés universels.
-- Interface WebView locale HTML/CSS/JS ; même modèle JavaScript pour l'écran interactif et la résolution en arrière-plan, moteur Romcal compilé embarqué. Native Android pour les fonds, fichiers, widgets, notifications, sauvegardes, tâches programmées. Pas de service permanent, de collecte de données ni de permission Internet ; aucun service d'accessibilité actif. Permission de notification demandée à l'activation ; accès étendu aux fichiers proposé explicitement pour lire les fonds personnels, sans le rendre obligatoire pour le reste de l'application.
-- Les images sont des copies privées, hors Galerie ; les fichiers originaux de l'utilisateur ne sont jamais modifiés. Les configurations, images, rotations et cadrages sont conservés indépendamment d'une réinstallation par mise à jour normale.
+- Interface WebView locale HTML/CSS/JS ; même modèle JavaScript pour l'écran interactif et la résolution en arrière-plan, moteur Romcal compilé embarqué. Native Android pour les fonds, fichiers, widgets, notifications, sauvegardes, tâches programmées. Pas de service permanent, de collecte de données ni de télémétrie ; aucun service d'accessibilité actif. Permission de notification demandée à l'activation ; accès étendu aux fichiers proposé explicitement pour lire les fonds personnels, sans le rendre obligatoire pour le reste de l'application.
+- Les images sont des copies privées, hors Galerie ; les fichiers originaux sont conservés par défaut. Les configurations, images, rotations et cadrages sont conservés indépendamment d'une réinstallation par mise à jour normale.
 
 ## Calendrier et jour liturgique
 
@@ -85,6 +85,13 @@ Palette d'affichage : blanc `#f5f5f5` (encre sombre `#202020`), rouge `#a82b32`,
 
 ## Stockage des images et gestion de la bibliothèque
 
+### Import Web et partage Android (prototype)
+
+- Recherche depuis le sélecteur d’un album, ou découverte imprévue par partage d’une image ou d’un lien HTTPS. Le partage propose un filtre, une destination et un écran avant toute ouverture. Un album commun conserve ses deux cadrages. Le sélecteur de fonds personnels reste local.
+- L’import Web utilise la permission Internet uniquement pour les fonctions en ligne. Lien HTTPS, recherche, appui long et sélecteur des images visibles, aperçu avec dimensions et estimation d’agrandissement. Le cadreur actualise la définition utile à partir de la source avant optimisation. L’aperçu décodé peut être réduit indépendamment. Les pages dynamiques, liens privés, contenus bloqués, fichiers trop lourds et liens temporaires peuvent limiter l’import. Le partage d’un flux seul peut ne fournir aucun lien.
+- Après accord, l’entrée conserve des liens HTTPS distincts de page, résultats et fichier. Ils figurent dans la bibliothèque sauvegardée. L’utilisateur peut les ouvrir, les copier et les retirer depuis l’album. Une adresse peut expirer. Un changement de cadrage conserve la provenance. Un remplacement prend celle de la nouvelle photo. La recherche inversée est manuelle, par collage du lien ou partage volontaire d’une copie. Aucun résultat n’est appliqué automatiquement.
+- Après enregistrement d’un import liturgique local, Android 11+ peut proposer la corbeille pour les seules sources identifiées et vérifiées. En cas d’annulation, d’échec, de référence ambiguë ou de refus, conserver les fichiers. Les partages et les imports Web ne déclenchent pas ce parcours. L’outil indépendant sur ordinateur fournit des propositions sans modifier le téléphone.
+
 Copies privées choisies pour l'autonomie et la sauvegarde portables ; pas de URI Galerie persistante comme source nécessaire au fonctionnement. Les mesures de la bibliothèque avant optimisation sont dans le journal (ancien §46.1). La taille réellement gagnée dépend des images, du cadrage et du téléphone.
 
 ### Optimisation des copies
@@ -122,6 +129,7 @@ Copies privées choisies pour l'autonomie et la sauvegarde portables ; pas de UR
 
 ## Etat des validations
 
+- V1.3.0-web.3 : [prototype compilé, signé et installé sur le S25](JOURNAL.md#prototype-dimport-web). Recette partielle des imports. Corbeille système à vérifier.
 - V1.2.3 : installation signée sur S25, [bouton de fin de rognage vérifié par ADB et validé par Charles](JOURNAL.md#28-décembre-2026--v123-bouton-de-fin-de-rognage).
 - V1.2.2 : mise à jour signée sur S25, [superposition des lignes d’aimantation contrôlée aux intersections des repères](JOURNAL.md#28-décembre-2026--v122-priorité-des-lignes-daimantation).
 - V1.2.1 : compilation et signature locales vérifiées, mise à jour S25, [médiane horizontale, bords et version contrôlés par ADB](JOURNAL.md#28-décembre-2026--v121-guides-de-cadrage).

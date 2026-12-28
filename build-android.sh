@@ -42,10 +42,11 @@ python3 "$HERE/android/test-tools/framing_adb.py" fixture "$TIMING_TEST_DIR/fram
 java -cp "$TIMING_TEST_DIR" fr.selrak.liturgicalwallpaper.FramingEdgesTest "$TIMING_TEST_DIR/framing.png"
 npm ci --prefix "$HERE/android/calendar-vendor" --ignore-scripts --no-audit --no-fund
 node --check "$HERE/android/app/src/main/assets/app.js"
+node --check "$HERE/android/app/src/main/assets/web-import.js"
 node --check "$HERE/android/app/src/main/assets/calendar-model.js"
 node --check "$HERE/android/app/src/main/assets/guide-model.js"
 node --check "$HERE/android/app/src/main/assets/framing-model.js"
-node --test "$HERE/android/version.test.cjs" "$HERE/android/framing.test.cjs" "$HERE/android/guide.test.cjs" "$HERE/android/calendar.test.cjs" "$HERE/android/model.test.cjs" "$HERE/android/album.test.cjs" "$HERE/android/linked.test.cjs" "$HERE/android/storage.test.cjs" "$HERE/romcal-extensions/vespers.test.mjs"
+node --test "$HERE/android/web-import.test.cjs" "$HERE/android/version.test.cjs" "$HERE/android/framing.test.cjs" "$HERE/android/guide.test.cjs" "$HERE/android/calendar.test.cjs" "$HERE/android/model.test.cjs" "$HERE/android/album.test.cjs" "$HERE/android/linked.test.cjs" "$HERE/android/storage.test.cjs" "$HERE/romcal-extensions/vespers.test.mjs"
 node "$HERE/android/build-engine.mjs" "$ROOT"
 FLAT="$HERE/android/calendar-vendor/node_modules/flatpickr"
 ASSETS="$HERE/android/app/build/generated/romcalAssets"

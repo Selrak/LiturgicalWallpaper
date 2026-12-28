@@ -84,6 +84,7 @@ public class AppActivity extends Activity {
     private final Object personalLock = WallpaperStore.LOCK;
     private WallpaperStore store;
     private ImageStorage storage;
+    private final OriginalTrash originals=new OriginalTrash(this,worker);
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -129,7 +130,7 @@ public class AppActivity extends Activity {
                 String p=u.getPath();
                 try {
                     if ("/index.html".equals(p)) return new WebResourceResponse("text/html","UTF-8",getAssets().open("index.html"));
-                    if ("/app.js".equals(p) || "/engine.js".equals(p) || "/model.js".equals(p) || "/flatpickr.js".equals(p) || "/flatpickr-fr.js".equals(p) || "/calendar-model.js".equals(p) || "/guide-model.js".equals(p) || "/framing-model.js".equals(p)) return new WebResourceResponse("application/javascript","UTF-8",getAssets().open(p.substring(1)));
+                    if ("/web-import.js".equals(p) || "/app.js".equals(p) || "/engine.js".equals(p) || "/model.js".equals(p) || "/flatpickr.js".equals(p) || "/flatpickr-fr.js".equals(p) || "/calendar-model.js".equals(p) || "/guide-model.js".equals(p) || "/framing-model.js".equals(p)) return new WebResourceResponse("application/javascript","UTF-8",getAssets().open(p.substring(1)));
                     if ("/style.css".equals(p) || "/flatpickr.css".equals(p)) return new WebResourceResponse("text/css","UTF-8",getAssets().open(p.substring(1)));
                     if ("/gold-theme.webp".equals(p)) return new WebResourceResponse("image/webp",null,getAssets().open("gold-theme.webp"));
                     GuideReference guide=guideReference;
@@ -161,6 +162,7 @@ public class AppActivity extends Activity {
         if(!getSharedPreferences("app",MODE_PRIVATE).getBoolean("storage_cache_v1",false)){
             web.clearCache(true);getSharedPreferences("app",MODE_PRIVATE).edit().putBoolean("storage_cache_v1",true).apply();
         }
+        if(state==null)receiveShare(getIntent());
         web.loadUrl(ORIGIN+"/index.html");
     }
     private void createApplyOverlay() {
@@ -277,7 +279,75 @@ public class AppActivity extends Activity {
     private JSONObject entry(JSONObject s,String screen) throws Exception {return store.entry(s,screen);}
     private JSONObject reconcile() throws Exception {return store.reconcile();}
     private JSONObject checkedRecord(JSONObject q) throws Exception {return store.checkedRecord(q);}
+    private static final int WEB_PICK=47;
+    private volatile Intent incoming;
+    private boolean libraryReady;
+
+    private void receiveShare(Intent intent){
+        if(intent==null||!Intent.ACTION_SEND.equals(intent.getAction()))return;
+        if(incoming!=null){android.widget.Toast.makeText(this,"Un partage est déjà en attente.",android.widget.Toast.LENGTH_LONG).show();return;}
+        incoming=intent;
+        if(libraryReady)emit("showSharedImport","");
+    }
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        receiveShare(intent);
+    }
+    private void webResult(InputStream stream,String page,String url)throws Exception{
+        String id;
+        synchronized(personalLock){id=storage.stage(stream);}
+        try{
+            int[] size=ImageStorage.dimensions(storage.preview(id));
+            if(isDestroyed()||isFinishing()){storage.discard(id);return;}
+            emit("onWebImage",new JSONObject().put("id",id).put("width",size[0]).put("height",size[1])
+                .put("page",WebSource.url(page)).put("image",WebSource.url(url)).toString());
+        }catch(Exception e){storage.discard(id);throw e;}
+    }
     public final class Bridge {
+        @JavascriptInterface public void shareReady(){runOnUiThread(()->{
+            libraryReady=true;
+            if(incoming!=null)emit("showSharedImport","");
+        });}
+        @JavascriptInterface public String shareInfo(){
+            Intent i=incoming;
+            if(i==null)return "";
+            return i.getData()==null?i.getStringExtra("link"):"image";
+        }
+        @JavascriptInterface public void dismissShare(){incoming=null;}
+        @JavascriptInterface public void acceptShare(){
+            Intent i=incoming;incoming=null;
+            if(i==null||i.getData()==null){emit("onWebError","Partage expiré.");return;}
+            worker.execute(()->{
+                try(InputStream in=getContentResolver().openInputStream(i.getData())){
+                    if(in==null)throw new IOException();
+                    webResult(in,i.getStringExtra("link"),"");
+                }catch(Exception|OutOfMemoryError e){emit("onWebError","Image partagée inaccessible ou trop grande.");}
+            });
+        }
+        @JavascriptInterface public void browse(String link,String query){
+            runOnUiThread(()->{
+                try{
+                    startActivityForResult(new Intent(AppActivity.this,WebImportActivity.class)
+                        .putExtra("link",WebSource.url(link)).putExtra("query",query),WEB_PICK);
+                }catch(Exception e){emit("onWebError","Navigateur indisponible.");}
+            });
+        }
+        @JavascriptInterface public void searchCopy(String id){
+            if(id==null||!id.matches(BackupFormat.UUID))return;
+            worker.execute(()->{
+                try{LookupProvider.send(AppActivity.this,id,store);}
+                catch(Exception|OutOfMemoryError e){runOnUiThread(()->android.widget.Toast.makeText(AppActivity.this,
+                    "Préparation de la copie impossible.",android.widget.Toast.LENGTH_LONG).show());}
+            });
+        }
+        @JavascriptInterface public void sourceLink(String link,boolean copy){
+            String url=WebSource.url(link);if(url.isEmpty())return;
+            runOnUiThread(()->{
+                if(copy)getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Source",url));
+                else try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE));}
+                catch(ActivityNotFoundException e){android.widget.Toast.makeText(AppActivity.this,"Aucun navigateur.",android.widget.Toast.LENGTH_SHORT).show();}
+            });
+        }
         /** Screen to reopen after an icon restart, read once. */
         @JavascriptInterface public String reopenScreen(){String s=getIntent().getStringExtra("reopen");getIntent().removeExtra("reopen");return s==null?"":s;}
         @JavascriptInterface public void theme(String background,String accent,boolean light){
@@ -374,14 +444,18 @@ public class AppActivity extends Activity {
         @JavascriptInterface public boolean magnetEnabled(){return getSharedPreferences("framing_guides",MODE_PRIVATE).getBoolean("magnet_enabled",true);}
         @JavascriptInterface public boolean setMagnetEnabled(boolean value){return getSharedPreferences("framing_guides",MODE_PRIVATE).edit().putBoolean("magnet_enabled",value).commit();}
         @JavascriptInterface public boolean stagedImage(String id){synchronized(personalLock){return storage.isStaged(id);}}
-        @JavascriptInterface public void discardImage(String id){worker.execute(()->{synchronized(personalLock){storage.discard(id);}});}
+        @JavascriptInterface public void discardImage(String id){worker.execute(()->{synchronized(personalLock){originals.forget(id);storage.discard(id);}});}
         @JavascriptInterface public void saveImport(String json,boolean full){
             worker.execute(()->{
                 try{synchronized(personalLock){
                     if(json==null||json.length()>2000000||new JSONObject(json).optInt("version")!=4)throw new IOException("Bibliothèque invalide");
+                    java.util.Set<String> ids=ImageStorage.refs(json);
+                    var candidates=originals.prepare(ids,storage);
                     String result=storage.saveImport(json,full);
+                    for(String id:ids)originals.forget(id);
                     try{AutomationSchedule.ensure(AppActivity.this,false);}catch(Exception ignored){}
                     emit("onImportSaved",result);
+                    originals.offer(candidates,full);
                 }}catch(Exception|OutOfMemoryError e){emit("onImportFailed",e.toString());}
             });
         }
@@ -552,6 +626,19 @@ public class AppActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==WEB_PICK){
+            if(result!=RESULT_OK||data==null){emit("onWebCancelled","");return;}
+            String token=data.getStringExtra("file");
+            if(token==null||!token.matches("web-[0-9a-f-]{36}")){emit("onWebError","Résultat invalide.");return;}
+            File f=new File(getCacheDir(),token);
+            worker.execute(()->{
+                try(InputStream in=new FileInputStream(f)){
+                    webResult(in,data.getStringExtra("page"),data.getStringExtra("image"));
+                }catch(Exception|OutOfMemoryError e){emit("onWebError","Impossible de préparer cette image.");}
+                finally{f.delete();}
+            });
+            return;
+        }
         if(request==BACKUP_EXPORT||request==BACKUP_RESTORE){
             if(result!=RESULT_OK||data==null||data.getData()==null){emit("onBackupResult","Annulé.");return;}
             Uri uri=data.getData();
@@ -604,7 +691,9 @@ public class AppActivity extends Activity {
                 for(Uri uri:uris){
                     try(InputStream in=getContentResolver().openInputStream(uri)){
                         if(in==null)throw new IOException("Image inaccessible");
-                        ids.add(storage.stage(in));
+                        String id=storage.stage(in);
+                        ids.add(id);
+                        originals.remember(id,uri);
                     }
                 }
                 if(isDestroyed()||isFinishing()){for(String id:ids)storage.discard(id);return;}

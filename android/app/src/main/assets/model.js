@@ -14,7 +14,26 @@
  // V0.13 albums: one or more photos per screen and target, each with its own framing.
  const MODES=['fixed','occurrence','daily','hours'],ORDERS=['sequential','random'],HOURS=[1,2,3,4,6,8,12],MAX_PHOTOS=300;
  const validPid=p=>typeof p==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(p);
- const strip=p=>({id:p.id,...frameData(p)});
+ // Source belongs to this album photo, not to the shared, deduplicated image file.
+ function provenanceLinks(...photos){
+  const links=[];
+  for(const p of photos){
+   if(!Array.isArray(p?.sources))continue;
+   for(const link of p.sources){
+    if(!['page','image','search'].includes(link?.kind)||typeof link.url!=='string'||link.url.length>4096)continue;
+    try{
+     const u=new URL(link.url);
+     if(u.protocol!=='https:'||u.username||u.password||u.port)continue;
+     u.hash='';
+     if(!links.some(x=>x.url===u.href))links.push({kind:link.kind,url:u.href});
+    }catch{}
+    if(links.length===8)break;
+   }
+   if(links.length===8)break;
+  }
+  return links.length?{sources:links}:{};
+ }
+ const strip=p=>({id:p.id,...frameData(p),...provenanceLinks(p)});
  function newPid(){return 'p'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);}
  // Days are fixed by default; continuous seasons and periods rotate daily.
  function defaultMode(slot){return String(slot).startsWith('day:')?'fixed':'daily';}
@@ -43,7 +62,7 @@
   v.photos.slice(0,MAX_PHOTOS).forEach((p,i)=>{
    if(!p||!screens.every(t=>valid({id:p.id,...(p[t]||{})})))return;
    let pid=validPid(p.pid)?p.pid:'m'+i;while(seen.has(pid))pid+='_';seen.add(pid);
-   const q={pid,id:p.id,lock:crop(p.lock),home:crop(p.home)};if(p.skip===true)q.skip=true;photos.push(q);
+   const q={pid,id:p.id,...provenanceLinks(p),lock:crop(p.lock),home:crop(p.home)};if(p.skip===true)q.skip=true;photos.push(q);
   });
   if(!photos.length)return null;
   const a={photos,mode:MODES.includes(v.mode)?v.mode:defaultMode(slot),order:ORDERS.includes(v.order)?v.order:'sequential',hours:HOURS.includes(v.hours)?v.hours:6};
@@ -53,21 +72,21 @@
  // Per-screen view of a linked album: the shape every album operation works on.
  function view(rec,screen){
   const {photos,...settings}=rec;
-  return {...settings,photos:photos.map(p=>{const q={pid:p.pid,id:p.id,...p[screen]};if(p.skip)q.skip=true;return q;})};
+  return {...settings,photos:photos.map(p=>{const q={pid:p.pid,id:p.id,...provenanceLinks(p),...p[screen]};if(p.skip)q.skip=true;return q;})};
  }
  // Union of two per-screen albums: the primary keeps its pids, order, settings and masks; the same image
  // found on both sides becomes one photo with both framings; a photo from one side only copies its framing.
  function union(slot,albums,primary){
   const a=albums[primary],b=albums[other(primary)];
-  if(!a||!b){const only=a||b;return {...only,photos:only.photos.map(p=>{const q={pid:p.pid,id:p.id,lock:crop(p),home:crop(p)};if(p.skip)q.skip=true;return q;})};}
+  if(!a||!b){const only=a||b;return {...only,photos:only.photos.map(p=>{const q={pid:p.pid,id:p.id,...provenanceLinks(p),lock:crop(p),home:crop(p)};if(p.skip)q.skip=true;return q;})};}
   const pool=[...b.photos],used=new Set(a.photos.map(p=>p.pid)),photos=[];
   for(const p of a.photos){
    const i=pool.findIndex(q=>q.id===p.id),match=i>=0?pool.splice(i,1)[0]:null;
-   const q={pid:p.pid,id:p.id,[primary]:crop(p),[other(primary)]:crop(match||p)};if(p.skip)q.skip=true;photos.push(q);
+   const q={pid:p.pid,id:p.id,...provenanceLinks(p,match),[primary]:crop(p),[other(primary)]:crop(match||p)};if(p.skip)q.skip=true;photos.push(q);
   }
   for(const p of pool){
    let pid=p.pid;while(used.has(pid))pid+='_';used.add(pid);
-   const q={pid,id:p.id,lock:crop(p),home:crop(p)};if(p.skip)q.skip=true;photos.push(q);
+   const q={pid,id:p.id,...provenanceLinks(p),lock:crop(p),home:crop(p)};if(p.skip)q.skip=true;photos.push(q);
   }
   if(photos.length>MAX_PHOTOS)throw Error('Album limité à '+MAX_PHOTOS+' photos');
   const {photos:_,...settings}=a;return {...settings,photos};
@@ -134,7 +153,7 @@
    if(!a||!a.photos.length){delete associations[lk];return {...state,associations};}
    const before=new Map(stored.photos.map(p=>[p.pid,p]));
    const {photos,...settings}=a;
-   associations[lk]={...settings,photos:photos.map(p=>{const o=before.get(p.pid),q={pid:p.pid,id:p.id,[screen]:crop(p),[other(screen)]:o&&o.id===p.id?o[other(screen)]:crop(p)};if(p.skip)q.skip=true;return q;})};
+   associations[lk]={...settings,photos:photos.map(p=>{const o=before.get(p.pid),q={pid:p.pid,id:p.id,...provenanceLinks(p),[screen]:crop(p),[other(screen)]:o&&o.id===p.id?o[other(screen)]:crop(p)};if(p.skip)q.skip=true;return q;})};
    return {...state,associations};
   }
   if(a&&a.photos.length)associations[key(screen,slot)]=a;else delete associations[key(screen,slot)];
@@ -197,10 +216,18 @@
   const added=records.map(r=>{let pid=makePid();while(used.has(pid))pid=makePid();used.add(pid);return {pid,...strip(r)};});
   return withAlbum(state,screen,slot,{...old,photos:[...old.photos,...added]});
  }
+ function replacePhoto(photo,record){
+  const next={...photo,id:record.id,...frameData(record)};
+  if(record.id!==photo.id||record.sources){
+   delete next.sources;
+   Object.assign(next,provenanceLinks(record));
+  }
+  return next;
+ }
  function updatePhoto(state,screen,slot,pid,record){
   const old=album(state,screen,slot);
   if(!old||!valid(record)||!old.photos.some(p=>p.pid===pid))throw Error('Photo introuvable');
-  return withAlbum(state,screen,slot,{...old,photos:old.photos.map(p=>p.pid===pid?{...p,...strip(record)}:p)});
+  return withAlbum(state,screen,slot,{...old,photos:old.photos.map(p=>p.pid===pid?replacePhoto(p,record):p)});
  }
  // An ignored photo stays in the album but the rotation skips it.
  function setSkip(state,screen,slot,pids,skip){
@@ -584,5 +611,5 @@
   const id=norm(d.sourceCalendar);
   return id==='franceparis'?'Paris':id==='france'?'France':'';
  }
- return {screens,valid,validCrop,fullCrop,cropRect,fillColor,frameData,isFullCrop,imageRule,key,migrate,linked,link,isNew,create,unlink,rotationKey,rotationOf,linkRotation,unlinkRotation,otherCrop,put,remove,find,album,addPhotos,updatePhoto,removePhotos,movePhoto,configure,setSkip,broken,fallbackSource,blockSeasons,lockCaption,setLockCaption,withCaption,captionStyle,setCaptionStyle,currentPhoto,rotates,rotateAlbum,rotate,nextDue,liturgicalYear,defaultMode,MODES,ORDERS,HOURS,MAX_PHOTOS,newPid,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor,isTemporal,fallbackSlots,listScrollTarget,beginDrag,moveDrag,effectiveImage,inheritedImage,vespersTime,setVespersTime,contextKeys,realPlan,datedEntries,isCommemoration,notificationDetails};
+ return {provenanceLinks,screens,valid,validCrop,fullCrop,cropRect,fillColor,frameData,isFullCrop,imageRule,key,migrate,linked,link,isNew,create,unlink,rotationKey,rotationOf,linkRotation,unlinkRotation,otherCrop,put,remove,find,album,addPhotos,updatePhoto,removePhotos,movePhoto,configure,setSkip,broken,fallbackSource,blockSeasons,lockCaption,setLockCaption,withCaption,captionStyle,setCaptionStyle,currentPhoto,rotates,rotateAlbum,rotate,nextDue,liturgicalYear,defaultMode,MODES,ORDERS,HOURS,MAX_PHOTOS,newPid,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor,isTemporal,fallbackSlots,listScrollTarget,beginDrag,moveDrag,effectiveImage,inheritedImage,vespersTime,setVespersTime,contextKeys,realPlan,datedEntries,isCommemoration,notificationDetails};
 });

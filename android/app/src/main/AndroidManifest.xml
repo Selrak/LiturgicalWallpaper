@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.SET_WALLPAPER"/>
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
@@ -10,6 +11,19 @@
         <receiver android:name=".AutomationSchedule$Receiver" android:exported="false">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter>
         </receiver>
+        <provider android:name=".LookupProvider" android:authorities="${applicationId}.visualsearch"
+            android:exported="false" android:grantUriPermissions="true"/>
+        <activity android:name=".WebImportActivity" android:exported="false" android:process=":browser"
+            android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" android:theme="@android:style/Theme.Material.NoActionBar"/>
+        <activity android:name=".ShareActivity" android:exported="true" android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="image/*"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
+        </activity>
         <activity android:name=".AppActivity" android:exported="false" android:enableOnBackInvokedCallback="true" android:screenOrientation="portrait"/>
         <!-- Fixed launcher icon. Keeps the historical component name, so existing home-screen shortcuts survive. -->
         <activity-alias android:name=".MainActivity" android:targetActivity=".AppActivity" android:exported="true">

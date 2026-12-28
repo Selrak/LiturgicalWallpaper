@@ -1,0 +1,332 @@
+package fr.selrak.liturgicalwallpaper;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.ImageDecoder;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.webkit.*;
+import android.widget.*;
+import org.json.*;
+import java.io.*;
+import java.net.*;
+import java.util.UUID;
+import java.util.concurrent.*;
+import javax.net.ssl.HttpsURLConnection;
+
+/** Web content never receives the local application's Native bridge or any library URI. */
+public final class WebImportActivity extends Activity {
+    private final ExecutorService io=Executors.newSingleThreadExecutor();
+    private WebView browser;
+    private EditText address;
+    private TextView hint;
+    private Button select;
+    private ProgressBar progress;
+    private boolean loading;
+    private static boolean directoryReady;
+    private int navigation;
+    private volatile File temporary;
+
+    private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    private Button action(LinearLayout row,String title,Runnable run){
+        Button b=new Button(this);
+        b.setText(title);b.setAllCaps(false);b.setTextSize(13);b.setMinWidth(0);b.setMinimumWidth(0);
+        b.setPadding(dp(6),0,dp(6),0);b.setOnClickListener(v->run.run());row.addView(b);return b;
+    }
+    private LinearLayout row(LinearLayout parent){
+        LinearLayout row=new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(6),0,dp(6),0);
+        parent.addView(row,-1,-2);return row;
+    }
+    private void navigate(String value){
+        String url=WebSource.url(value);
+        if(url.isEmpty()){hint.setText("Adresse HTTPS publique requise.");return;}
+        getSystemService(InputMethodManager.class).hideSoftInputFromWindow(address.getWindowToken(),0);
+        browser.setVisibility(View.VISIBLE);
+        browser.requestFocus();browser.loadUrl(url);
+    }
+    private void submit(String provider){
+        String q=address.getText().toString().trim();
+        if(q.isEmpty()){address.requestFocus();hint.setText("Saisissez des mots ou collez une adresse HTTPS.");return;}
+        if(q.contains("://")){
+            if(q.equals(browser.getUrl())){
+                address.setText(getIntent().getStringExtra("query"));address.selectAll();
+                hint.setText("Modifiez la recherche ou retouchez le site pour rechercher ces mots.");return;
+            }
+            navigate(q);return;
+        }
+        if(q.matches("[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(/\\S*)?")){navigate("https://"+q);return;}
+        navigate(provider+Uri.encode(q));
+    }
+    @Override public void onCreate(Bundle state){
+        super.onCreate(state);
+        if(!directoryReady){
+            WebView.setDataDirectorySuffix("image_browser");
+            directoryReady=true;
+        }
+        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.rgb(26,24,28));
+        root.setOnApplyWindowInsetsListener((v,i)->{
+            v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
+                         i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
+            return i;
+        });
+        LinearLayout bar=row(root);
+        action(bar,"Fermer",this::finish);
+        address=new EditText(this);
+        address.setHint("Recherche ou adresse HTTPS");address.setSingleLine(true);address.setTextSize(15);
+        address.setSelectAllOnFocus(true);address.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        bar.addView(address,new LinearLayout.LayoutParams(0,-2,1));
+        final String google="https://www.google.com/search?udm=2&q=";
+        address.setOnEditorActionListener((v,k,e)->{submit(google);return true;});
+        action(bar,"Aller",()->submit(google));
+        HorizontalScrollView choices=new HorizontalScrollView(this);
+        root.addView(choices,-1,-2);
+        LinearLayout sites=new LinearLayout(this);
+        choices.addView(sites);
+        action(sites,"Google Images",()->submit(google));
+        action(sites,"Commons",()->submit("https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search="));
+        action(sites,"Gallica",()->submit("https://www.google.com/search?udm=2&q=site%3Agallica.bnf.fr%20"));
+        action(sites,"Louvre",()->submit("https://www.google.com/search?udm=2&q=site%3Acollections.louvre.fr%20"));
+        progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        root.addView(progress,-1,dp(3));
+        browser=new WebView(this);
+        root.addView(browser,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout welcome=new LinearLayout(this);
+        welcome.setOrientation(LinearLayout.VERTICAL);
+        welcome.setPadding(dp(20),dp(32),dp(20),dp(20));
+        welcome.setBackgroundColor(Color.rgb(38,30,34));
+        TextView heading=new TextView(this);
+        heading.setText("Choisir une image");heading.setTextSize(25);heading.setTextColor(Color.WHITE);
+        TextView instructions=new TextView(this);
+        instructions.setTextSize(16);instructions.setTextColor(Color.rgb(242,232,224));
+        instructions.setLineSpacing(dp(4),1);
+        instructions.setText("Modifiez la recherche ci-dessus et touchez un site, ou collez une adresse HTTPS et touchez Aller.\n\n"
+            +"Ouvrez l’image en grand, puis faites un appui long. Le bouton Images aide à choisir une photo si le site intercepte le geste.\n\n"
+            +"Les mots saisis sont envoyés au moteur choisi. Gallica et Louvre passent par Google Images.");
+        welcome.addView(heading);welcome.addView(instructions);
+        ScrollView intro=new ScrollView(this);intro.addView(welcome);
+        root.addView(intro,new LinearLayout.LayoutParams(-1,0,1));
+        browser.setVisibility(View.GONE);
+        LinearLayout footer=row(root);
+        action(footer,"Retour",this::back);
+        hint=new TextView(this);hint.setTextSize(13);hint.setPadding(dp(8),dp(6),dp(8),dp(6));
+        footer.addView(hint,new LinearLayout.LayoutParams(0,-2,1));
+        select=action(footer,"Images",this::imagesOnPage);
+        select.setEnabled(false);
+        setContentView(root);
+        WebSettings settings=browser.getSettings();
+        settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
+        settings.setSupportZoom(true);settings.setBuiltInZoomControls(true);settings.setDisplayZoomControls(false);
+        settings.setUseWideViewPort(true);settings.setLoadWithOverviewMode(true);
+        android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(browser,false);
+        browser.setWebChromeClient(new WebChromeClient(){
+            @Override public void onProgressChanged(WebView v,int percent){progress.setProgress(percent);progress.setVisibility(percent==100?View.INVISIBLE:View.VISIBLE);}
+        });
+        browser.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){
+                return WebSource.url(r.getUrl().toString()).isEmpty();
+            }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){
+                if(!WebSource.url(r.getUrl().toString()).isEmpty())return null;
+                return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));
+            }
+            @Override public void onPageStarted(WebView w,String url,Bitmap icon){
+                intro.setVisibility(View.GONE);browser.setVisibility(View.VISIBLE);
+                navigation++;address.setText(url);select.setEnabled(false);hint.setText("Chargement…");
+            }
+            @Override public void onPageFinished(WebView w,String url){
+                if(!url.equals(w.getUrl()))return;
+                address.setText(url);select.setEnabled(!loading);
+                hint.setText("Appui long sur une image pour la choisir.");
+                int turn=navigation;
+                // Standalone image documents have a single image with the document URL.
+                w.evaluateJavascript("document.images.length===1 && document.images[0].src===location.href",result->{
+                    if(turn==navigation&&"true".equals(result)&&!loading){pick(url);}
+                });
+            }
+            @Override public void onReceivedError(WebView w,WebResourceRequest r,WebResourceError e){
+                if(r.isForMainFrame())hint.setText("Page inaccessible. Vérifiez le réseau ou essayez une autre adresse.");
+            }
+        });
+        browser.setOnLongClickListener(v->{
+            WebView.HitTestResult hit=browser.getHitTestResult();
+            if(hit==null)return false;
+            if(hit.getType()==WebView.HitTestResult.IMAGE_TYPE){pick(hit.getExtra());return true;}
+            if(hit.getType()!=WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)return false;
+            int turn=navigation;
+            browser.requestFocusNodeHref(new android.os.Handler(getMainLooper(),m->{
+                if(turn==navigation&&!isFinishing()&&!isDestroyed()){
+                    String src=m.getData().getString("src"),href=m.getData().getString("url");
+                    if(WebSource.url(href).isEmpty())pick(src);
+                    else new AlertDialog.Builder(this).setItems(new String[]{"Voir cette image","Suivre le lien vers la source"},
+                         (dialog,pos)->{if(pos==0)pick(src);else navigate(href);}).show();
+                }
+                return true;
+            }).obtainMessage());
+            return true;
+        });
+        browser.setDownloadListener((url,ua,cd,mime,length)->{
+            if(mime!=null&&mime.startsWith("image/"))pick(url);
+            else hint.setText("Seules les images sont acceptées.");
+        });
+        if(android.os.Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::back);
+        String link=getIntent().getStringExtra("link");
+        if(link!=null&&!link.isEmpty()){intro.setVisibility(View.GONE);navigate(link);}
+        else{
+            address.setText(getIntent().getStringExtra("query"));address.selectAll();
+            hint.setText("Choisissez un site ou collez une adresse. Les recherches sont envoyées au site choisi.");
+        }
+    }
+
+    private void imagesOnPage(){
+        int turn=navigation;
+        // Handle layered thumbnails where WebView only reports the enclosing link.
+        String js="JSON.stringify(Array.from(document.images).filter(i=>i.naturalWidth>60&&i.naturalHeight>60"+
+            "&&i.getBoundingClientRect().bottom>=0&&i.getBoundingClientRect().top<=innerHeight)"+
+            ".slice(0,20).map(i=>[i.currentSrc||i.src,i.naturalWidth,i.naturalHeight,(i.alt||'').slice(0,64)]).filter(i=>i[0].length<250000))";
+        browser.evaluateJavascript(js,raw->{
+            if(navigation!=turn||isFinishing()||isDestroyed())return;
+            try{
+                JSONArray images=new JSONArray((String)new JSONTokener(raw).nextValue());
+                if(images.length()==0){pick(browser.getUrl());return;}
+                String[] choices=new String[images.length()];
+                for(int i=0;i<images.length();i++){
+                    JSONArray item=images.getJSONArray(i);
+                    choices[i]=(i+1)+" · "+item.getInt(1)+" × "+item.getInt(2)+"   "+item.getString(3);
+                }
+                new AlertDialog.Builder(this).setTitle("Images visibles").setItems(choices,(x,n)->{
+                    if(turn==navigation)pick(images.optJSONArray(n).optString(0));
+                }).setNegativeButton("Retour",null).show();
+            }catch(Exception e){hint.setText("Appui long sur la photo pour la sélectionner.");}
+        });
+    }
+
+    private void back(){if(browser.canGoBack())browser.goBack();else finish();}
+    @SuppressWarnings({"deprecation","GestureBackNavigation"})
+    @Override public void onBackPressed(){back();}
+
+    private String fetch(String src,File file)throws Exception{
+        if(src!=null&&src.startsWith("data:image/")&&src.length()<8_000_000){
+            int comma=src.indexOf(',');
+            if(comma>0&&src.substring(0,comma).endsWith(";base64")){
+                try(InputStream in=new ByteArrayInputStream(android.util.Base64.decode(src.substring(comma+1),android.util.Base64.DEFAULT))){
+                    WallpaperStore.writeImage(in,file);
+                }
+                return "";
+            }
+        }
+        for(int hops=0;hops<6;hops++){
+            String url=WebSource.url(src);
+            if(url.isEmpty())throw new IOException("Image inaccessible. Essayez la page de l’œuvre ou le partage Android.");
+            URL target=new URL(url);
+            WebSource.checkHost(target.getHost());
+            HttpsURLConnection c=(HttpsURLConnection)target.openConnection();
+            try{
+                c.setConnectTimeout(12000);c.setReadTimeout(18000);c.setInstanceFollowRedirects(false);
+                c.setRequestProperty("Accept","image/*");c.setRequestProperty("User-Agent","FondLiturgique/1.3 (Android; image import)");
+                int code=c.getResponseCode();
+                if(code>=300&&code<400&&c.getHeaderField("Location")!=null){
+                    src=target.toURI().resolve(c.getHeaderField("Location")).toString();continue;
+                }
+                if(code!=200)throw new IOException("Serveur : "+code+". Essayez une autre taille ou le partage Android.");
+                try(InputStream in=c.getInputStream()){WallpaperStore.writeImage(in,file);}
+                return url;
+            }finally{c.disconnect();}
+        }
+        throw new IOException("Trop de redirections.");
+    }
+
+    private void pick(String src){
+        if(loading||isFinishing())return;
+        loading=true;select.setEnabled(false);
+        String page=WebSource.url(browser.getUrl());
+        String referring="";
+        WebBackForwardList history=browser.copyBackForwardList();
+        if(history.getCurrentIndex()>0)referring=WebSource.url(history.getItemAtIndex(history.getCurrentIndex()-1).getUrl());
+        String previous=referring;
+        hint.setText("Lecture du fichier original…");
+        io.execute(()->{
+            File file=new File(getCacheDir(),"web-"+UUID.randomUUID());
+            try{
+                String url=fetch(src,file);
+                int[] dimensions=new int[2];
+                Bitmap thumb=ImageDecoder.decodeBitmap(ImageDecoder.createSource(file),(decoder,info,s)->{
+                    int w=info.getSize().getWidth(),h=info.getSize().getHeight();
+                    dimensions[0]=w;dimensions[1]=h;
+                    decoder.setTargetSampleSize(Math.max(1,(int)Math.ceil(Math.max(w,h)/1024.0)));
+                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                });
+                runOnUiThread(()->{
+                    if(isDestroyed()||isFinishing()){file.delete();thumb.recycle();return;}
+                    temporary=file;
+                    preview(file,thumb,dimensions,page.equals(url)?previous:page,url);
+                });
+            }catch(Exception|OutOfMemoryError error){
+                file.delete();
+                runOnUiThread(()->{
+                    if(isDestroyed()||isFinishing())return;
+                    loading=false;select.setEnabled(true);
+                    hint.setText(error instanceof IOException && !(error instanceof ImageDecoder.DecodeException)
+                        ?"Lecture impossible. "+error.getMessage():"Image non reconnue. Ouvrez la grande image puis réessayez.");
+                });
+            }
+        });
+    }
+
+    private void preview(File f,Bitmap thumb,int[] d,String page,String url){
+        int w=getResources().getDisplayMetrics().widthPixels,h=getResources().getDisplayMetrics().heightPixels;
+        double scale=Math.max((double)w/d[0],(double)h/d[1]);
+        ImageView pic=new ImageView(this);
+        pic.setScaleType(ImageView.ScaleType.FIT_CENTER);pic.setAdjustViewBounds(true);
+        pic.setMaxHeight(h/3);pic.setImageBitmap(thumb);
+        String note=scale>1.001?"Agrandissement ×"+String.format(java.util.Locale.FRANCE,"%.2f",scale)+" pour remplir l’écran.": "Définition suffisante pour remplir l’écran.";
+        String host=Uri.parse(url.isEmpty()?page:url).getHost();
+        AlertDialog dialog=new AlertDialog.Builder(this).setView(pic)
+            .setTitle(d[0]+" × "+d[1]+" px")
+            .setMessage((host==null?"":host+"\n")+(Math.max(d[0],d[1])<800?"Petite vignette probable. ":"")+note)
+            .setPositiveButton("Cadrer",(x,n)->{
+                temporary=null;
+                setResult(RESULT_OK,new Intent().putExtra("file",f.getName()).putExtra("page",page).putExtra("image",url));
+                finish();
+            })
+            .setNegativeButton("Retour au site",null)
+            .setNeutralButton("Plus grand…",null).create();
+        dialog.setOnDismissListener(x->{
+            if(temporary==f){temporary=null;f.delete();}
+            loading=false;select.setEnabled(true);
+        });
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
+            dialog.dismiss();reverse(url);
+        });
+    }
+    private void reverse(String url){
+        String message=url.isEmpty()?"Cette image n’a pas d’adresse publique. Aucune photo ne sera envoyée.":
+            "Copier l’adresse de l’image dans le presse-papiers ? Collez-la ensuite sur le service choisi.";
+        new AlertDialog.Builder(this).setTitle("Recherche inversée")
+            .setItems(new String[]{"TinEye · retrouver cette image","Google Lens · images similaires"},(dialog,n)->{
+                new AlertDialog.Builder(this).setTitle(n==0?"TinEye":"Google Lens")
+                    .setMessage(message).setPositiveButton("Continuer",(confirm,which)->{
+                if(!url.isEmpty())getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Image",url));
+                navigate(n==0?"https://tineye.com/":"https://lens.google.com/");
+                    }).setNegativeButton("Annuler",null).show();
+            }).setNegativeButton("Annuler",null).show();
+    }
+    @Override protected void onDestroy(){
+        io.shutdownNow();
+        if(temporary!=null)temporary.delete();
+        if(browser!=null){((android.view.ViewGroup)browser.getParent()).removeView(browser);browser.destroy();}
+        super.onDestroy();
+    }
+}

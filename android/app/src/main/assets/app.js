@@ -568,7 +568,7 @@ function openFor(screen,slot=slotKey()){
  const dest={screen,slot,personal:false};
  if(M.album(state,screen,slot))openAlbum(dest);else openPicker(dest,false,true);
 }
-function openPicker(dest,replace=false,many=false){picker={dest,replace,many};$('picker').hidden=false;}
+function openPicker(dest,replace=false,many=false){picker={dest,replace,many};$('webPick').hidden=!!dest.personal;$('picker').hidden=false;}
 function closePicker(){$('picker').hidden=true;picker=null;}
 $('cancelPicker').addEventListener('click',closePicker);
 document.querySelectorAll('[data-picker]').forEach(b=>b.addEventListener('click',()=>{
@@ -642,6 +642,7 @@ function refreshAlbumState(){
  $('albumFrame').disabled=albumSelection.size!==1;$('albumRemove').disabled=!albumSelection.size;
  $('albumFixed').hidden=album.mode!=='fixed'||!many;$('albumFixed').disabled=albumSelection.size!==1;
  const chosen=album.photos.filter(p=>albumSelection.has(p.pid));
+ $('webOrigin').hidden=chosen.length!==1;
  $('albumSkip').hidden=album.mode==='fixed';$('albumSkip').disabled=!chosen.length;$('albumSkip').textContent=chosen.length&&chosen.every(p=>p.skip)?'Montrer':'Masquer';
 }
 const screenWord={home:'d’accueil',lock:'de verrouillage'},otherScreen=t=>t==='lock'?'home':'lock';
@@ -1020,10 +1021,11 @@ function endGuidePointer(e,cancelled){
 guideStage.addEventListener('pointerup',e=>endGuidePointer(e,false));
 for(const event of ['pointercancel','lostpointercapture'])guideStage.addEventListener(event,e=>endGuidePointer(e,true));
 function openEditor(dest,r){
+ $('webQuality').hidden=true;
  if(draft?.fresh&&draft.record.id!==r.id)Native.discardImage(draft.record.id);
  if(menu)$('albumScreen').hidden=true;
  const fresh=Native.stagedImage(r.id);
- draft={dest,record:{id:r.id,...M.frameData(r)},fresh,alt:{},undo:[],redo:[]};editorImage=null;cropMode=false;cropView={x:0,y:0,z:1};imageLines=[];setCropMode(false);
+ draft={dest,sources:r.sources||[],sourceSize:r.sourceSize,record:{id:r.id,...M.frameData(r)},fresh,alt:{},undo:[],redo:[]};editorImage=null;cropMode=false;cropView={x:0,y:0,z:1};imageLines=[];setCropMode(false);
  $('keepFullLabel').hidden=!fresh||dest.personal;$('keepFullImage').checked=!Native.optimizeNew();showGuideOverlay();showEditorLink();updateUndo();
  $('mainView').hidden=true;$('editor').hidden=false;$('editorMessage').textContent='Chargement…';Native.fullscreen(true);
  const n=++imageEpoch,i=new Image();$('validate').disabled=true;paint(canvas,null,null);
@@ -1082,7 +1084,8 @@ $('replace').addEventListener('click',()=>{if(draft&&!busy)openPicker(draft.dest
 for(const [id,action] of [['reset','recenter'],['fit','fit'],['fill','fill']])$(id).addEventListener('click',()=>{if(draft&&editorImage){const before={...draft.record};draft.record=M.framing(draft.record,action,sw,sh,editorImage.naturalWidth,editorImage.naturalHeight);renderEditor();pushUndo(before);
  if(action!=='recenter'){const cr=F.cropRect(M.cropRect(draft.record),F.imageRect(draft.record,sw,sh,editorImage.naturalWidth,editorImage.naturalHeight)),fits=action==='fit'?cr.w<=sw+.01&&cr.h<=sh+.01&&(Math.abs(cr.w-sw)<.01||Math.abs(cr.h-sh)<.01):cr.w>=sw-.01&&cr.h>=sh-.01&&(Math.abs(cr.w-sw)<.01||Math.abs(cr.h-sh)<.01);if(!fits)editorNote('Limite de zoom atteinte.');}}});
 $('validate').addEventListener('click',()=>{
- if(!draft||!editorImage||busy||importWork)return;const {dest,record}=draft;
+ if(!draft||!editorImage||busy||importWork)return;const {dest}=draft;
+ const record={...draft.record,...M.provenanceLinks(draft)};
  if(dest.personal){
   try{if(!Native.setPersonal(dest.screen,JSON.stringify(record)))throw Error('Écriture refusée ou changement externe');closeEditor();status('Référence personnelle enregistrée.');Native.syncPersonal();applyEffective();}catch(e){$('editorMessage').textContent=e.message;}
  }else{
@@ -1185,6 +1188,7 @@ function renderEditor(r=draft?.record,editing=gestureKind?.startsWith('crop')&&p
  if(!draft||!editorImage||!r)return;
  const g=ctx,{image,normal,rect,w,h}=frameRects(r),cr=M.cropRect(r);
  const css=canvas.getBoundingClientRect(),unit=sw/Math.max(1,css.width);
+ if(draft.sourceSize)showWebQuality(draft.sourceSize,normal,cr);
  if(!cropMode&&!editing)paint(canvas,editorImage,r);
  else{
   // Preserve the full source in the work view; only the excluded part of the image is veiled.
@@ -1278,7 +1282,7 @@ for(const evt of ['pointercancel','lostpointercapture'])canvas.addEventListener(
  }else resetFrameGesture();
 });
 $('editor').addEventListener('click',e=>{if(pointers.size&&e.target!==canvas){e.stopImmediatePropagation();e.preventDefault();}},true);
-window.onSystemBack=()=>{if(importWork||storageBusy)return true;if(!$('storageScreen').hidden){closeStorage();return true;}if(!$('aboutScreen').hidden){closeAbout();return true;}if(choiceEnd){choiceEnd(null);return true;}if(draft&&document.querySelector('#editor .menuToggle[aria-expanded=true]')){closeEditorMenus(null);return true;}if(guideDraft){closeGuides();return true;}if(draft&&cropMode){if(!pointers.size)setCropMode(false);return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('notificationScreen').hidden){closeNotification();return true;}if(!$('captionScreen').hidden){closeCaption();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(draft){if(!editorDirty()||confirm(draft.dest.pid&&!draft.fresh?'Quitter l’éditeur sans enregistrer le cadrage ?':'Quitter sans ajouter l’image choisie ?'))closeEditor();return true;}if(menu&&albumMulti){setAlbumMulti(false);return true;}if(menu){closeAlbum();return true;}return false;};
+window.onSystemBack=()=>{if($('webDialog').open){$('webDialog').close();return true;}if(importWork||storageBusy)return true;if(!$('storageScreen').hidden){closeStorage();return true;}if(!$('aboutScreen').hidden){closeAbout();return true;}if(choiceEnd){choiceEnd(null);return true;}if(draft&&document.querySelector('#editor .menuToggle[aria-expanded=true]')){closeEditorMenus(null);return true;}if(guideDraft){closeGuides();return true;}if(draft&&cropMode){if(!pointers.size)setCropMode(false);return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('notificationScreen').hidden){closeNotification();return true;}if(!$('captionScreen').hidden){closeCaption();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(draft){if(!editorDirty()||confirm(draft.dest.pid&&!draft.fresh?'Quitter l’éditeur sans enregistrer le cadrage ?':'Quitter sans ajouter l’image choisie ?'))closeEditor();return true;}if(menu&&albumMulti){setAlbumMulti(false);return true;}if(menu){closeAlbum();return true;}return false;};
 // Stateful native settings are independent of the wallpaper library and its Use switches.
 let notificationConfig={enabled:false,importance:2,reminder:0,iconMode:"disc",emptyCross:false};
 function notificationPayload(){

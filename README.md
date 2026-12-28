@@ -11,7 +11,7 @@
 - **Premiers pas :** choisissez une célébration, un temps ou une période, puis ajoutez une image. Elle sert à la fois à l'écran de verrouillage et à l'écran d'accueil, avec un cadrage propre à chacun. Le même album peut contenir plusieurs images en rotation. Dans les Préférences, « Exporter une sauvegarde » enregistre images, albums et réglages dans un fichier.
 - **À savoir :**
   - le calendrier est fourni à titre indicatif ; il ne se substitue pas au missel ni au droit canonique en vigueur ;
-  - l'application ne collecte aucune donnée et n'a pas accès à Internet (voir [PRIVACY.md](PRIVACY.md)) ;
+  - sur la branche expérimentale, les recherches et imports Web accèdent à Internet à votre initiative. La bibliothèque et les rotations restent locales. Voir [PRIVACY.md](PRIVACY.md).
   - pour signaler un problème : [issues](https://github.com/Selrak/LiturgicalWallpaper/issues).
 
 ## Documentation du projet
@@ -26,7 +26,7 @@
 | [AGENTS.md](AGENTS.md) | Règles de travail et de livraison. |
 | [romcal-extensions/README.md](romcal-extensions/README.md) | Sources, corrections liturgiques et contributions envisagées. |
 
-La dernière release publique est V1.0.0 ; le code de développement de `main` est V1.2.3 au 28 décembre 2026.
+La dernière release publique est V1.0.0. La branche locale `proto/import-web` contient le prototype V1.3.0-web.3 (49) pour Galaxy S25.
 
 ## Développement
 
@@ -55,6 +55,14 @@ Pour une compilation/lint interne uniquement, sans livraison :
     bash build-android.sh --compile-only
 
 Le résultat `out/internal-build.apk` est interne, non destiné à être installé.
+
+### Essayer les cinq parcours du prototype
+
+1. **Fichier local** : choisissez une image par Fichiers ou Galerie et validez l’import. Pour les sources locales qu’Android permet d’identifier et de revérifier, choisissez Conserver ou Corbeille Android. En cas de doute, gardez le fichier. La bibliothèque peut contenir une copie réduite et sa désinstallation l’efface.
+2. **Découverte imprévue** : partagez une image ou un lien HTTPS via Android vers Fond liturgique. Filtrez les célébrations et choisissez l’écran. Vérifiez le nom de la destination et l’éventuel lien entre les deux écrans.
+3. **Recherche dans l’album** : Ajouter des photos → Rechercher sur le Web ou coller un lien. Saisissez les mots ou une adresse HTTPS. Choisissez un site. Ouvrez la grande reproduction, faites un appui long ou utilisez Images. Vérifiez les dimensions, puis choisissez Cadrer. Les liens source sont facultatifs. Si un site bloque le navigateur intégré, essayez Partager l’image depuis le navigateur habituel.
+4. **Recherche inversée** : dans l’aperçu, Plus grand… ; ou sélectionnez une photo dans l’album et ouvrez Source et recherche inversée. TinEye et Google Lens demandent de coller l’URL. Vous pouvez aussi partager une copie depuis l’album avec une application compatible. Le résultat peut être réimporté par le parcours 2 ou 3.
+5. **Archives de téléchargements** : [outil indépendant de revue des originaux](scripts/README.md). Rapport local, validation visuelle et sélection manuelle.
 
 ### Contrôler le cadrage
 

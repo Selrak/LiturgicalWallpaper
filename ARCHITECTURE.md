@@ -1,6 +1,6 @@
 # Fond liturgique — architecture et choix techniques
 
-Ce document décrit l'architecture **effectivement implémentée** de Fond liturgique et les invariants à conserver lorsqu'on la fait évoluer. État de référence : développement V1.2.3 (versionCode 46). Il n'est ni un catalogue d'API ni un historique des versions.
+Ce document décrit l'architecture **effectivement implémentée** de Fond liturgique et les invariants à conserver lorsqu'on la fait évoluer. État de référence : développement V1.3.0-web.3 (versionCode 49). Il n'est ni un catalogue d'API ni un historique des versions.
 
 - [SPEC.MD](SPEC.MD) : comportement attendu, règles liturgiques et fonctionnalités actuelles.
 - [ROADMAP.md](ROADMAP.md) : décisions non réalisées, questions et recettes ouvertes.
@@ -11,7 +11,7 @@ Les choix techniques ci-dessous explicitent notamment ce qui est couplé entre p
 
 ## 1. Vue d'ensemble et responsabilités
 
-Application Android autonome (Java 17, minSdk 28, compileSdk/targetSdk 36), sans serveur ni permission Internet. L'interface est HTML/CSS/JavaScript dans une WebView locale ; le calendrier, le modèle et la résolution du fond sont réutilisés dans une seconde WebView, sans interface, pour les tâches de fond. Android gère les fichiers, permissions, sauvegardes, tâches programmées, fonds et présentations système.
+Application Android autonome (Java 17, minSdk 28, compileSdk/targetSdk 36), sans serveur propre, avec permission Internet pour les imports Web. L'interface est HTML/CSS/JavaScript dans une WebView locale ; le calendrier, le modèle et la résolution du fond sont réutilisés dans une seconde WebView, sans interface, pour les tâches de fond. Android gère les fichiers, permissions, sauvegardes, tâches programmées, fonds et présentations système.
 
 ```mermaid
 flowchart TD
@@ -37,7 +37,13 @@ flowchart TD
 
 **Version affichée.** L’en-tête et Préférences → À propos partagent la valeur de `Native.appVersion()`, qui lit le `versionName` du paquet installé. [version.test.cjs](android/version.test.cjs) vérifie les deux libellés, y compris au changement de mode développeur. Le build local et la CI utilisent [apk-name.sh](android/apk-name.sh) pour nommer le fichier d’après le manifeste compilé via aapt.
 
-**Frontière WebView / Android.** Les deux WebViews interceptent l'origine locale `https://liturgical.local`, refusent les navigations externes, bloquent les chargements réseau et ne permettent pas les accès directs aux fichiers/contenus. Le pont `Native` de l'activité expose une API ciblée (lecture, commits JSON, import, cadrage, effet système, etc.) ; il est distinct du pont du job (`input`, `complete`, `failure`). Les opérations longues passent par un worker natif et restituent des callbacks JS ; les écritures synchrones retournent un résultat que l'interface doit respecter. Ne pas introduire de contenu Web tiers dans cette origine ou exposer un pont de manipulation arbitraire des fichiers.
+**Frontière WebView / Android.** Les deux WebViews locales interceptent l'origine locale `https://liturgical.local`, refusent les navigations externes, bloquent les chargements réseau et ne permettent pas les accès directs aux fichiers/contenus. Le pont `Native` de l'activité expose une API ciblée (lecture, commits JSON, import, cadrage, effet système, etc.) ; il est distinct du pont du job (`input`, `complete`, `failure`). Les opérations longues passent par un worker natif et restituent des callbacks JS ; les écritures synchrones retournent un résultat que l'interface doit respecter. Ne pas introduire de contenu Web tiers dans cette origine ou exposer un pont de manipulation arbitraire des fichiers.
+
+**Frontière réseau et import.** `WebImportActivity` est une activité privée dans le processus `:browser` avec son propre répertoire WebView, sans pont JavaScript natif, accès fichier ou contenu Android. Elle charge des adresses HTTPS. `WebSource` filtre les schémas et hôtes ; le téléchargement natif revalide chaque redirection et résout les adresses avant connexion. Ce contrôle du téléchargement ne constitue pas un pare-feu pour les sites ouverts. Les requêtes d’images indépendantes ne reprennent pas la session authentifiée du site. L’aperçu échantillonné est produit sur un worker. Une réponse positive rend un nom de cache aléatoire que l’activité vérifie, lit via la transaction de staging existante puis efface. L’annulation du navigateur abandonne le candidat et l’éditeur peut encore annuler avant validation.
+
+**Partage et recherche.** `ShareActivity` reçoit ACTION_SEND, construit une nouvelle intention bornée (lien HTTPS ou flux content avec droit de lecture) et laisse choisir la destination dans `web-import.js`. Les sources optionnelles sont attachées aux entrées, jamais aux octets dédupliqués. Au plus huit liens typés (page, recherche, image) par photo. Liaison et déliaison propagent les références. Le format ZIP conserve le JSON v4. `LookupProvider` privé sert une copie JPEG échantillonnée uniquement sur délégation de lecture, limitée dans le temps. La WebView externe ne reçoit aucun identifiant de bibliothèque.
+
+**Originaux.** `OriginalTrash` associe temporairement les URI du sélecteur aux identifiants du brouillon. Une entrée MediaStore image locale et active doit correspondre en taille et SHA-256 aux octets privés avant promotion. Après commit, la boîte propose de conserver ou de vérifier à nouveau les octets puis lancer la demande Android de corbeille. La réussite de l’import reste indépendante de cette demande. Aucun chemin arbitraire de suppression fourni par JavaScript.
 
 ### Carte des sources
 

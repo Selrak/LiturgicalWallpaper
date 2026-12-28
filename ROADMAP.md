@@ -49,30 +49,14 @@ Ajouter un bouton flottant avec échantillon et palette compacte. Réutiliser le
 - L'import de la collection historique (33 dossiers, 285 photos) a été effectué ponctuellement par ADB ; un import général d'albums depuis la Galerie au sein de l'application reste une évolution possible. Ce n'est pas une fonctionnalité générale déjà disponible.
 - Maintenir les garanties de copies privées, prévention des orphelins et sauvegarde ; les fonctions existantes sont dans la spec, leurs campagnes de non-régression ci-dessus.
 
-## Import d’images depuis le Web
+## Recette de l’import Web
 
-**Spécification de travail, non implémentée.** Objectif : passer de la découverte d’une image à son cadrage dans l’album, sans fichier à gérer dans Téléchargements ou la Galerie. Le fonctionnement actuel reste décrit dans [SPEC.MD](SPEC.MD). Les modalités de sélection et la recherche inversée sont à éprouver avant de figer le parcours.
+[Parcours implémentés](SPEC.MD#stockage-des-images-et-gestion-de-la-bibliothèque) et [premiers résultats S25](JOURNAL.md#prototype-dimport-web). Reste à vérifier :
 
-### Parcours retenus
-
-- **Recherche depuis un album.** Ouvrir une vue de navigation depuis l’import. L’album et l’écran de départ restent la destination. L’utilisateur cherche et choisit lui-même l’image. Une adresse peut aussi être collée.
-- **Découverte imprévue.** Depuis une autre application, partager une image ou un lien vers Fond liturgique. Autre entrée : coller une adresse dans l’application. Si la destination est inconnue, choisir l’album et l’écran avant validation. Une image partagée seule doit pouvoir être cadrée sans URL. Une adresse de fichier image ouvre l’aperçu si elle est lisible. Une adresse de page ouvre la page pour y choisir l’image. L’import par navigateur et le partage Android se complètent.
-- **Aperçu.** Afficher les dimensions du fichier réellement récupéré avant de quitter la page, avec une alerte si c’est une petite vignette. Estimer la définition disponible après cadrage pour l’écran visé et actualiser cette indication pendant les modifications. Distinguer une source insuffisante d’un agrandissement logiciel. Permettre de poursuivre la recherche ou d’accepter en connaissance de cause.
-- **Provenance.** Quand elles sont disponibles, conserver séparément la page de l’œuvre et l’adresse du fichier image. Pouvoir les retrouver depuis la photo et les transporter dans l’export ZIP. Identifier les éventuels liens de résultats de recherche comme tels. La copie privée permet l’usage hors ligne même si un lien expire. Préserver les provenances distinctes quand deux imports partagent les mêmes octets.
-- **Réseau.** Ajout de la permission Internet accepté pour ce chantier. Isoler la navigation externe dans une WebView dédiée, sans pont natif de l’interface locale. Conserver le fonctionnement hors ligne de la bibliothèque, du calendrier et des fonds. Adapter les mentions de confidentialité et la documentation lors de l’implémentation.
-
-### Prototype proposé sur S25
-
-1. Vérifier la chaîne commune en allant d’un lien direct et d’une image partagée jusqu’à l’éditeur existant. Réutiliser la préparation temporaire et la validation de l’import. Contrôler annulation, retour, erreur réseau et absence de fichier public créé par l’application.
-2. Essayer une page collée, un lien partagé et un appui long depuis Google Images, Wikimedia Commons et une collection de musée. Mesurer les dimensions reçues, les adresses disponibles et la possibilité de reprendre la navigation au même endroit après abandon. Comparer les résultats du partage sur les navigateurs réellement utilisés.
-3. Cas témoin [Vierge au voile](https://commons.wikimedia.org/wiki/File:La_Vierge_au_voile,_by_Raffaello_Sanzio,_from_C2RMF_retouched.jpg) : distinguer aperçu 500 × 710, reproduction 1 920 × 2 724 et original 11 112 × 15 768. Vérifier le gain réel après cadrage et le traitement d’une image lourde. Ajouter [Le Massacre des Innocents](https://commons.wikimedia.org/wiki/File:Gimignani,_Giacinto_%28La_matanza_de_los_inocentes%29.jpg) en paysage. Préserver le cadrage d’un album lié et les références d’origine après export et restauration.
-4. Essayer des recherches liturgiques usuelles, relever le nombre de sélections donnant une reproduction exploitable et une page source, les vignettes seules et les gestes nécessaires. Aucun essai de ce prototype sur téléphone à ce stade.
-
-### Pistes à arbitrer
-
-- Recherche inversée depuis l’aperçu ou une image existante. Distinguer « Retrouver cette image en plus grand » (copies de la même reproduction, TinEye) et « Trouver des images similaires » (Google Lens). Essayer d’abord les sites ou le partage du système. Préciser avant envoi quel service recevrait l’adresse publique ou la copie locale. Si l’adresse a disparu, proposer la copie entière disponible sur demande explicite. Une correspondance ne garantit ni la provenance ni la qualité. Prévisualiser le résultat avant tout remplacement.
-- À décider : choix des fournisseurs, repli quand le site ne livre qu’une vignette, rattachement des sources aux entrées dédupliquées, adresses temporaires ou contenant des identifiants, comportement si un autre brouillon est déjà ouvert. Une recherche intégrée avec classement automatique des œuvres par style et résolution reste une piste séparée.
-- Le nettoyage des fichiers précédemment téléchargés reste une question distincte. Préserver les originaux de la Galerie lors de l’import.
+- Proposition de corbeille sur S25 avec un fichier synthétique local identifié, choix Conserver, annulation système et lot partiellement éligible. La première version a conservé la mire sans proposer l’action. Contrôler le repli quand le sélecteur masque la référence.
+- Persistence et réouverture des deux liens après validation, restauration ZIP, optimisations et fusion avec déduplication sur un vrai album de recette. Ne pas remplacer un brouillon en cours lors d’un partage.
+- Google Images après choix personnel des cookies, autres sites, fichiers très grands, formats rares, pages à authentification, retour exact à la position après abandon du cadrage et coupures réseau. Mesurer le taux d’obtention de grandes reproductions sur dix recherches. Tester la Vierge au voile et un tableau horizontal.
+- Résultat des recherches inversées externes avec accord de transmission. Évaluer la précision du rapport de ressemblances hors application sur une sélection autorisée. Un moteur classant les œuvres par style reste une évolution possible.
 
 ## Vigile pascale
 
