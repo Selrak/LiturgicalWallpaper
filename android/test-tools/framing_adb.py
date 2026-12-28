@@ -12,42 +12,54 @@ import zlib
 PACKAGE = 'fr.selrak.liturgicalwallpaper'
 FULL = dict(left=0, top=0, right=1, bottom=1)
 
+def require(condition, message):
+    # python -O must never disable a backup integrity check.
+    if not condition:
+        raise ValueError(message)
+
+
 def read_backup(path):
     with zipfile.ZipFile(path) as z:
         manifest = json.loads(z.read('manifest.json'))
-        assert manifest['format'] == 'fond-liturgique-sauvegarde'
+        require(manifest['format'] == 'fond-liturgique-sauvegarde' and manifest['version'] == 1,
+                'Unsupported backup format')
         prefs = manifest['prefs']
         lib = prefs['library']
         state = json.loads((lib.get('v2') or lib['v1'])['v'])
-        assert state['version'] == 4, 'Expected current v4 album schema'
+        require(state['version'] == 4, 'Expected current v4 album schema')
         files = {name: hashlib.sha256(z.read(name)).hexdigest() for name in z.namelist()
                  if name.startswith(('images/', 'guides/'))}
-        return state, files, prefs.get('rotation', {})
+        settings = {key: prefs[key] for key in ('framing_guides', 'liturgical_notification')}
+        settings['framing_guides'].setdefault('magnet_enabled', {'t': 'b', 'v': True})
+        return state, files, prefs.get('rotation', {}), settings
 
-def complete_frames(state):
-    count = 0
+def frames(state):
     for key, album in state['associations'].items():
         for photo in album['photos']:
-            for frame in ([photo['home'], photo['lock']] if key.startswith('both|') else [photo]):
-                for field, value in [('crop', FULL), ('fillColor', '#000000')]:
-                    frame.setdefault(field, value)
-                count += 1
-    return count
+            if key.startswith('both|'):
+                yield photo['home']
+                yield photo['lock']
+            else:
+                yield photo
+
 
 def compare(before, after):
-    a, af, ar = read_backup(before)
-    b, bf, br = read_backup(after)
-    count = complete_frames(a)
-    # Verify the actual after state contains explicit fields, not just implicit defaults.
-    for key, album in b['associations'].items():
-        for photo in album['photos']:
-            for frame in ([photo['home'], photo['lock']] if key.startswith('both|') else [photo]):
-                assert 'crop' in frame and 'fillColor' in frame, 'Missing explicit framing fields'
-    # UI transient context can change on launch. Preferences, association contents and image bytes may not.
-    assert a['associations'] == b['associations'], 'Association / crop / identity differs'
-    assert a.get('ui', {}).get('prefs', {}) == b.get('ui', {}).get('prefs', {}), 'Preferences differ'
-    assert a.get('ui', {}).get('use', {}) == b.get('ui', {}).get('use', {}), 'Use settings differ'
-    assert af == bf, 'Images or guide references differ'
+    a, af, ar, settings_a = read_backup(before)
+    b, bf, br, settings_b = read_backup(after)
+    count = 0
+    for frame in frames(a):
+        frame.setdefault('crop', FULL)
+        frame.setdefault('fillColor', '#000000')
+        count += 1
+    for frame in frames(b):
+        require('crop' in frame and 'fillColor' in frame, 'Missing explicit framing fields')
+
+    # Navigation may change on launch. Persisted settings and image bytes may not.
+    require(a['associations'] == b['associations'], 'Association / crop / identity differs')
+    for key in ('prefs', 'use'):
+        require(a.get('ui', {}).get(key, {}) == b.get('ui', {}).get(key, {}), f'UI {key} differs')
+    require(settings_a == settings_b, 'Guide or notification settings differ')
+    require(af == bf, 'Images or guide references differ')
     print(f'PASS: {len(a["associations"])} associations, {count} cadrages, {len(af)} files identical.')
     print('Rotation identical.' if ar == br else 'OBS: rotation differs; inspect natural deadlines, do not claim corruption or success.')
 
@@ -95,5 +107,9 @@ if __name__ == '__main__':
     p = sub.add_parser('snapshot'); p.add_argument('--serial', required=True); p.add_argument('directory', type=Path)
     args = parser.parse_args()
     if args.command == 'fixture': fixture(args.path)
-    elif args.command == 'compare': compare(args.before, args.after)
+    elif args.command == 'compare':
+        try:
+            compare(args.before, args.after)
+        except (ValueError, KeyError, zipfile.BadZipFile, OSError) as exc:
+            parser.error(str(exc))
     else: snapshot(args.serial, args.directory)

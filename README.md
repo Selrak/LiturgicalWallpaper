@@ -23,11 +23,10 @@
 | [ROADMAP.md](ROADMAP.md) | Travaux futurs, décisions non implémentées et recettes encore ouvertes. |
 | [CHANGELOG.md](CHANGELOG.md) | Historique des versions, changements essentiels. |
 | [JOURNAL.md](JOURNAL.md) | Décisions datées, tests, recherches et archives intégrales des documents historiques. |
-| [TEST-CADRAGE-ADB.md](android/TEST-CADRAGE-ADB.md) | Recette cadrage, migration et contrôle ADB non destructif. |
 | [AGENTS.md](AGENTS.md) | Règles de travail et de livraison. |
 | [romcal-extensions/README.md](romcal-extensions/README.md) | Sources, corrections liturgiques et contributions envisagées. |
 
-La dernière release publique est V1.0.0 ; le code de développement de `main` est V1.2.0 au 28 décembre 2026.
+La dernière release publique est V1.0.0 ; le code de développement de `main` est V1.2.3 au 28 décembre 2026.
 
 ## Développement
 
@@ -43,7 +42,7 @@ Ce script lance les tests du transformateur, prépare la révision exacte de Rom
 
 ### Compiler Android et installer en local
 
-Prévoir Node.js 24 LTS et npm, JDK 17, Gradle 8.13. Ajouter les exécutables au PATH ou à `work/toolchain/bin/`. Définir `ANDROID_HOME` ou installer les paquets `platform-tools`, `platforms;android-36`, `build-tools;35.0.0` et `build-tools;36.0.0` dans `work/toolchain/android-sdk/`. Le répertoire `work/` est ignoré par Git.
+Prévoir Node.js 24 LTS et npm, Python 3.8 ou supérieur (bibliothèque standard), JDK 17 et Gradle 8.13. Ajouter les exécutables au PATH ou à `work/toolchain/bin/`. Définir `ANDROID_HOME` ou installer les paquets `platform-tools`, `platforms;android-36`, `build-tools;35.0.0` et `build-tools;36.0.0` dans `work/toolchain/android-sdk/`. Le répertoire `work/` est ignoré par Git.
 
 Depuis le Mac, avec le téléphone connecté via ADB (USB ou Wi-Fi) :
 
@@ -56,6 +55,16 @@ Pour une compilation/lint interne uniquement, sans livraison :
     bash build-android.sh --compile-only
 
 Le résultat `out/internal-build.apk` est interne, non destiné à être installé.
+
+### Contrôler le cadrage
+
+Le build teste la migration sur des sauvegardes synthétiques et la détection des frontières de la mire, hors téléphone. Le [script de cadrage](android/test-tools/framing_adb.py) permet aussi ces vérifications locales depuis la racine du dépôt :
+
+    python3 android/test-tools/framing_adb.py fixture /tmp/mire-cadrage.png
+    python3 android/test-tools/framing_adb.py compare avant.zip apres.zip
+    python3 android/test-tools/framing_adb.py snapshot --serial "$ANDROID_SERIAL" /tmp/fond-cadrage/01
+
+Pour mesurer une migration, exporter juste avant et après la mise à jour, sans modifier la bibliothèque entre les deux. Examiner séparément toute différence de rotation. Pour les captures, choisir le transport en ligne avec `adb devices -l`. Conserver ZIP, captures et diagnostics en privé, hors dépôt. Voir les [résultats S25](JOURNAL.md#recette-s25-cadrage) et les [essais restants](ROADMAP.md#cadrage--évolutions-différées-et-recette).
 
 ### Compiler à distance à la demande
 

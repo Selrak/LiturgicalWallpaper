@@ -157,10 +157,9 @@
    const best=next.scale===a?null:candidatePick(opts,held[a],t);
    if(best){r[a]+=best.delta/size;next[a]=best.key;}
    const satisfied=placementOptions(r,W,H,w,h,lines,a).filter(o=>Math.abs(o.delta)<EPS);
-   const shown=best?satisfied.filter(o=>o.key===best.key||(!o.content&&o.kind==='border'&&best.kind==='border')):next.scale===a?satisfied.filter(o=>!o.content&&o.kind==='border'):opts.filter(o=>Math.abs(o.delta)<EPS);
-   // One centre line or each physically satisfied border; no guide for a merely nearby candidate.
+   // Exact fits satisfy the centre and both borders, regardless of which snap won.
    const unique=new Set();
-   for(const o of shown){if(unique.has(o.target))continue;unique.add(o.target);guides.push({axis:a,pos:o.target,kind:o.kind});}
+   for(const o of satisfied){if(unique.has(o.target))continue;unique.add(o.target);guides.push({axis:a,pos:o.target,kind:o.kind});}
   }
   return {record:r,held:next,guides};
  }

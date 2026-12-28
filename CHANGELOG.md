@@ -2,11 +2,24 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.2.3 — 28 décembre 2026 (développement)
+
+- « Terminer le rognage » reprend les marges intérieures communes de la barre d’édition. Le bouton s’adapte aux libellés sur plusieurs lignes.
+
+## V1.2.2 — 28 décembre 2026 (développement)
+
+- Les lignes d’aimantation passent au premier plan pendant le geste, par-dessus les rectangles de repérage et leurs contours en pointillés.
+
+## V1.2.1 — 28 décembre 2026 (développement)
+
+- Les tirets dorés du centre restent visibles quand les deux bords opposés sont aimantés, en déplacement comme au pincement. Les traits de bord renforcés ont un cœur jaune clair et un contour sombre.
+- L’en-tête principal suit la version Android affichée dans Préférences → À propos.
+
 ## V1.2.0 — 28 décembre 2026 (développement)
 
 - Rognage réversible, remplissage noir, poignées flottantes et vue d'ensemble dédiée ; migration additive de tous les cadrages.
 - Aimantation géométrique avec hystérésis, zoom uniforme, détection locale de frontières chromatiques axées ; aucun changement liturgique.
-- CI Android signée réussie (126 tests JS, 63 Romcal, 6 contrôles FramingEdges et autres contrôles JVM), recette ADB/S25 [préparée](android/TEST-CADRAGE-ADB.md). Pas de sélecteur de couleur, pipette ni baguette dans cette version.
+- CI Android signée réussie (126 tests JS, 63 Romcal, 6 contrôles FramingEdges et autres contrôles JVM), [recette ADB partielle sur S25](JOURNAL.md#recette-s25-cadrage). Pas de sélecteur de couleur, pipette ni baguette dans cette version.
 
 ## V1.1.1 — 28 décembre 2026 (développement)
 

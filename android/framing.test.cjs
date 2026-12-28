@@ -73,10 +73,23 @@ test('centre/border snap independent axes, threshold is short screen dimension, 
  assert.deepEqual(F.thresholds(W,H),{enter:6,exit:12});assert.deepEqual(F.snapPlacement(r,W,H,300,600,[],{},false).record,r);
  const d=F.snapPlacement({x:.25+.01,y:.16,z:.5,crop:full},W,H,300,600);near(d.record.x,.25);near(d.record.y,.16);
 });
+test('S25: fitting the height shows the horizontal midline and both borders during a lateral drag',()=>{
+ const W=1080,H=2340;
+ const r={x:.12,y:0,z:1,crop:full};
+ const out=F.snapPlacement(r,W,H,1600,2200,[],{},true,false,undefined,'x');
+ assert.deepEqual(out.guides.filter(g=>g.axis==='y').map(g=>g.pos).sort((a,b)=>a-b),[0,H/2,H]);
+ assert.ok(out.guides.some(g=>g.kind==='center'&&g.axis==='y'&&g.pos===H/2));
+ near(out.record.x,r.x);near(out.record.y,0);
+ const offset=F.snapPlacement({...r,z:1.1,y:.05},W,H,1600,2200);
+ assert.ok(offset.guides.some(g=>g.kind==='border'&&g.pos===0));
+ assert.ok(!offset.guides.some(g=>g.axis==='y'&&g.kind==='center'));
+ assert.deepEqual(F.snapPlacement(r,W,H,1600,2200,[],{},false).guides,[]);
+});
 test('pinch opposite borders snaps uniform z and does not stretch',()=>{
  const r={x:.004,y:.004,z:.989,crop:full},o=F.snapPlacement(r,300,600,300,600,[],{},true,true,{x:110,y:190});
  near(o.record.z,1);near(o.record.x,0);near(o.record.y,0);
- assert.ok(o.guides.filter(g=>g.kind==='border').length>=2);
+ assert.equal(o.guides.filter(g=>g.kind==='border').length,4);
+ assert.deepEqual(o.guides.filter(g=>g.kind==='center').map(g=>g.pos),[150,300]);
  const free=F.snapPlacement({...r,z:.8},300,600,300,600,[],o.held,true,true);near(free.record.z,.8);
 });
 test('visible internal boundary aligns to screen edge, cropped-out boundary does not',()=>{
@@ -109,4 +122,13 @@ test('actual preview leaves historical full crop unclipped, and clips before dra
  const clip=commands.findIndex(x=>x[0]==='clip'),draw=commands.findIndex(x=>x[0]==='drawImage');
  assert.ok(clip>=0&&clip<draw);commands.find(x=>x[0]==='rect').slice(1).forEach((v,i)=>near(v,[30,120,210,420][i]));
  assert.ok(commands.some(x=>x[0]==='fillStyle'&&x[1]==='#101010'));
+});
+
+test('editor text buttons use the shared label spacing, reserving iconBtn for SVG controls',()=>{
+ const html=require('node:fs').readFileSync(__dirname+'/app/src/main/assets/index.html','utf8');
+ const editor=html.split('<div id="editor"')[1].split('<div id="guidePanel"')[0];
+ assert.match(editor,/<button id="cropDone"[^>]* hidden[^>]*>Terminer le rognage<\/button>/);
+ const icons=editor.match(/<button[^>]*class="[^"]*\biconBtn\b[^"]*"[^>]*>/g);
+ assert.ok(icons?.length);
+ for(const tag of icons)assert.match(editor.slice(editor.indexOf(tag)+tag.length),/^\s*<svg\b/,tag);
 });

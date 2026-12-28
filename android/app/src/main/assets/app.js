@@ -845,10 +845,36 @@ function stageBox(){return guideStage.getBoundingClientRect();}
 function renderGuideView(){guideView=G.viewport(stageBox(),sw,sh,guideView);guideTrace.style.transform='translate('+guideView.x+'px,'+guideView.y+'px) scale('+guideView.z+')';drawGuideTrace();}
 function resetGuideView(){guideView={z:1,x:0,y:0};renderGuideView();}
 window.addEventListener('resize',()=>{if(guideDraft){renderGuideView();placeGuideTools();}});
+let snapDrawn=false;
+function drawEditorOverlay(lines,unit){
+ const g=guideOverlay.getContext('2d');
+ g.clearRect(0,0,sw,sh);
+ const profile=draft&&guides[draft.dest.screen];
+ if(!cropMode&&profile?.visible)G.draw(g,sw,sh,profile.regions);
+ // The opaque snap strokes must cover both the guide fill and its dashed outline.
+ snapDrawn=lines.length>0;
+ if(!snapDrawn)return;
+ g.save();
+ for(const a of lines){
+  const center=a.kind==='center',border=a.kind==='border',vertical=a.axis==='x';
+  const end=a.end??(vertical?sh:sw),start=a.start??0;
+  // A stroke on the canvas boundary loses its outer half to clipping.
+  const inset=border?3*unit:0,size=vertical?sw:sh;
+  const pos=border?(a.pos===0?inset:size-inset):a.pos;
+  g.lineCap='butt';g.setLineDash(center?[10*unit,6*unit]:[]);
+  g.beginPath();
+  if(vertical){g.moveTo(pos,start);g.lineTo(pos,end);}else{g.moveTo(start,pos);g.lineTo(end,pos);}
+  const stroke=(color,width)=>{g.strokeStyle=color;g.lineWidth=width*unit;g.stroke();};
+  const width=border?6:3;
+  stroke('#231000',width+3);
+  stroke('#ffdf00',width);
+  if(border)stroke('#fff887',2);
+ }
+ g.restore();
+}
 function showGuideOverlay(){
- const g=guideOverlay.getContext('2d');g.clearRect(0,0,sw,sh);
- guideOverlay.hidden=cropMode;const p=draft&&guides[draft.dest.screen];
- if(p?.visible)G.draw(g,sw,sh,p.regions);
+ drawEditorOverlay([]);
+ const p=draft&&guides[draft.dest.screen];
  $('guideOpen').setAttribute('aria-pressed',String(!!(p?.visible&&p.regions.length)));
  $('guideVisible').checked=!!p?.visible;
 }
@@ -1170,7 +1196,7 @@ function renderEditor(r=draft?.record,editing=gestureKind?.startsWith('crop')&&p
  if(cropMode){
   const screen=F.outputFrame(image,normal,sw,sh);g.strokeStyle='#ffffffb0';g.setLineDash([6*unit,5*unit]);g.strokeRect(screen.left,screen.top,screen.w,screen.h);g.setLineDash([]);
  }
- const gold=F.ratioMatches(cr,w,h,sw,sh),ink=gold?'#ffd36a':'#ffffff';
+ const gold=F.ratioMatches(cr,w,h,sw,sh),ink=gold?'#ffdf00':'#ffffff';
  // Dark underlay ensures controls remain visible over pale images.
  g.strokeStyle='#000a';g.lineWidth=3*unit;g.strokeRect(rect.left,rect.top,rect.w,rect.h);g.strokeStyle=ink;g.lineWidth=1.35*unit;g.strokeRect(rect.left,rect.top,rect.w,rect.h);
  if(editing){
@@ -1182,16 +1208,14 @@ function renderEditor(r=draft?.record,editing=gestureKind?.startsWith('crop')&&p
   const draw=()=>{g.beginPath();if(h.corner){const sx=h.name.startsWith('left')?1:-1,sy=h.name.endsWith('top')?1:-1;g.moveTo(h.x+sx*length,h.y);g.lineTo(h.x,h.y);g.lineTo(h.x,h.y+sy*length);}else if(h.name==='top'||h.name==='bottom'){g.moveTo(h.x-length,h.y);g.lineTo(h.x+length,h.y);}else{g.moveTo(h.x,h.y-length);g.lineTo(h.x,h.y+length);}g.stroke();};
   draw();g.lineWidth=3*unit;g.strokeStyle=ink;draw();
  }
- for(const a of lines||[]){
-  g.strokeStyle=a.kind==='center'?'#ffffff': '#ffd36a';g.lineWidth=(a.kind==='border'?4:1.6)*unit;g.setLineDash(a.kind==='center'?[6*unit,5*unit]:[]);
-  g.beginPath();const end=a.end??(a.axis==='x'?sh:sw),start=a.start??0;
-  if(a.axis==='x'){g.moveTo(a.pos,start);g.lineTo(a.pos,end);}else{g.moveTo(start,a.pos);g.lineTo(end,a.pos);}g.stroke();
- }
  g.restore();
+ // Keep the static guide layer cached between gestures, clearing the last snap on release.
+ if(lines.length||snapDrawn)drawEditorOverlay(lines,unit);
 }
 function setCropMode(on){
  cropMode=on;cropView={x:0,y:0,z:on ? .82 : 1};snapGuides=[];held={};
- $('editor').classList.toggle('cropMode',on);$('cropDone').hidden=!on;guideOverlay.hidden=on;
+ $('editor').classList.toggle('cropMode',on);$('cropDone').hidden=!on;
+ if(editorImage)drawEditorOverlay([]);
  renderMagnet();if(editorImage)renderEditor();
 }
 $('cropOpen').addEventListener('click',()=>{if(draft&&editorImage&&!busy&&!pointers.size){setCropMode(true);editorNote('Rognage : poignées ou glisser la zone ; deux doigts pour la vue.');}});
@@ -1438,8 +1462,13 @@ window.onStoragePlan=payload=>{
  else storageRequest('cancel','','Optimisation annulée.');
 };
 // À propos: version, notices, privacy, licences; 7 taps on the version toggle the developer mode.
+const appVersion=Native.appVersion?.()||'';
+$('headerVersion').textContent=appVersion?' · V'+appVersion:'';
+function renderAboutVersion(on){
+ $('aboutVersion').textContent='Version '+appVersion+(on?' · mode développeur':'');
+}
 let aboutTaps=0;
-function openAbout(){$('preferencesDialog').hidden=true;$('aboutVersion').textContent='Version '+(Native.appVersion?.()||'')+(developerMode()?' · mode développeur':'');$('aboutDeveloper').textContent='';aboutTaps=0;$('mainView').inert=true;$('aboutScreen').hidden=false;}
+function openAbout(){$('preferencesDialog').hidden=true;renderAboutVersion(developerMode());$('aboutDeveloper').textContent='';aboutTaps=0;$('mainView').inert=true;$('aboutScreen').hidden=false;}
 function closeAbout(){$('aboutScreen').hidden=true;$('mainView').inert=false;}
 $('aboutOpen').addEventListener('click',openAbout);
 $('aboutClose').addEventListener('click',closeAbout);
@@ -1448,7 +1477,7 @@ $('aboutVersion').addEventListener('click',()=>{
  if(++aboutTaps<7){if(aboutTaps>=4)$('aboutDeveloper').textContent=(7-aboutTaps)+' touchers de plus pour '+(developerMode()?'quitter':'activer')+' le mode développeur.';return;}
  aboutTaps=0;const on=!developerMode();
  try{Native.setDeveloper(on);}catch{}
- $('aboutVersion').textContent='Version '+(Native.appVersion?.()||'')+(on?' · mode développeur':'');
+ renderAboutVersion(on);
  $('aboutDeveloper').textContent=on?'Mode développeur activé : diagnostic dans les Préférences, widgets de test dans la liste des widgets.':'Mode développeur désactivé.';
 });
 $('gettingStartedAdd').addEventListener('click',()=>openFor('lock'));

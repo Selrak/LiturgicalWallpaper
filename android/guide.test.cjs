@@ -40,3 +40,28 @@ test('denser grid leaves Android navigation strip free',()=>{const g=G.grid({wid
 test('dashes and outline keep visual width at every zoom',()=>{function capture(z){const lines=[],dashes=[];const ctx={save(){},restore(){},setLineDash(v){dashes.push(v.map(x=>x*z));},fillRect(){},strokeRect(){lines.push(this.lineWidth*z);}};G.draw(ctx,1080,2340,[{x:.1,y:.1,w:.2,h:.2}],z);return {lines,dashes};}assert.deepEqual(capture(1),capture(2));assert.deepEqual(capture(1),capture(8));});
 
 test('visual rollback completes within 100 ms with ease-out and exact endpoints',()=>{assert.equal(G.RETURN_MS,100);assert.equal(G.returnProgress(0),0);assert.ok(G.returnProgress(50)>.5);assert.equal(G.returnProgress(100),1);assert.equal(G.returnProgress(200),1);const a={id:'a',x:1,y:2,z:3},b={id:'a',x:0,y:0,z:1};assert.deepEqual(G.interpolate(a,b,0),a);assert.deepEqual(G.interpolate(a,b,1),b);assert.deepEqual(G.interpolate({x:.5,y:.5,w:.5,h:.5},{x:0,y:0,w:.25,h:.25},1,['x','y','w','h']),{x:0,y:0,w:.25,h:.25});});
+
+test('magnetic strokes cover the guide fill and outline, then release restores the guides',()=>{
+ const src=require('node:fs').readFileSync(__dirname+'/app/src/main/assets/app.js','utf8');
+ const marks=[],region={x:.25,y:.25,w:.5,h:.5};
+ const profile={visible:true,regions:[region]};
+ const ctx={
+  save(){},restore(){},setLineDash(){},beginPath(){},moveTo(){},lineTo(){},
+  clearRect(){marks.push('clear');},fillRect(){marks.push('fill');},
+  strokeRect(){marks.push('outline');},stroke(){marks.push(this.strokeStyle);}
+ };
+ const env={G,sw:360,sh:780,guideOverlay:{getContext:()=>ctx},draft:{dest:{screen:'home'}},
+            guides:{home:profile},cropMode:false};
+ const draw=require('node:vm').runInNewContext(src.slice(src.indexOf('let snapDrawn='),src.indexOf('function showGuideOverlay('))+';drawEditorOverlay',env);
+ const center={axis:'y',pos:390,kind:'center'},border={axis:'x',pos:0,kind:'border'};
+ draw([center,border],1);
+ assert.deepEqual(marks.splice(0),['clear','fill','outline','outline','#231000','#ffdf00','#231000','#ffdf00','#fff887']);
+ draw([],1);
+ assert.deepEqual(marks.splice(0),['clear','fill','outline','outline']);
+ profile.visible=false;
+ draw([center],1);
+ assert.deepEqual(marks.splice(0),['clear','#231000','#ffdf00']);
+ profile.visible=true;env.cropMode=true;
+ draw([{axis:'x',pos:90,start:25,end:300,kind:'content'}],1);
+ assert.deepEqual(marks,['clear','#231000','#ffdf00']);
+});

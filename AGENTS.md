@@ -12,6 +12,8 @@
 
 ## Livraison Android
 
+- À chaque incrément, mettre à jour `versionCode` et `versionName` dans `android/app/build.gradle`. Vérifier que l’en-tête principal et Préférences → À propos affichent tous deux le `versionName` de l’APK via `Native.appVersion()`. Vérifier également le nom de l’APK signé. Toute nouvelle mention de la version courante dans l’interface doit utiliser cette même source.
+
 - Une version à livrer doit avoir un build terminé et vérifié avant de clore la réponse. Sur le Mac, `bash install-local.sh` teste, compile, signe avec la clé locale et installe par ADB ; préciser chemin APK, signature et installation ou blocage. Sur `main`, pas de CI Android automatique ; hors du Mac, avancer `compil_auto` en fast-forward vers le commit à compiler ou déclencher manuellement le workflow. Aucun travail direct ni force-push sur `compil_auto` ; ne pas avancer la branche pour un changement purement documentaire. Fournir lien vers l'artefact signé stable. Voir [README.md](README.md).
 - Ne livrer que l'APK dont le certificat unique correspond à `android/signing-cert.sha256`. Ne jamais substituer une clé debug ou modifier cette empreinte sans décision explicite. Une publication sur GitHub Releases est une décision distincte.
 - À chaque livraison d'une nouvelle version, fournir un questionnaire interactif de validation physique (OK / KO / non testé, remarques), limité aux nouveautés de la version. Couvrir les risques de régression par des tests unitaires proportionnés, sans émulateur Android pour l'instant. Les régressions des fonctions déjà validées sont signalées au fil de l'usage. Consigner les résultats physiques datés dans le journal ; placer les recettes non faites dans la roadmap.

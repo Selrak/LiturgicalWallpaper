@@ -37,13 +37,15 @@ java -cp "$TIMING_TEST_DIR" fr.selrak.liturgicalwallpaper.StoragePolicyTest
 javac -d "$TIMING_TEST_DIR" "$HERE/android/app/src/main/java/fr/selrak/liturgicalwallpaper/WallpaperRulePolicy.java" "$HERE/android/WallpaperRulePolicyTest.java"
 java -cp "$TIMING_TEST_DIR" fr.selrak.liturgicalwallpaper.WallpaperRulePolicyTest
 javac -d "$TIMING_TEST_DIR" "$HERE/android/app/src/main/java/fr/selrak/liturgicalwallpaper/FramingEdges.java" "$HERE/android/FramingEdgesTest.java"
-java -cp "$TIMING_TEST_DIR" fr.selrak.liturgicalwallpaper.FramingEdgesTest
+python3 -B -m unittest discover -s "$HERE/android/test-tools" -p 'test_framing_adb.py'
+python3 "$HERE/android/test-tools/framing_adb.py" fixture "$TIMING_TEST_DIR/framing.png"
+java -cp "$TIMING_TEST_DIR" fr.selrak.liturgicalwallpaper.FramingEdgesTest "$TIMING_TEST_DIR/framing.png"
 npm ci --prefix "$HERE/android/calendar-vendor" --ignore-scripts --no-audit --no-fund
 node --check "$HERE/android/app/src/main/assets/app.js"
 node --check "$HERE/android/app/src/main/assets/calendar-model.js"
 node --check "$HERE/android/app/src/main/assets/guide-model.js"
 node --check "$HERE/android/app/src/main/assets/framing-model.js"
-node --test "$HERE/android/framing.test.cjs" "$HERE/android/guide.test.cjs" "$HERE/android/calendar.test.cjs" "$HERE/android/model.test.cjs" "$HERE/android/album.test.cjs" "$HERE/android/linked.test.cjs" "$HERE/android/storage.test.cjs" "$HERE/romcal-extensions/vespers.test.mjs"
+node --test "$HERE/android/version.test.cjs" "$HERE/android/framing.test.cjs" "$HERE/android/guide.test.cjs" "$HERE/android/calendar.test.cjs" "$HERE/android/model.test.cjs" "$HERE/android/album.test.cjs" "$HERE/android/linked.test.cjs" "$HERE/android/storage.test.cjs" "$HERE/romcal-extensions/vespers.test.mjs"
 node "$HERE/android/build-engine.mjs" "$ROOT"
 FLAT="$HERE/android/calendar-vendor/node_modules/flatpickr"
 ASSETS="$HERE/android/app/build/generated/romcalAssets"
@@ -57,5 +59,7 @@ mkdir -p "$HERE/out"
 if $COMPILE_ONLY; then
   cp "$HERE/android/app/build/outputs/apk/debug/app-debug.apk" "$HERE/out/internal-build.apk"
 else
-  LW_SIGNING_CONFIG="$SIGNING_CONFIG" bash "$HERE/android/sign-apk.sh" "$HERE/android/app/build/outputs/apk/debug/app-debug.apk" "$HERE/out/LiturgicalWallpaper-v1.2.0.apk"
+  APK="$HERE/android/app/build/outputs/apk/debug/app-debug.apk"
+  NAME=$(bash "$HERE/android/apk-name.sh" "$APK")
+  LW_SIGNING_CONFIG="$SIGNING_CONFIG" bash "$HERE/android/sign-apk.sh" "$APK" "$HERE/out/$NAME.apk"
 fi

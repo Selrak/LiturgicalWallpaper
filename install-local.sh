@@ -15,7 +15,8 @@ if $PROBE; then
   APK=$(ls -t "$HERE"/notification-probe/out/Test-Notification-liturgique-*.apk | head -1)
 else
   LW_SIGNING_CONFIG=$(cat "$SECRET") bash "$HERE/build-android.sh"
-  APK=$(ls -t "$HERE"/out/LiturgicalWallpaper-v*.apk | head -1)
+  NAME=$(bash "$HERE/android/apk-name.sh" "$HERE/android/app/build/outputs/apk/debug/app-debug.apk")
+  APK="$HERE/out/$NAME.apk"
 fi
 shasum -a 256 "$APK"
 if $INSTALL; then

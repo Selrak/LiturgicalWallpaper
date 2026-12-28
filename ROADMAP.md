@@ -22,7 +22,12 @@ L'ancienne spécification et l'ancienne feuille de route sont conservées à l'i
 
 Les points rognage non destructif, magnétisme géométrique et détection de frontières (anciens §§48.2, 48.4, 48.5) sont implémentés en V1.2.0 ; leur comportement et contrats actuels sont dans SPEC.MD et ARCHITECTURE.md. Restent les outils de couleur §48.3 et la recette/correction des paramètres indiqués ci-dessous. Le cahier des charges d'origine reste dans l'archive historique §48.
 
-- Recette [TEST-CADRAGE-ADB.md](android/TEST-CADRAGE-ADB.md) : comparaison exhaustive avant/après des cadrages et octets de la bibliothèque réelle, avec une sauvegarde fournie/exportée par l'utilisateur ; vérifier aussi références personnelles. Aucune recette physique revendiquée. Vérifier ancien rendu pixel-équivalent, nouveaux rendus sur écran, import/export/rotation/repères, poignées visibles/flottantes/cachées, ratio, passage un/deux doigts et annulation Android. Calibrer seuils, taille tactile, opacité, comportement sur très petits rectangles ; mesurer latence/mémoire des frontières sur corpus réel et pivots. Vérifier si raffinement des frontières sur une version plus définie nécessaire. Plage >4 uniquement après essai explicite.
+- [Recette S25](JOURNAL.md#recette-s25-cadrage) à compléter :
+  - Migration : comparer deux exports encadrant immédiatement la mise à jour V1.1.1 → V1.2.0 si disponibles, sans rétrograder le téléphone. Contrôler les fonds personnels locaux, le rendu historique pixel par pixel et la rotation à une échéance réelle.
+  - C2–C4 : aller au-delà des limites puis revenir au cours du même geste, récupérer les poignées partiellement cachées, vérifier le zoom et contrôler visuellement le verrouillage.
+  - M1–M4 : évaluer le décrochage lent, les deux axes et les deux bords opposés, le pincement et la transition à un doigt, la sortie du verrouillage d’axe, le ratio et les petits cadres sur images très hautes. Calibrer seuils, taille tactile et opacité. Plage >4 uniquement après essai explicite.
+  - E1 : vérifier l’alignement de la composition sur une frontière interne, le rejet des bords masqués et des diagonales, les faux positifs sur photos et aplats. Mesurer latence et mémoire sur corpus réel et pivots. Évaluer le raffinement à plus haute définition.
+  - R1 : confirmer l’interruption pendant un geste, la notification, le titre au verrouillage et les repères après redémarrage complet.
 - La persistance des captures de référence est déjà implémentée : vérifier après fermeture/annulation, relance, reboot, restauration et changement de ratio. Ne pas effacer silencieusement une référence incompatible ; ne pas la traiter comme orpheline.
 - Outils de couleur : conserver l'architecture WebView/Canvas/Java ; envisager une petite roue hors ligne telle que iro.js si licence et taille appropriées, pipette sur pixels de la copie via Canvas ou échantillonnage natif si nécessaire, pas de capture d'écran système. Aucun réseau ni permission. Résultats ponctuels enregistrés en hexadécimal, aucune recomputation en cours de rotation.
 
@@ -43,6 +48,31 @@ Ajouter un bouton flottant avec échantillon et palette compacte. Réutiliser le
 - Regroupements éventuels d'objets liturgiques : ne pas les introduire maintenant, mais conserver la possibilité de les représenter avec des clés stables et une rotation adaptée à leur type.
 - L'import de la collection historique (33 dossiers, 285 photos) a été effectué ponctuellement par ADB ; un import général d'albums depuis la Galerie au sein de l'application reste une évolution possible. Ce n'est pas une fonctionnalité générale déjà disponible.
 - Maintenir les garanties de copies privées, prévention des orphelins et sauvegarde ; les fonctions existantes sont dans la spec, leurs campagnes de non-régression ci-dessus.
+
+## Import d’images depuis le Web
+
+**Spécification de travail, non implémentée.** Objectif : passer de la découverte d’une image à son cadrage dans l’album, sans fichier à gérer dans Téléchargements ou la Galerie. Le fonctionnement actuel reste décrit dans [SPEC.MD](SPEC.MD). Les modalités de sélection et la recherche inversée sont à éprouver avant de figer le parcours.
+
+### Parcours retenus
+
+- **Recherche depuis un album.** Ouvrir une vue de navigation depuis l’import. L’album et l’écran de départ restent la destination. L’utilisateur cherche et choisit lui-même l’image. Une adresse peut aussi être collée.
+- **Découverte imprévue.** Depuis une autre application, partager une image ou un lien vers Fond liturgique. Autre entrée : coller une adresse dans l’application. Si la destination est inconnue, choisir l’album et l’écran avant validation. Une image partagée seule doit pouvoir être cadrée sans URL. Une adresse de fichier image ouvre l’aperçu si elle est lisible. Une adresse de page ouvre la page pour y choisir l’image. L’import par navigateur et le partage Android se complètent.
+- **Aperçu.** Afficher les dimensions du fichier réellement récupéré avant de quitter la page, avec une alerte si c’est une petite vignette. Estimer la définition disponible après cadrage pour l’écran visé et actualiser cette indication pendant les modifications. Distinguer une source insuffisante d’un agrandissement logiciel. Permettre de poursuivre la recherche ou d’accepter en connaissance de cause.
+- **Provenance.** Quand elles sont disponibles, conserver séparément la page de l’œuvre et l’adresse du fichier image. Pouvoir les retrouver depuis la photo et les transporter dans l’export ZIP. Identifier les éventuels liens de résultats de recherche comme tels. La copie privée permet l’usage hors ligne même si un lien expire. Préserver les provenances distinctes quand deux imports partagent les mêmes octets.
+- **Réseau.** Ajout de la permission Internet accepté pour ce chantier. Isoler la navigation externe dans une WebView dédiée, sans pont natif de l’interface locale. Conserver le fonctionnement hors ligne de la bibliothèque, du calendrier et des fonds. Adapter les mentions de confidentialité et la documentation lors de l’implémentation.
+
+### Prototype proposé sur S25
+
+1. Vérifier la chaîne commune en allant d’un lien direct et d’une image partagée jusqu’à l’éditeur existant. Réutiliser la préparation temporaire et la validation de l’import. Contrôler annulation, retour, erreur réseau et absence de fichier public créé par l’application.
+2. Essayer une page collée, un lien partagé et un appui long depuis Google Images, Wikimedia Commons et une collection de musée. Mesurer les dimensions reçues, les adresses disponibles et la possibilité de reprendre la navigation au même endroit après abandon. Comparer les résultats du partage sur les navigateurs réellement utilisés.
+3. Cas témoin [Vierge au voile](https://commons.wikimedia.org/wiki/File:La_Vierge_au_voile,_by_Raffaello_Sanzio,_from_C2RMF_retouched.jpg) : distinguer aperçu 500 × 710, reproduction 1 920 × 2 724 et original 11 112 × 15 768. Vérifier le gain réel après cadrage et le traitement d’une image lourde. Ajouter [Le Massacre des Innocents](https://commons.wikimedia.org/wiki/File:Gimignani,_Giacinto_%28La_matanza_de_los_inocentes%29.jpg) en paysage. Préserver le cadrage d’un album lié et les références d’origine après export et restauration.
+4. Essayer des recherches liturgiques usuelles, relever le nombre de sélections donnant une reproduction exploitable et une page source, les vignettes seules et les gestes nécessaires. Aucun essai de ce prototype sur téléphone à ce stade.
+
+### Pistes à arbitrer
+
+- Recherche inversée depuis l’aperçu ou une image existante. Distinguer « Retrouver cette image en plus grand » (copies de la même reproduction, TinEye) et « Trouver des images similaires » (Google Lens). Essayer d’abord les sites ou le partage du système. Préciser avant envoi quel service recevrait l’adresse publique ou la copie locale. Si l’adresse a disparu, proposer la copie entière disponible sur demande explicite. Une correspondance ne garantit ni la provenance ni la qualité. Prévisualiser le résultat avant tout remplacement.
+- À décider : choix des fournisseurs, repli quand le site ne livre qu’une vignette, rattachement des sources aux entrées dédupliquées, adresses temporaires ou contenant des identifiants, comportement si un autre brouillon est déjà ouvert. Une recherche intégrée avec classement automatique des œuvres par style et résolution reste une piste séparée.
+- Le nettoyage des fichiers précédemment téléchargés reste une question distincte. Préserver les originaux de la Galerie lors de l’import.
 
 ## Vigile pascale
 
