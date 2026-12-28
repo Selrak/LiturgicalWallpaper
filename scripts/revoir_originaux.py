@@ -21,6 +21,8 @@ from PIL import Image, ImageOps
 
 LIMIT = 60 * 1024 * 1024
 EXT = {'.png', '.jpg', '.jpeg', '.bmp', '.webp', '.avif', '.heic', '.gif'}
+# The S25 library contains 93 MP artwork. Bound pixels even for tiny compressed files.
+Image.MAX_IMAGE_PIXELS = 100_000_000
 warnings.simplefilter('error', Image.DecompressionBombWarning)
 
 
@@ -39,12 +41,10 @@ def describe(name, data):
     if not data or len(data) > LIMIT:
         raise ValueError('Taille non prise en charge')
     with Image.open(io.BytesIO(data)) as original:
+        w, h = original.size
+        if original.getexif().get(274, 1) in (5, 6, 7, 8):
+            w, h = h, w
         original.draft('RGB', (480, 480))
-        # Get dimensions from the header before JPEG draft decoding.
-        with Image.open(io.BytesIO(data)) as header:
-            w, h = header.size
-            if header.getexif().get(274, 1) in (5, 6, 7, 8):
-                w, h = h, w
         if getattr(original, 'is_animated', False):
             raise ValueError('Animation')
         original.thumbnail((480, 480))

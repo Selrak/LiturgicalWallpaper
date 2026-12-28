@@ -2,6 +2,15 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.3.0-web.5 — prototype local
+
+- Partage vers l’album actif et choix « Les deux » à la création. Deux cadrages dès la première édition et validation commune.
+
+## V1.3.0-web.4 — prototype local
+
+- Bascule de site en un appui, recherche inversée par adresse, provenance intégrée à la destination du partage et suppression de l’indication de définition dans l’éditeur.
+- Revue locale des originaux jusqu’à 100 millions de pixels.
+
 ## V1.3.0-web.3 — prototype local
 
 - Recherche et import HTTPS dans l’album, partage Android d’un lien ou d’une image, dimensions utiles et sources facultatives.

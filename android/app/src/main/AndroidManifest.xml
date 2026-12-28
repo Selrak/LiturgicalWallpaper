@@ -16,7 +16,7 @@
         <activity android:name=".WebImportActivity" android:exported="false" android:process=":browser"
             android:screenOrientation="portrait" android:configChanges="orientation|screenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize" android:theme="@android:style/Theme.Material.NoActionBar"/>
-        <activity android:name=".ShareActivity" android:exported="true" android:theme="@android:style/Theme.NoDisplay">
+        <activity android:name=".ShareActivity" android:taskAffinity="" android:exported="true" android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>

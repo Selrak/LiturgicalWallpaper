@@ -1021,11 +1021,10 @@ function endGuidePointer(e,cancelled){
 guideStage.addEventListener('pointerup',e=>endGuidePointer(e,false));
 for(const event of ['pointercancel','lostpointercapture'])guideStage.addEventListener(event,e=>endGuidePointer(e,true));
 function openEditor(dest,r){
- $('webQuality').hidden=true;
  if(draft?.fresh&&draft.record.id!==r.id)Native.discardImage(draft.record.id);
  if(menu)$('albumScreen').hidden=true;
  const fresh=Native.stagedImage(r.id);
- draft={dest,sources:r.sources||[],sourceSize:r.sourceSize,record:{id:r.id,...M.frameData(r)},fresh,alt:{},undo:[],redo:[]};editorImage=null;cropMode=false;cropView={x:0,y:0,z:1};imageLines=[];setCropMode(false);
+ draft={dest,sources:r.sources||[],record:{id:r.id,...M.frameData(r)},fresh,alt:{},undo:[],redo:[]};editorImage=null;cropMode=false;cropView={x:0,y:0,z:1};imageLines=[];setCropMode(false);
  $('keepFullLabel').hidden=!fresh||dest.personal;$('keepFullImage').checked=!Native.optimizeNew();showGuideOverlay();showEditorLink();updateUndo();
  $('mainView').hidden=true;$('editor').hidden=false;$('editorMessage').textContent='Chargement…';Native.fullscreen(true);
  const n=++imageEpoch,i=new Image();$('validate').disabled=true;paint(canvas,null,null);
@@ -1052,9 +1051,12 @@ function historyStep(from,to,message){
 $('undo').addEventListener('click',()=>historyStep('undo','redo','Action annulée'));
 $('redo').addEventListener('click',()=>historyStep('redo','undo','Action rétablie'));
 // Linked album: frame the same photo for each screen, or take the other screen's framing and check it.
-function linkedPhoto(screen){const d=draft?.dest;return d&&M.album(state,screen,d.slot)?.photos.find(p=>p.pid===d.pid);}
+function linkedPhoto(screen){
+ const d=draft?.dest;
+ if(d?.both)return draft.record;
+ return d&&M.album(state,screen,d.slot)?.photos.find(p=>p.pid===d.pid);}
 function showEditorLink(){
- const d=draft?.dest,on=!!d&&!d.personal&&!!d.pid&&M.linked(state,d.slot);
+ const d=draft?.dest,on=!!d&&!d.personal&&(d.both||!!d.pid&&M.linked(state,d.slot));
  $('editorLink').hidden=!on;$('editorOther').hidden=!on;if(!on)return;
  for(const t of M.screens){const b=$('editor'+(t==='lock'?'Lock':'Home'));b.setAttribute('aria-pressed',String(t===d.screen));b.classList.toggle('active',t===d.screen);}
 }
@@ -1083,6 +1085,21 @@ $('editorOther').addEventListener('click',()=>{
 $('replace').addEventListener('click',()=>{if(draft&&!busy)openPicker(draft.dest,true)});
 for(const [id,action] of [['reset','recenter'],['fit','fit'],['fill','fill']])$(id).addEventListener('click',()=>{if(draft&&editorImage){const before={...draft.record};draft.record=M.framing(draft.record,action,sw,sh,editorImage.naturalWidth,editorImage.naturalHeight);renderEditor();pushUndo(before);
  if(action!=='recenter'){const cr=F.cropRect(M.cropRect(draft.record),F.imageRect(draft.record,sw,sh,editorImage.naturalWidth,editorImage.naturalHeight)),fits=action==='fit'?cr.w<=sw+.01&&cr.h<=sh+.01&&(Math.abs(cr.w-sw)<.01||Math.abs(cr.h-sh)<.01):cr.w>=sw-.01&&cr.h>=sh-.01&&(Math.abs(cr.w-sw)<.01||Math.abs(cr.h-sh)<.01);if(!fits)editorNote('Limite de zoom atteinte.');}}});
+function saveEditorPhoto(state,dest,record,alt){
+ const {screen,slot,pid}=dest;
+ if(dest.both&&!M.isNew(state,slot))throw Error('La destination a changé. Relancez le partage.');
+ const create=s=>M.put(s,screen,slot,record);
+ let next;
+ if(pid)next=M.updatePhoto(state,screen,slot,pid,record);
+ else if(M.album(state,screen,slot))next=M.addPhotos(state,screen,slot,[record]);
+ else if(dest.shared&&!dest.both)next=create(state);
+ else next=M.create(state,screen,slot,create);
+ // The new linked photo receives its permanent identifier only in the pending transaction.
+ const id=dest.both?M.album(next,screen,slot).photos[0].pid:pid;
+ const other=otherScreen(screen);
+ if(id&&alt[other])next=M.updatePhoto(next,other,slot,id,alt[other]);
+ return next;
+}
 $('validate').addEventListener('click',()=>{
  if(!draft||!editorImage||busy||importWork)return;const {dest}=draft;
  const record={...draft.record,...M.provenanceLinks(draft)};
@@ -1090,9 +1107,7 @@ $('validate').addEventListener('click',()=>{
   try{if(!Native.setPersonal(dest.screen,JSON.stringify(record)))throw Error('Écriture refusée ou changement externe');closeEditor();status('Référence personnelle enregistrée.');Native.syncPersonal();applyEffective();}catch(e){$('editorMessage').textContent=e.message;}
  }else{
   let next;
-  try{next=dest.pid?M.updatePhoto(state,dest.screen,dest.slot,dest.pid,record):M.album(state,dest.screen,dest.slot)?M.addPhotos(state,dest.screen,dest.slot,[record]):M.create(state,dest.screen,dest.slot,s=>M.put(s,dest.screen,dest.slot,record));
-   // Linked album: the other screen's framing, if changed in the editor, is saved with it.
-   if(dest.pid)for(const [t,r] of Object.entries(draft.alt||{}))if(t!==dest.screen)next=M.updatePhoto(next,t,dest.slot,dest.pid,r);}
+  try{next=saveEditorPhoto(state,dest,record,draft.alt);}
   catch(e){$('editorMessage').textContent=e.message;return;}
   // A staged file must be promoted and may be deduplicated before the library is committed.
   if(draft.fresh){startImport(next,$('keepFullImage').checked,{editor:true,ids:[record.id],dest});return;}
@@ -1188,7 +1203,6 @@ function renderEditor(r=draft?.record,editing=gestureKind?.startsWith('crop')&&p
  if(!draft||!editorImage||!r)return;
  const g=ctx,{image,normal,rect,w,h}=frameRects(r),cr=M.cropRect(r);
  const css=canvas.getBoundingClientRect(),unit=sw/Math.max(1,css.width);
- if(draft.sourceSize)showWebQuality(draft.sourceSize,normal,cr);
  if(!cropMode&&!editing)paint(canvas,editorImage,r);
  else{
   // Preserve the full source in the work view; only the excluded part of the image is veiled.

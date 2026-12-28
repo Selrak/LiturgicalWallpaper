@@ -11,6 +11,25 @@ import revoir_originaux as scanner
 
 
 class OriginalTests(unittest.TestCase):
+    def test_large_jpeg_header_and_limit(self):
+        import io
+        buf = io.BytesIO()
+        Image.new('RGB', (64, 64)).save(buf, 'JPEG')
+        data = bytearray(buf.getvalue())
+        start = data.index(b'\xff\xc0') + 5
+        # Probe the header before decoding, without allocating a 93 MP test bitmap.
+        from unittest.mock import patch
+        data[start:start+4] = (9700).to_bytes(2, 'big') * 2
+        with patch.object(Image.Image, 'thumbnail', side_effect=ValueError('draft reached')):
+            with self.assertRaisesRegex(ValueError, 'draft reached'):
+                scanner.describe('large', data)
+        data[start:start+4] = (11000).to_bytes(2, 'big') * 2
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', Image.DecompressionBombWarning)
+            with self.assertRaises(Image.DecompressionBombWarning):
+                scanner.describe('oversize', data)
+
     def test_exact_resized_negative_and_report(self):
         with TemporaryDirectory() as working:
             root = Path(working)

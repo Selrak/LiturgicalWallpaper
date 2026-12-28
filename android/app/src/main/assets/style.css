@@ -222,11 +222,12 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #webDialog input,#webDialog select{width:100%;margin:5px 0 12px;font-size:15px}
 #webDialog label{display:block}
 #webButtons button{text-align:left;overflow-wrap:anywhere}
-#webQuality{position:absolute;bottom:calc(max(24px,env(safe-area-inset-bottom)) + 68px);left:50%;transform:translateX(-50%);background:#121010dc;color:white;border-radius:12px;padding:5px 10px;font-size:12px;line-height:1.35;max-width:95%;width:max-content;text-align:center;pointer-events:none}
-#webQuality.low{color:#ffdc81}
 #albumActions #webOrigin,#albumScreen #webOrigin{grid-column:1/-1}
 #picker .dialog{max-height:90vh;overflow:auto}
 
 #choice .dialog{max-height:88dvh;overflow:auto;overflow-wrap:anywhere}
 #choiceText{white-space:pre-line}
 #webDialog .note{white-space:pre-line}
+#webDialog #webProvenance{display:flex;align-items:center;margin-bottom:12px}
+#webDialog #webProvenance[hidden]{display:none}
+#webDialog #webKeep{width:21px;height:21px;margin:0}

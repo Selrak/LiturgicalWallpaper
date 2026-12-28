@@ -23,6 +23,14 @@ final class WebSource {
         } catch(Exception e){return "";}
     }
 
+    static String reverse(String image,boolean tineye){
+        String source=url(image);
+        if(source.isEmpty())return "";
+        String base=tineye?"https://tineye.com/search?url=":"https://lens.google.com/uploadbyurl?url=";
+        try{return url(base+java.net.URLEncoder.encode(source,"UTF-8"));}
+        catch(java.io.UnsupportedEncodingException impossible){throw new AssertionError(impossible);}
+    }
+
     static String sharedLink(String text){
         if(text==null || text.length()>16384)return "";
         Matcher link=Pattern.compile("https://[^\\s<>\"“”]+",Pattern.CASE_INSENSITIVE).matcher(text);

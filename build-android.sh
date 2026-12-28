@@ -26,6 +26,8 @@ ROOT=$(mkdir -p "$(dirname "${1:-"$HERE/work/romcal-$COMMIT"}")" && cd "$(dirnam
 bash "$HERE/build.sh" "$ROOT"
 TIMING_TEST_DIR=$(mktemp -d)
 trap 'rm -rf "$TIMING_TEST_DIR"' EXIT
+javac -d "$TIMING_TEST_DIR" "$HERE/android/app/src/main/java/fr/selrak/liturgicalwallpaper/WebSource.java" "$HERE/android/WebSourceTest.java"
+java -cp "$TIMING_TEST_DIR" fr.selrak.liturgicalwallpaper.WebSourceTest
 javac -d "$TIMING_TEST_DIR" "$HERE/android/app/src/main/java/fr/selrak/liturgicalwallpaper/AutomationTiming.java" "$HERE/android/AutomationTimingTest.java"
 java -cp "$TIMING_TEST_DIR" fr.selrak.liturgicalwallpaper.AutomationTimingTest
 javac -d "$TIMING_TEST_DIR" "$HERE/android/app/src/main/java/fr/selrak/liturgicalwallpaper/NotificationPolicy.java" "$HERE/android/NotificationPolicyTest.java"

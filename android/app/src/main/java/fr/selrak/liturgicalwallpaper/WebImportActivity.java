@@ -26,6 +26,7 @@ public final class WebImportActivity extends Activity {
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private WebView browser;
     private EditText address;
+    private String currentProvider;
     private TextView hint;
     private Button select;
     private ProgressBar progress;
@@ -50,19 +51,14 @@ public final class WebImportActivity extends Activity {
         if(url.isEmpty()){hint.setText("Adresse HTTPS publique requise.");return;}
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(address.getWindowToken(),0);
         browser.setVisibility(View.VISIBLE);
-        browser.requestFocus();browser.loadUrl(url);
+        browser.requestFocus();browser.stopLoading();browser.loadUrl(url);
     }
     private void submit(String provider){
         String q=address.getText().toString().trim();
         if(q.isEmpty()){address.requestFocus();hint.setText("Saisissez des mots ou collez une adresse HTTPS.");return;}
-        if(q.contains("://")){
-            if(q.equals(browser.getUrl())){
-                address.setText(getIntent().getStringExtra("query"));address.selectAll();
-                hint.setText("Modifiez la recherche ou retouchez le site pour rechercher ces mots.");return;
-            }
-            navigate(q);return;
-        }
+        if(q.contains("://")){navigate(q);return;}
         if(q.matches("[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(/\\S*)?")){navigate("https://"+q);return;}
+        currentProvider=provider;
         navigate(provider+Uri.encode(q));
     }
     @Override public void onCreate(Bundle state){
@@ -85,8 +81,9 @@ public final class WebImportActivity extends Activity {
         address.setSelectAllOnFocus(true);address.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         bar.addView(address,new LinearLayout.LayoutParams(0,-2,1));
         final String google="https://www.google.com/search?udm=2&q=";
-        address.setOnEditorActionListener((v,k,e)->{submit(google);return true;});
-        action(bar,"Aller",()->submit(google));
+        address.setOnEditorActionListener((v,k,e)->{submit(currentProvider);return true;});
+        currentProvider=google;
+        action(bar,"Aller",()->submit(currentProvider));
         HorizontalScrollView choices=new HorizontalScrollView(this);
         root.addView(choices,-1,-2);
         LinearLayout sites=new LinearLayout(this);
@@ -142,11 +139,11 @@ public final class WebImportActivity extends Activity {
             }
             @Override public void onPageStarted(WebView w,String url,Bitmap icon){
                 intro.setVisibility(View.GONE);browser.setVisibility(View.VISIBLE);
-                navigation++;address.setText(url);select.setEnabled(false);hint.setText("Chargement…");
+                navigation++;select.setEnabled(false);hint.setText("Chargement…");
             }
             @Override public void onPageFinished(WebView w,String url){
                 if(!url.equals(w.getUrl()))return;
-                address.setText(url);select.setEnabled(!loading);
+                select.setEnabled(!loading);
                 hint.setText("Appui long sur une image pour la choisir.");
                 int turn=navigation;
                 // Standalone image documents have a single image with the document URL.
@@ -182,9 +179,13 @@ public final class WebImportActivity extends Activity {
         if(android.os.Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
             android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::back);
         String link=getIntent().getStringExtra("link");
-        if(link!=null&&!link.isEmpty()){intro.setVisibility(View.GONE);navigate(link);}
+        address.setText(getIntent().getStringExtra("query"));address.selectAll();
+        if(link!=null&&!link.isEmpty()){
+            intro.setVisibility(View.GONE);
+            if(address.length()==0)address.setText(link);
+            navigate(link);
+        }
         else{
-            address.setText(getIntent().getStringExtra("query"));address.selectAll();
             hint.setText("Choisissez un site ou collez une adresse. Les recherches sont envoyées au site choisi.");
         }
     }
@@ -292,12 +293,20 @@ public final class WebImportActivity extends Activity {
         pic.setMaxHeight(h/3);pic.setImageBitmap(thumb);
         String note=scale>1.001?"Agrandissement ×"+String.format(java.util.Locale.FRANCE,"%.2f",scale)+" pour remplir l’écran.": "Définition suffisante pour remplir l’écran.";
         String host=Uri.parse(url.isEmpty()?page:url).getHost();
-        AlertDialog dialog=new AlertDialog.Builder(this).setView(pic)
+        LinearLayout content=new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.addView(pic,-1,-2);
+        CheckBox keep=new CheckBox(this);
+        keep.setText("Conserver la provenance dans l’album et les sauvegardes");
+        keep.setChecked(true);
+        keep.setVisibility(getIntent().getBooleanExtra("shared",false)?View.GONE:View.VISIBLE);
+        content.addView(keep,-1,-2);
+        AlertDialog dialog=new AlertDialog.Builder(this).setView(content)
             .setTitle(d[0]+" × "+d[1]+" px")
             .setMessage((host==null?"":host+"\n")+(Math.max(d[0],d[1])<800?"Petite vignette probable. ":"")+note)
             .setPositiveButton("Cadrer",(x,n)->{
                 temporary=null;
-                setResult(RESULT_OK,new Intent().putExtra("file",f.getName()).putExtra("page",page).putExtra("image",url));
+                setResult(RESULT_OK,new Intent().putExtra("file",f.getName()).putExtra("page",page).putExtra("image",url).putExtra("keep",keep.isChecked()));
                 finish();
             })
             .setNegativeButton("Retour au site",null)
@@ -312,15 +321,17 @@ public final class WebImportActivity extends Activity {
         });
     }
     private void reverse(String url){
-        String message=url.isEmpty()?"Cette image n’a pas d’adresse publique. Aucune photo ne sera envoyée.":
-            "Copier l’adresse de l’image dans le presse-papiers ? Collez-la ensuite sur le service choisi.";
+        if(url.isEmpty()){
+            hint.setText("Cette image n’a pas d’adresse publique. Importez-la puis partagez une copie depuis l’album.");
+            return;
+        }
         new AlertDialog.Builder(this).setTitle("Recherche inversée")
             .setItems(new String[]{"TinEye · retrouver cette image","Google Lens · images similaires"},(dialog,n)->{
-                new AlertDialog.Builder(this).setTitle(n==0?"TinEye":"Google Lens")
-                    .setMessage(message).setPositiveButton("Continuer",(confirm,which)->{
-                if(!url.isEmpty())getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Image",url));
-                navigate(n==0?"https://tineye.com/":"https://lens.google.com/");
-                    }).setNegativeButton("Annuler",null).show();
+                String provider=n==0?"TinEye":"Google Lens";
+                new AlertDialog.Builder(this).setTitle(provider)
+                    .setMessage("Transmettre cette adresse à "+provider+" pour retrouver l’image ?\n"+url)
+                    .setPositiveButton("Rechercher",(confirm,which)->navigate(WebSource.reverse(url,n==0)))
+                    .setNegativeButton("Annuler",null).show();
             }).setNegativeButton("Annuler",null).show();
     }
     @Override protected void onDestroy(){

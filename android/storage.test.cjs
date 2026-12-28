@@ -40,14 +40,14 @@ function editorHarness({state=M.migrate({}),dest={screen:'lock',slot:'season:ADV
  const calls=[],elements={},window={};let validate;
  const el=id=>elements[id]??=(id==='validate'?{addEventListener:(event,fn)=>{validate=fn;}}:{});
  el('keepFullImage').checked=full;
- const context={window,M,state,draft:{dest,record,fresh,alt},busy:false,editorImage:{},importWork:null,menu:null,
+ const context={window,M,state,otherScreen:t=>t==='home'?'lock':'home',draft:{dest,record,fresh,alt},busy:false,editorImage:{},importWork:null,menu:null,
   $:el,thumbCache:{clear:()=>calls.push(['cache'])},setBusy:v=>{context.busy=v;calls.push(['busy',v]);},
   Native:{saveImport:(json,keep)=>{calls.push(['import',JSON.parse(json),keep]);if(failImmediately)throw Error('stockage indisponible');},
    discardImage:id=>calls.push(['discard',id]),setPersonal:(screen,json)=>{calls.push(['personal',screen,JSON.parse(json)]);return true;},syncPersonal:()=>calls.push(['syncPersonal'])},
   commit:next=>{calls.push(['commit',next]);context.state=next;return true;},
   closeEditor:()=>{calls.push(['close']);context.draft=null;},applyEffective:v=>calls.push(['apply',v]),status:s=>calls.push(['status',s])
  };
- runInNewContext(src.slice(src.indexOf("$('validate').addEventListener"),src.indexOf('// Several photos:')),context);
+ runInNewContext(src.slice(src.indexOf("function saveEditorPhoto("),src.indexOf('// Several photos:')),context);
  return {click:()=>validate(),calls,context,el,window};
 }
 test('validate a new image uses the staged transaction, freezes editor and waits for success',()=>{

@@ -293,14 +293,13 @@ public class AppActivity extends Activity {
         super.onNewIntent(intent);
         receiveShare(intent);
     }
-    private void webResult(InputStream stream,String page,String url)throws Exception{
+    private void webResult(InputStream stream,String page,String url,boolean keep)throws Exception{
         String id;
         synchronized(personalLock){id=storage.stage(stream);}
         try{
-            int[] size=ImageStorage.dimensions(storage.preview(id));
             if(isDestroyed()||isFinishing()){storage.discard(id);return;}
-            emit("onWebImage",new JSONObject().put("id",id).put("width",size[0]).put("height",size[1])
-                .put("page",WebSource.url(page)).put("image",WebSource.url(url)).toString());
+            emit("onWebImage",new JSONObject().put("id",id)
+                .put("keep",keep).put("page",WebSource.url(page)).put("image",WebSource.url(url)).toString());
         }catch(Exception e){storage.discard(id);throw e;}
     }
     public final class Bridge {
@@ -313,6 +312,10 @@ public class AppActivity extends Activity {
             if(i==null)return "";
             return i.getData()==null?i.getStringExtra("link"):"image";
         }
+        @JavascriptInterface public String shareLink(){
+            Intent i=incoming;
+            return i==null?"":WebSource.url(i.getStringExtra("link"));
+        }
         @JavascriptInterface public void dismissShare(){incoming=null;}
         @JavascriptInterface public void acceptShare(){
             Intent i=incoming;incoming=null;
@@ -320,7 +323,7 @@ public class AppActivity extends Activity {
             worker.execute(()->{
                 try(InputStream in=getContentResolver().openInputStream(i.getData())){
                     if(in==null)throw new IOException();
-                    webResult(in,i.getStringExtra("link"),"");
+                    webResult(in,i.getStringExtra("link"),"",true);
                 }catch(Exception|OutOfMemoryError e){emit("onWebError","Image partagée inaccessible ou trop grande.");}
             });
         }
@@ -328,7 +331,7 @@ public class AppActivity extends Activity {
             runOnUiThread(()->{
                 try{
                     startActivityForResult(new Intent(AppActivity.this,WebImportActivity.class)
-                        .putExtra("link",WebSource.url(link)).putExtra("query",query),WEB_PICK);
+                        .putExtra("link",WebSource.url(link)).putExtra("query",query).putExtra("shared",!WebSource.url(link).isEmpty()),WEB_PICK);
                 }catch(Exception e){emit("onWebError","Navigateur indisponible.");}
             });
         }
@@ -339,6 +342,14 @@ public class AppActivity extends Activity {
                 catch(Exception|OutOfMemoryError e){runOnUiThread(()->android.widget.Toast.makeText(AppActivity.this,
                     "Préparation de la copie impossible.",android.widget.Toast.LENGTH_LONG).show());}
             });
+        }
+        @JavascriptInterface public void reverseImage(String image,boolean tineye){
+            String url=WebSource.reverse(image,tineye);
+            if(url.isEmpty()){
+                runOnUiThread(()->android.widget.Toast.makeText(AppActivity.this,"Lien invalide ou trop long.",android.widget.Toast.LENGTH_LONG).show());
+                return;
+            }
+            sourceLink(url,false);
         }
         @JavascriptInterface public void sourceLink(String link,boolean copy){
             String url=WebSource.url(link);if(url.isEmpty())return;
@@ -633,7 +644,7 @@ public class AppActivity extends Activity {
             File f=new File(getCacheDir(),token);
             worker.execute(()->{
                 try(InputStream in=new FileInputStream(f)){
-                    webResult(in,data.getStringExtra("page"),data.getStringExtra("image"));
+                    webResult(in,data.getStringExtra("page"),data.getStringExtra("image"),data.getBooleanExtra("keep",false));
                 }catch(Exception|OutOfMemoryError e){emit("onWebError","Impossible de préparer cette image.");}
                 finally{f.delete();}
             });
