@@ -18,7 +18,8 @@
 
 | Document | Rôle |
 | --- | --- |
-| [SPEC.MD](SPEC.MD) | Fonctionnalités et architecture actuelles, limites et état des validations. |
+| [SPEC.MD](SPEC.MD) | Fonctionnalités implémentées, règles, limites et état des validations. |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture actuelle, choix et contrats techniques, carte des sources et couverture des tests. À maintenir avec le code et les tests. |
 | [ROADMAP.md](ROADMAP.md) | Travaux futurs, décisions non implémentées et recettes encore ouvertes. |
 | [CHANGELOG.md](CHANGELOG.md) | Historique des versions, changements essentiels. |
 | [JOURNAL.md](JOURNAL.md) | Décisions datées, tests, recherches et archives intégrales des documents historiques. |

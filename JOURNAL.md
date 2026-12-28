@@ -57,6 +57,12 @@ Les liens relatifs inclus dans ces copies ont été conservés à l'identique po
 
 - Retour utilisateur sur V1.1.1, 28 décembre 2026 : « Yep ça marche on dirait. » Retour informel positif après livraison des deux correctifs ; aucun détail sur le scénario testé ni résultat individualisé. Ne pas considérer la recette physique exhaustive de la ROADMAP comme terminée.
 
+## 28 décembre 2026 — documentation de l'architecture
+
+- Décision utilisateur : créer [ARCHITECTURE.md](ARCHITECTURE.md) et le maintenir au fil des développements, obligation inscrite dans AGENTS.md et rappelée dans le README. Le document technique reste thématique, complémentaire de la spec et de la roadmap ; les résultats datés restent dans ce journal.
+- Base de rédaction : code V1.1.1, modèle et ponts JS/Java, moteur et scripts de build, formats persistés et lecture des 14 fichiers de tests (transformateur, Romcal, vêpres, JS Android et JVM), plus vérifications du bundle dans `build-engine.mjs`. La couverture décrite distingue tests purs/avec stubs, intégration CI et validations physiques. Aucun nouveau résultat d'exécution n'est revendiqué pour cette tâche documentaire.
+- Aucun code, test, ressource ou workflow modifié ; aucune compilation requise et `compil_auto` inchangée.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

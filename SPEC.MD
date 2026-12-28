@@ -2,7 +2,7 @@
 
 État de référence : **V1.1.1** (versionCode 42), code de `main` au 28 décembre 2026. La dernière version publiée sur GitHub Releases est V1.0.0. V1.1.1 compilée et signée en CI ; recette physique encore à relever.
 
-Ce document décrit le comportement implémenté et ses limites connues, par domaine et non par version. « Implémenté » ne signifie pas « testé sur tous les téléphones ». Les travaux à venir, même décidés, sont dans [ROADMAP.md](ROADMAP.md), les versions dans [CHANGELOG.md](CHANGELOG.md), les essais, sources historiques et décisions successives dans [JOURNAL.md](JOURNAL.md). Les règles de contribution sont dans [AGENTS.md](AGENTS.md).
+Ce document décrit le comportement implémenté et ses limites connues, par domaine et non par version. « Implémenté » ne signifie pas « testé sur tous les téléphones ». Les travaux à venir, même décidés, sont dans [ROADMAP.md](ROADMAP.md), les versions dans [CHANGELOG.md](CHANGELOG.md), les essais, sources historiques et décisions successives dans [JOURNAL.md](JOURNAL.md). L'architecture détaillée, les contrats techniques et la couverture des tests sont dans [ARCHITECTURE.md](ARCHITECTURE.md). Les règles de contribution sont dans [AGENTS.md](AGENTS.md).
 
 ## Périmètre et architecture
 

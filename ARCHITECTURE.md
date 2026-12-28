@@ -1,0 +1,219 @@
+# Fond liturgique — architecture et choix techniques
+
+Ce document décrit l'architecture **effectivement implémentée** de Fond liturgique et les invariants à conserver lorsqu'on la fait évoluer. État de référence initial : V1.1.1 (versionCode 42), au [commit de code bbaf2c60](https://github.com/Selrak/LiturgicalWallpaper/tree/bbaf2c606a9f2372ce4676c882ef8d615fbc61e5). Il n'est ni un catalogue d'API ni un historique des versions.
+
+- [SPEC.MD](SPEC.MD) : comportement attendu, règles liturgiques et fonctionnalités actuelles.
+- [ROADMAP.md](ROADMAP.md) : décisions non réalisées, questions et recettes ouvertes.
+- [JOURNAL.md](JOURNAL.md) : raisons historiques, investigations Android/Samsung, résultats datés et pistes abandonnées.
+- [README.md](README.md) et [AGENTS.md](AGENTS.md) : procédures de développement, de livraison et de maintenance.
+
+Les choix techniques ci-dessous explicitent notamment ce qui est couplé entre plusieurs composants. Les tests cités sont ceux du dépôt ; une propriété vérifiée en test pur n'implique pas que le rendu ou la planification Android aient été vérifiés physiquement.
+
+## 1. Vue d'ensemble et responsabilités
+
+Application Android autonome (Java 17, minSdk 28, compileSdk/targetSdk 36), sans serveur ni permission Internet. L'interface est HTML/CSS/JavaScript dans une WebView locale ; le calendrier, le modèle et la résolution du fond sont réutilisés dans une seconde WebView, sans interface, pour les tâches de fond. Android gère les fichiers, permissions, sauvegardes, tâches programmées, fonds et présentations système.
+
+```mermaid
+flowchart TD
+    R["Romcal figé + corrections locales"] --> E["engine.js embarqué : calendrier, précédence, vêpres"]
+    E --> M["Modèle JS commun : sélection, héritage, rotation, présentation"]
+    S["Bibliothèque et rotation persistées"] --> M
+    M --> UI["app.js : interface et simulation"]
+    M --> BG["automation.js : calcul en arrière-plan"]
+    UI --> A["AppActivity / pont Native"]
+    BG --> J["AutomationJob / pont Native restreint"]
+    A --> W["WallpaperStore"]
+    J --> W
+    A --> N["LiturgicalNotification / LiturgicalWidget"]
+    J --> N
+    W --> OS["API Android : accueil et verrouillage"]
+    N --> OS2["Notification, lanceur et widgets"]
+    A --> F["ImageStorage / Backup"]
+    F --> S
+    T["AutomationSchedule / JobScheduler"] --> J
+```
+
+**Principe : une seule logique de résolution.** Ne pas porter en Java la logique du calendrier ou des albums pour les jobs de fond. Le modèle produit un plan ; le code natif vérifie la faisabilité et exécute les effets réels, avec des contrôles de conservation des données. Les modes réel, date simulée et sélection directe ne sont pas trois moteurs liturgiques différents.
+
+**Frontière WebView / Android.** Les deux WebViews interceptent l'origine locale `https://liturgical.local`, refusent les navigations externes, bloquent les chargements réseau et ne permettent pas les accès directs aux fichiers/contenus. Le pont `Native` de l'activité expose une API ciblée (lecture, commits JSON, import, cadrage, effet système, etc.) ; il est distinct du pont du job (`input`, `complete`, `failure`). Les opérations longues passent par un worker natif et restituent des callbacks JS ; les écritures synchrones retournent un résultat que l'interface doit respecter. Ne pas introduire de contenu Web tiers dans cette origine ou exposer un pont de manipulation arbitraire des fichiers.
+
+### Carte des sources
+
+Les chemins suivants constituent les points d'entrée à consulter avant de modifier un domaine.
+
+| Domaine | Sources et responsabilité |
+| --- | --- |
+| Moteur liturgique | [romcal-revision.txt](romcal-revision.txt), [apply.mjs](apply.mjs), [audit.json](audit.json), [romcal-extensions](romcal-extensions) : révision amont, transformations et règles ajoutées. [engine-entry.mjs](android/engine-entry.mjs), [build-engine.mjs](android/build-engine.mjs) : adaptateur, bundle et vérification. |
+| Modèle métier partagé | [model.js](android/app/src/main/assets/model.js) (`LibraryModel`), [calendar-model.js](android/app/src/main/assets/calendar-model.js) : fonctions de résolution et de présentation, dates locales ; pas d'API Android ni de DOM dans ces modèles. |
+| Interface | [assets](android/app/src/main/assets), notamment [app.js](android/app/src/main/assets/app.js) : DOM, éditeurs, brouillons, événements, coordination des effets, appels natifs. |
+| Repères | [guide-model.js](android/app/src/main/assets/guide-model.js) : rectangles, coordonnées, manipulations, historique et positions des outils de repères. |
+| Point d'entrée natif | [AppActivity.java](android/app/src/main/java/fr/selrak/liturgicalwallpaper/AppActivity.java) : WebView, bridge, sélecteurs Android, callbacks et cycle de vie. |
+| Exécution en fond | [automation.js](android/app/src/main/assets/automation.js), [AutomationJob.java](android/app/src/main/java/fr/selrak/liturgicalwallpaper/AutomationJob.java), [AutomationSchedule.java](android/app/src/main/java/fr/selrak/liturgicalwallpaper/AutomationSchedule.java), [AutomationTiming.java](android/app/src/main/java/fr/selrak/liturgicalwallpaper/AutomationTiming.java). |
+| Fonds | [WallpaperStore.java](android/app/src/main/java/fr/selrak/liturgicalwallpaper/WallpaperStore.java) : conservation des fonds personnels, réconciliation des identifiants système, validation du plan, rendu Canvas ; [WallpaperRulePolicy.java](android/app/src/main/java/fr/selrak/liturgicalwallpaper/WallpaperRulePolicy.java) : règles de validité de l'empreinte d'effet. |
+| Images et export | [ImageStorage.java](android/app/src/main/java/fr/selrak/liturgicalwallpaper/ImageStorage.java), [StoragePolicy.java](android/app/src/main/java/fr/selrak/liturgicalwallpaper/StoragePolicy.java), [Backup.java](android/app/src/main/java/fr/selrak/liturgicalwallpaper/Backup.java), [BackupFormat.java](android/app/src/main/java/fr/selrak/liturgicalwallpaper/BackupFormat.java). |
+| Présentation Android | [LiturgicalNotification.java](android/app/src/main/java/fr/selrak/liturgicalwallpaper/LiturgicalNotification.java), [NotificationPolicy.java](android/app/src/main/java/fr/selrak/liturgicalwallpaper/NotificationPolicy.java), [LauncherIcon.java](android/app/src/main/java/fr/selrak/liturgicalwallpaper/LauncherIcon.java), [LiturgicalWidget.java](android/app/src/main/java/fr/selrak/liturgicalwallpaper/LiturgicalWidget.java), [WidgetSettingsActivity.java](android/app/src/main/java/fr/selrak/liturgicalwallpaper/WidgetSettingsActivity.java), [LiturgicalText.java](android/app/src/main/java/fr/selrak/liturgicalwallpaper/LiturgicalText.java). |
+| Ressources, intégration et livraison | [AndroidManifest.xml](android/app/src/main/AndroidManifest.xml), [res](android/app/src/main/res), [build.gradle](android/app/build.gradle), [generate-launcher-icons.py](android/generate-launcher-icons.py), [build-android.sh](build-android.sh), [install-local.sh](install-local.sh), [workflow Android](.github/workflows/android.yml). |
+
+## 2. Moteur, calendrier et décision commune
+
+### Provenance et précédence
+
+Romcal est épinglé à une révision exacte. `build.sh` prépare cette source et vérifie l'identité des fichiers auxquels `apply.mjs` applique les corrections ; une source inattendue est refusée au lieu d'être patchée approximativement. Les corrections restent isolées de l'amont et traçables aux sources citées dans `audit.json` et [romcal-extensions/README.md](romcal-extensions/README.md). Le bundle généré `engine.js` s'exécute hors ligne. Une montée de version est un changement de dépendance et de comportement à auditer, pas un simple remplacement de fichier.
+
+`engine-entry.mjs` expose le catalogue (`definitions`), le jour civil (`day`), la résolution à une heure donnée (`at`), les célébrations empêchées/reports détectables (`impeded`), les occurrences à venir (`upcoming`), les temps et périodes. Les résultats annuels sont indexés et mis en cache (quatre années) ; la recherche d'occurrences futures est bornée et peut être annulée. Les données d'origine du moteur ne doivent pas être mutées pour les besoins de présentation.
+
+[vespers.mjs](romcal-extensions/vespers.mjs) est l'adaptateur de concurrence des premières vêpres : distinction jour civil/jour liturgique effectif, phase et clé de contexte, groupes de précédence et préférences. La phase du Jeudi saint est traitée explicitement. La préséance ne se déduit ni de la couleur ni de la lettre de rang graphique. Une date sans occurrence ou une férie non exposée par Romcal n'est pas automatiquement la preuve d'une célébration empêchée : ne pas inventer d'entrée ou de transfert pour compléter artificiellement une liste.
+
+### Sélection, héritage et présentation
+
+`LibraryModel` transforme le jour résolu en choix admissibles, avec l'identité stable de célébration/temps/période. `contextKeys`, `fallbackSlots`, `realPlan`, `plan` et `notificationDetails` centralisent les règles plutôt que de les disperser dans les boutons ou dans Java. L'héritage tient compte de la nature temporelle/sanctorale, des préférences de subdivisions et des empêchements. Le fond hérité appartient au **slot source**, pas à la célébration qui le montre. Désactiver l'usage des fonds liturgiques d'un écran ne change pas la célébration commune.
+
+Le contexte réel mémorise son choix admissible par clé de contexte (jour/phase), indépendamment des choix simulés. Le calendrier de navigation est un brouillon jusqu'à validation ; le consulter, le fermer ou l'annuler ne sélectionne pas une nouvelle célébration réelle. `CalendarModel` manipule les dates locales et construit les marqueurs à partir du même moteur et des mêmes préférences.
+
+`decoration` / `colorFor` codent la représentation (palette, lettre, rang affiché, commémoration, Triduum, défunts, option or) ; ces exceptions d'affichage ne réécrivent pas les données canoniques ni le moteur de vêpres. `notificationDetails` fournit la présentation à la notification, aux widgets et au titre du verrouillage. Tous doivent résoudre la même célébration, même en simulation explicite ; ils ne doivent pas déduire le titre de la photo qui se trouve utilisée par héritage. La notification possède son propre opt-in, indépendamment de celui des fonds.
+
+## 3. Données persistées et identités
+
+Le JSON de la bibliothèque constitue un format de données durable, pas un simple état DOM. Toute évolution de structure doit vérifier les anciennes versions, l'export/restauration et l'utilisateur qui met à jour sans réinstaller.
+
+| Stockage privé | Contenu / propriétaire |
+| --- | --- |
+| SharedPreferences `library/v2` (repli lecture `v1`) | Bibliothèque JSON, schéma `version:4` : `associations` et `ui`. Migration par `LibraryModel.migrate`. Préférences liturgiques, usage par écran et choix réel/simulé dans `ui`. Le nom de la clé native n'est pas la version JSON. |
+| `rotation/real` et `rotation/due` | État de rotation par association réelle et prochaine échéance horaire (instant en ms ; 0 si absente). Contrat distinct de la navigation et du brouillon d'édition. |
+| `filesDir/images/<UUID>` | Copies privées des images liturgiques et personnelles ; UUID en minuscules. Une même image peut être référencée de plusieurs endroits ; ne pas assimiler un identifiant de fichier à un identifiant d'entrée d'album. |
+| `filesDir/pending-images` | Imports en attente dans une session de travail ; distincts des images définitives. Les brouillons ne sont pas des associations sauvegardées. |
+| `image_storage` et `app` | Métadonnées de hachage pour les copies optimisées ; préférences locales (optimisation, mode développeur, etc.). |
+| `wallpaper/state` | État local de protection/attribution des fonds personnels : références, identifiants système, sécurité, règle appliquée, opération interrompue. |
+| `framing_guides/v1` et `tool_positions_v2`, `guide-reference-home.jpg` / `guide-reference-lock.jpg` | Repères, disposition des outils et captures de référence persistantes. Les captures n'ont pas d'association liturgique et ne constituent pas des images d'album. |
+| `liturgical_notification`, `launcher_icon`, `widget` | Choix de notification, publication/présentation et alias du lanceur ; réglages liés aux instances de widgets. |
+| `automation` | Informations locales de taille d'écran et journal de planification ; pas la source de vérité liturgique. |
+
+### Albums, cadrages et rotation
+
+Une clé d'association est `<screen>|<slot>` ; `screen` vaut `home`, `lock` ou `both` (album lié) ; les slots sont `day:<id>`, `period:<id>` et `season:<id>`. Un album indépendant contient des entrées `{pid,id,x,y,z,skip?}` et des réglages `mode,order,hours`, éventuellement `fixed`. Dans un album lié, une entrée partage `pid`, `id` et le masque, mais conserve les géométries `lock:{x,y,z}` et `home:{x,y,z}`. `album` et `withAlbum` présentent et éditent une vue par écran sans écraser l'autre cadrage.
+
+- `pid` identifie la photo en tant qu'entrée d'un album, `id` le fichier ; rotation, sélection fixe, ordre et édition sont liés au `pid`. Dédupliquer les fichiers ne doit donc pas dédupliquer les entrées d'album.
+- Les nouveaux albums sont liés initialement lorsque ni l'un ni l'autre écran ne possédait d'album propre au slot ; les albums indépendants et les opérations de liaison/déliaison restent possibles. La migration des anciennes associations mono-image/`both` et des anciens albums identiques conserve les cadrages des deux écrans ; la liaison automatique des deux anciens albums identiques reprend les réglages et la rotation de verrouillage.
+- L'état de rotation utilise notamment `cur` (pid), `idx`, `mark` (échéance déjà traitée) et `perm` (permutation persistée). `rotate` ne travaille que sur les albums réellement utilisés ; déduplique le traitement d'un album commun ; l'héritage ne crée pas de deuxième curseur.
+- Les marques sont `d:<jour effectif>` en quotidien, `o:<jour effectif>` pour une occurrence de slot de jour ou `o:<année liturgique>` pour un slot de temps/période, `hN:<jour civil>#<tranche>` pour N heures (alignées sur minuit local, N parmi 1, 2, 3, 4, 6, 8, 12). Le mode par défaut est fixe pour un slot de jour, quotidien pour un slot de temps/période. Le premier passage et un changement de famille/intervalle ne consomment pas de photo ; plusieurs échéances manquées rattrapent un seul pas. L'aléatoire répète sa permutation, au lieu de reconstruire un ordre à chaque affichage.
+- Mode fixe et rotation sont distincts : le masque concerne la rotation ; un album tournant entièrement masqué est en erreur, non un album acceptable à appliquer. L'aperçu peut signaler cet album hérité alors que le plan effectif le saute. Ne pas confondre aperçu, association sauvegardée et image effectivement appliquée.
+
+`app.js` orchestre ces fonctions ; les opérations de brouillon doivent rester sans mutation des données validées. La simulation lit la position réelle sans l'avancer. Les tests de migration, de liaison et de rotation portent sur ces contrats, notamment quand les cadrages ou la composition changent.
+
+## 4. Cadrage, rendu et repères
+
+La géométrie du fond est un contrat commun JS/Java, indépendant de la résolution du fichier. Pour une image de dimensions `w,h` et une surface de dimensions `W,H` :
+
+```text
+s = max(W/w, H/h) * z
+centre = (W*(0.5+x), H*(0.5+y))
+rectangle image = centre ± (w*s/2, h*s/2)
+```
+
+`z=1` est le remplissage ; un zoom inférieur permet de montrer toute l'image. Le fond du Canvas est noir par défaut et la composition ne stocke actuellement que `x,y,z`, sans rectangle de rognage indépendant ni couleur utilisateur de remplissage. Le même calcul existe dans `app.js:paint` pour les aperçus et dans `WallpaperStore:setRendered` pour l'application au téléphone. La conservation de la géométrie normalisée permet de réduire la résolution de la copie sans changer la composition. Ne pas utiliser le facteur de zoom d'interface de l'éditeur de repères comme facteur de cadrage sauvegardé.
+
+Les **repères** sont, eux, des zones écran normalisées (`x,y,w,h` dans [0,1]), indépendantes du fichier source et distinctes pour accueil/verrouillage ; ils aident à positionner le contenu en présence de l'horloge, des widgets ou icônes réels. `guide-model.js` traite la géométrie, l'historique et la vue de travail ; `AppActivity` stocke les profils et fichiers de référence. Une capture de référence est gardée entre les sessions, avec validation du rapport d'aspect (tolérance 3 %). Les overlays graphiques sont distincts de l'image finale ; l'application ne déduit pas automatiquement les positions One UI via un service d'accessibilité.
+
+L'intitulé liturgique de verrouillage appartient en revanche au **rendu final**. Le modèle enrichit le plan avec `withCaption`, puis le natif valide et dessine le texte ; il n'est pas ajouté aux fonds personnels ni à l'accueil. Depuis V1.1.1 la même voie s'applique également à l'image de substitution « ? » (PIP), avec restauration des coordonnées Canvas après son propre dessin. Éviter de créer un deuxième chemin de dessin d'intitulé pour le PIP.
+
+## 5. Cycle d'importation et stockage
+
+**Conserver une copie plutôt qu'un URI de Galerie** permet l'application différée, y compris si la source est supprimée, déplacée ou n'est plus accessible ; la contrepartie est le stockage supplémentaire. Les originaux ne sont ni modifiés ni supprimés. Une copie « optimisée » reste une image entière (pas seulement le crop affiché), afin de permettre les recadrages ultérieurs.
+
+Cycle d'importation unitaire, y compris remplacement :
+
+1. Le sélecteur Android remet le contenu à `AppActivity`/`ImageStorage`. L'image est copiée en staging ; l'éditeur peut l'afficher et ajuster son cadrage mais la bibliothèque persistée n'accepte pas encore cet identifiant.
+2. À la validation du brouillon, l'interface appelle `Native.saveImport` avec la bibliothèque candidate et le choix de conservation de résolution. Pour un ajout groupé le même mécanisme sert de transaction de l'album. Un cadrage d'image **déjà définitive** passe par `Native.save` ; les fonds personnels ont leur chemin dédié `savePersonalImport`, conservant la copie intégrale.
+3. `ImageStorage` calcule les besoins de résolution pour les références, promeut les fichiers et éventuellement les déduplique par hachage, remappe les `id` (et non les `pid` ou cadrages), puis commit le JSON. Ce n'est qu'après ce commit réussi que l'ancien staging et les références libérées peuvent être supprimés. Un échec conserve le brouillon et permet de réessayer ; les fichiers promus non référencés peuvent être nettoyés. L'interface doit attendre le résultat avant de libérer l'éditeur ou d'appliquer ce plan.
+4. Si l'utilisateur annule, les images de staging non retenues sont abandonnées. Un `Native.save` générique refuse toute référence de staging, même si son aperçu fonctionne. La régression d'import corrigée en V1.1.1 illustre pourquoi l'éditeur ne peut pas employer indifféremment ces deux chemins.
+
+La politique de résolution (`StoragePolicy.scale`) utilise `min(1, 2*z*max(W/w,H/h))`, avec le plus grand zoom requis par les références à cette image. Elle vise une marge ×2 par rapport au cadrage, sans agrandir artificiellement un fichier. JPEG qualité 94 ou PNG si transparence ; le gain minimal accepté est 10 %, avec limites de décodage/mémoire et repli sur la copie originale si nécessaire. Une optimisation existante présente le gain effectivement calculé avant confirmation et revalide ses candidats ; elle n'est pas une transaction atomique globale sur toute la bibliothèque.
+
+La suppression est une opération de **références**, pas d'appartenance exclusive : `ImageStorage.refs` parcourt la bibliothèque persistée et l'état personnel ; les images partagées, héritées, masquées ou désactivées restent protégées. Ne supprimer un fichier qu'après vérification de l'absence de toute référence et commit réussi. Un JSON illisible interdit de déduire que des fichiers sont orphelins. L'écran de stockage mesure les fichiers par catégories, offre nettoyage/optimisation/déduplication ; ces opérations doivent utiliser le même modèle de références et non des compteurs ou heuristiques d'interface. Les aperçus/miniatures ont des chemins séparés (`/image/`, `/thumb/`), réponses sans cache persistant, miniatures bornées et cache JS limité à 32 images.
+
+## 6. Application réelle, sécurité et idempotence
+
+Le plan par écran est un objet `{record,rule}`. S'il existe un fond liturgique résolu, `record` contient les coordonnées et le fichier et `rule` sérialise `[slotSource,id,x,y,z]`. Le PIP comporte `{pip:true}` et la règle `pip:v1` ; le fond personnel correspond à `record:null` et `rule:"personal"`. Si nécessaire `withCaption` ajoute à la règle le suffixe `|caption:` suivi de la description d'intitulé. Il faut tenir ensemble le **contenu à rendre et l'empreinte d'effet** : une modification visible de titre ou de cadrage doit se refléter dans la règle, tandis que deux jours héritant du même rendu ne nécessitent pas deux écritures.
+
+`WallpaperStore`, utilisé par l'activité et les tâches de fond sous le même verrou process-wide `WallpaperStore.LOCK` :
+
+- rapproche les identifiants réels de WallpaperManager avec son état local avant d'agir ; préserve une modification personnelle externe, y compris lorsqu'une même règle liturgique reste applicable ;
+- refuse une écriture dans une configuration risquée tant que les deux références personnelles ne sont pas sauvegardées et utilisables ; gère aussi le cas du fond initial partagé entre les deux écrans ;
+- valide la règle et le record, notamment la cohérence sémantique du suffixe d'intitulé avec le record et l'interdiction de l'intitulé sur l'accueil ou un fond personnel ; recontrôle les identifiants système avant un effet ou une attribution sans écriture ;
+- applique l'accueil avant le verrouillage (le système peut séparer un fond partagé), mémorise un marqueur `pending` avant chaque écriture et les nouveaux identifiants ensuite. Une interruption détectée interdit de poursuivre à l'aveugle. Deux écritures WallpaperManager ne forment pas une transaction atomique Android ;
+- restaure un fond personnel capturé en tant que flux brut lorsqu'il est disponible, autrement selon la référence importée. Les limitations d'accès aux fonds d'origine sur Android récent sont traitées avec permission et parcours de référence manuelle, pas en supposant qu'une lecture réussira partout.
+
+La règle n'est pas un hash du bitmap : les tests d'idempotence portent sur le descripteur du rendu (et pas sur toutes les modifications possibles des octets). Toute nouvelle caractéristique visuelle persistée doit être analysée en tenant compte de ce mécanisme et des validations natives.
+
+## 7. Temps réel, simulation et planification Android
+
+L'activité est responsable de l'actualisation tant qu'elle est au premier plan. La navigation réelle ou une simulation explicite choisit le contexte affiché ; la simulation peut appliquer le fond/notification/widgets simulés sans écraser le choix ni la rotation réels. Une simple consultation du calendrier ne doit pas produire cet effet. L'activité n'avance la rotation qu'en mode réel avec `syncRotation`.
+
+En arrière-plan :
+
+- `AutomationSchedule` programme via JobScheduler le job réel (901) et distingue le job de test (902). La prochaine échéance est le minimum entre prochain minuit local, heure des premières vêpres si activées et prochaine rotation horaire. Les jobs sont persistés ; les récepteurs de changement d'heure, redémarrage ou mise à jour réévaluent les échéances. Conserver un job réel déjà dû évite de repousser indéfiniment son exécution.
+- `AutomationJob` prend un instantané de la bibliothèque, rotation et date/heure, démarre la WebView restreinte et appelle `automation.js`. Le résultat comprend plan, présentation, rotation et échéance ; le job de test simule la date/heure prévue sans enregistrer la rotation réelle ni réutiliser le choix réel de cette date.
+- Avant les écritures, l'instantané est revalidé sous `WallpaperStore.LOCK` : si bibliothèque/rotation ont changé, nouvelle tentative ; si le premier plan a repris (job réel), pas d'écrasement. Le job libère sa WebView et reprogramme la suite, avec journal local. Les calculs ont un délai de 30 secondes ; ce n'est pas un service WebView permanent.
+- La publication du widget et de la notification opt-in utilise la même célébration ; elle reste indépendante de la réussite de la modification du fond (un refus de sécurité des images ne doit pas empêcher l'information liturgique).
+
+`AutomationTiming` donne les marges de planification (15 minutes réel, 5 secondes test). Ce sont des paramètres passés à JobScheduler, non une garantie de délai en présence de Doze, restrictions de batterie, arrêt forcé ou politique OEM. Les échéances et déduplications peuvent être testées sans appareil ; la fiabilité en veille nécessite une observation réelle. Le diagnostic de job et les recettes historiques restent dans le journal.
+
+## 8. Notification, widgets et particularités Samsung
+
+`LiturgicalNotification` utilise les API de notification Android, avec préférences d'activation, importance, rappel et présentation. `NotificationPolicy` isole trois décisions vérifiables : en réel, ne republier que si changement de contenu ou apparence d'une notification présente ; au rappel, restaurer uniquement si absente ; en manuel, permettre une publication explicite. L'importance, le canal et le mode Ne pas déranger sont des contraintes système, pas des garanties d'ordre ou de visibilité.
+
+Deux modes exclusifs de présentation :
+
+- `disc` : icône fixe de l'application et disque de couleur liturgique ;
+- `dynamic` : icône du lanceur de couleur liturgique avec lettre/signe, sans superposition du disque. Cette solution change l'alias d'activité actif ; elle n'est proposée que si le lanceur Samsung One UI est détecté. Hors de celui-ci, repli sur le disque. Les alias et ressources générés (8 couleurs × 8 signes, plus alias fixe) partagent les mêmes codes que le modèle ; la modification peut nécessiter un redémarrage contrôlé de l'activité. `LauncherIcon` et `AppActivity` traitent la différenciation et le report jusqu'à un état UI approprié.
+
+Les modifications de palette ou de signes doivent mettre en cohérence le modèle, `NotificationPolicy`, le générateur et les ressources/manifest. Un test de présence des alias ne démontre pas le rendu SystemUI réel (teinte, contraste, traitement de l'icône, barre d'état, écran verrouillé). Les investigations de décompilation et les essais de prototypes sont référencés dans le journal, pas intégrés comme dépendances SystemUI privées dans l'application. Privilégier les API Android publiques ; isoler les hypothèses spécifiques au constructeur.
+
+`LiturgicalWidget` et `WidgetSettingsActivity` gèrent les instances de widgets et leur habillage natif ; la charge utile provient de la même présentation que la notification, même si celle-ci est désactivée. Les variantes LockStar sont expérimentales (mode développeur) : leur présence dans le code ne signifie pas que le widget verrouillé soit retenu comme solution normale.
+
+## 9. Sauvegarde, restauration et durabilité
+
+`Backup` transporte les données liturgiques via ZIP et manifeste typé de format `fond-liturgique-sauvegarde`, version 1 (`BackupFormat`). L'export inclut les préférences `library`, `rotation`, `framing_guides`, les choix utilisateur de `liturgical_notification`, les images référencées de bibliothèque et les références de repères. Les états liés au téléphone (fonds personnels, identifiants système, widgets, planification, publication de notification, métadonnées locales d'optimisation) ne sont pas restaurés comme préférences portables.
+
+Le staging valide les entrées de l'archive (chemins et identités autorisés, tailles bornées à 60 Mio par fichier et 4 Gio au total). Avant remplacement, une sauvegarde de sécurité est produite. La restauration remplace les réglages portables, conserve les références personnelles locales, refuse une collision destructive avec leur contenu, puis supprime les anciennes images libérées après commit. Ce n'est ni une fusion des deux bibliothèques ni une transaction atomique sur tous les fichiers/préférences : la sauvegarde de sécurité et le parcours d'annulation sont essentiels.
+
+Les changements de format doivent être compatibles en lecture avec les sauvegardes antérieures, ou fournir une migration explicitement testée. Une évolution du schéma JS exige une revue des lecteurs natifs qui parcourent le JSON (références, zooms, remappages), du format ZIP et de la restauration de l'état réel.
+
+## 10. Stratégie de test et portée des garanties
+
+Le découpage en petits modèles purs est volontaire : la logique fragile doit être vérifiable hors téléphone, avec tests de non-régression rapides en Node, Jest et JVM. Les tests ci-dessous ont été lus pour établir ce document. Certains tests DOM exécutent les vrais handlers de `app.js` dans un environnement VM, avec DOM et Native simulés : ils testent l'orchestration réelle de l'interface, pas Android.
+
+| Tests | Contrat couvert |
+| --- | --- |
+| [apply.test.mjs](apply.test.mjs), [paris-local-corrections.test.ts](paris-local-corrections.test.ts) | Transformations contrôlées, refus des entrées inattendues, calendrier réel corrigé de France/Paris, dates, rangs, transferts/omissions, isolation du propre de Paris. Les tests Jest amont tournent également sur la révision patchée. |
+| [vespers.test.mjs](romcal-extensions/vespers.test.mjs), [build-engine.mjs](android/build-engine.mjs) | Concordance des groupes canoniques, concurrence et heures, cas particuliers, non-mutation ; vérifications du bundle réellement embarqué (provenance, occurrences, reports/empêchements, couleurs, contexte et marqueurs), comparaison historique du calendrier. |
+| [model.test.cjs](android/model.test.cjs) | Migration, héritage, usage et individualité des écrans, préséance/sélection, préférences, décoration, plan réel et notification, calcul de cadrage, PIP et empreintes d'intitulé ; routage de gestes et alias/configuration notification via code et stubs. |
+| [album.test.cjs](android/album.test.cjs) | Échéances réelle/liturgique/horaire, rattrapage unique, interruption/reprise et héritage, simulation non destructive, permutation figée, suppression/masque, album en erreur et plan d'intitulé. |
+| [linked.test.cjs](android/linked.test.cjs) | Migration et liaison/déliaison, union sans perte, conservation des pids, cadrages séparés et rotation commune. |
+| [calendar.test.cjs](android/calendar.test.cjs) | Jour local et marqueurs, consultation/annulation sans commit ni effet, validation et refus lorsque la sauvegarde échoue, antiennes Ô en italique sans changement du moteur. |
+| [guide.test.cjs](android/guide.test.cjs) | Géométrie normalisée, bornes, poignées, identité et historique, zoom de vue, annulation et disposition des outils ; vérification d'absence de service d'accessibilité dans le build. |
+| [storage.test.cjs](android/storage.test.cjs) | Choix unitaire, groupé, remplacement, import personnel, refus/échec de sauvegarde et retry : handlers JS avec pont simulé, conservation de brouillon et cadrages, remappage et confirmation du gain. |
+| [StoragePolicyTest.java](android/StoragePolicyTest.java), [BackupFormatTest.java](android/BackupFormatTest.java) | Calcul de résolution et seuil de gain, protection de toutes les références, liste d'entrées ZIP et de clés autorisées. |
+| [WallpaperRulePolicyTest.java](android/WallpaperRulePolicyTest.java) | Validité structurelle et bornes du descripteur d'effet, PIP et suffixe d'intitulé autorisés sur le verrouillage ; ne teste pas le Canvas Android ni la validation de contenu dans WallpaperStore. |
+| [AutomationTimingTest.java](android/AutomationTimingTest.java), [NotificationPolicyTest.java](android/NotificationPolicyTest.java) | Calcul des marges et échéances, logique de republication/rappel et correspondances de palette/alias. |
+
+`build-android.sh` rassemble contrôles de syntaxe, tests Node et JVM, build Romcal (transformateur + Jest), tests du bundle, compilation Android et lint. Le même pipeline est utilisé localement et à distance ; la signature stable est une étape contrôlée distincte. La branche `main` n'entraîne pas automatiquement une compilation Android ; `compil_auto` est la branche de déploiement de la compilation à la demande (voir README).
+
+Référence factuelle de la V1.1.1 : [run CI 52242402550](https://github.com/Selrak/LiturgicalWallpaper/actions/runs/52242402550) : 114 tests JS, 9 tests transformateur, 63 tests Romcal, tests JVM, assemble/lint et vérification du certificat réussis (voir journal). **Cette référence est historique, pas une nouvelle exécution des tests pour la rédaction du présent document.** Les tests purs ne couvrent pas les permissions/effets réels de WallpaperManager, la transaction native d'import/restauration sur stockage Android, les pixels de Canvas ou de SystemUI, les jobs en veille ni les gestes sur matériel. Le retour physique V1.1.1 est positif mais informel ; les recettes restent suivies dans la roadmap.
+
+## 11. Maintenance de ce document et méthode de modification
+
+L'architecture n'est pas un second changelog. À chaque changement, identifier quels contrats de données, responsabilités, frontières JS/Java, chemins d'effet et tests sont concernés. Mettre à jour ici, dans les sections pertinentes, ce qui a réellement changé ; actualiser la spec au même moment pour les changements fonctionnels. Une nouvelle idée ou une proposition technique non implémentée appartient à la roadmap ; la justification historique et le résultat des tests appartiennent au journal.
+
+Points de vigilance de revue :
+
+- **Liturgie** : source et provenance, même résolution en premier plan/arrière-plan, date effective et identité, distinction entre présentation et précédence.
+- **Bibliothèque** : migrations, séparation `pid/id`, indépendance des cadrages, réutilisation des albums sources, rotation non perturbée, références masquées/inactives.
+- **Éditeur et rendu** : vérifier les deux implémentations du calcul de géométrie, aperçu/application, empreinte de règle et contrôle natif, stockage/optimisation et sauvegarde ; distinguer toute transformation de vue d'une transformation persistée. Par exemple, un nouveau champ géométrique ne doit pas disparaître dans `strip`, la migration, la vue liée, le remappage ou le lecteur natif.
+- **Persistance** : conserver le brouillon après un refus, valider avant promotion/écriture et ne pas supprimer une référence encore utilisée. Vérifier upgrade et restauration, pas seulement la création depuis une installation vierge.
+- **Android** : vérifier les permissions et la préservation des fonds personnels, l'arbitrage réel/simulation/premier plan, la publication de la notification et des widgets, les cas où Android diffère de la logique pure.
+- **Tests/livraison** : ajouter les tests de non-régression proportionnés dans les suites existantes, puis documenter leurs résultats et limites. Ne pas transformer un test avec stubs, une réussite CI ou une décompilation en affirmation de validation physique.
+
+Le futur découpage/rognage/magnétisme de l'éditeur est décrit dans la roadmap, pas dans les contrats existants : cette évolution devra traiter ensemble géométrie persistée, aperçu et rendu natif, migrations sans perte, empreinte de règle, optimisation des images et sauvegarde. Ces points sont une grille de revue, non une affirmation que ces nouvelles fonctions existent déjà.
+
+Voir les obligations de maintenance dans [AGENTS.md](AGENTS.md).
