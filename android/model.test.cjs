@@ -75,7 +75,7 @@ test('icon restart only from an idle screen, reopening the visible one',()=>{
  for(const v of [{ready:false},{draft:{}},{pending:{}},{busy:true},{storageBusy:true},{menu:{}},{picker:{}},{guideDraft:{}},{calendarOpen:()=>true}])assert.equal(screen(v,{notificationScreen:true}),'');
 });
 const only=(s,screen,slot)=>{const x=s.associations[screen+'|'+slot];assert.equal(x.photos.length,1);const {pid,...r}=x.photos[0];return r;};
-test('migrates V0.1 and splits both, explicit screen wins',()=>{let s=M.migrate({'home|season:ADVENT':a,'both|season:ADVENT':b});assert.deepEqual(only(s,'home','season:ADVENT'),a);assert.deepEqual(only(s,'lock','season:ADVENT'),b);s=M.migrate({'both|season:ADVENT':b,'home|season:ADVENT':a});assert.deepEqual(only(s,'home','season:ADVENT'),a);});
+test('migrates V0.1 and splits both, explicit screen wins',()=>{let s=M.migrate({'home|season:ADVENT':a,'both|season:ADVENT':b});assert.deepEqual(only(s,'home','season:ADVENT'),{...a,crop:M.fullCrop(),fillColor:"#000000"});assert.deepEqual(only(s,'lock','season:ADVENT'),{...b,crop:M.fullCrop(),fillColor:"#000000"});s=M.migrate({'both|season:ADVENT':b,'home|season:ADVENT':a});assert.deepEqual(only(s,'home','season:ADVENT'),{...a,crop:M.fullCrop(),fillColor:"#000000"});});
 test('persistence round trip with distinct choices',()=>{let s=M.migrate({});s=M.put(s,'home',advent,a);s=M.put(s,'home',wed,b);s=M.put(s,'lock',wed,a);s.ui={mode:'direct',direct:'day:advent_2_wednesday',slot:wed};assert.deepEqual(M.migrate(JSON.parse(JSON.stringify(s))),s);});
 test('draft does not mutate saved record',()=>{let s=M.put(M.migrate({}),'home',advent,a);const draft={...M.find(s,'home',[advent]).record};draft.x=5;assert.equal(only(s,'home',advent).x,.1);});
 test('day > period > season; targets independent',()=>{let s=M.put(M.migrate({}),'home',advent,a);s=M.put(s,'home',holy,b);assert.equal(M.find(s,'home',[wed,holy,advent]).slot,holy);assert.equal(M.find(s,'lock',[wed,holy,advent]),null);s=M.put(s,'home',wed,a);assert.equal(M.find(s,'home',[wed,holy,advent]).slot,wed);});
@@ -84,7 +84,7 @@ test('empty means personal; editing a season excludes more specific day',()=>{as
 test('rejects invalid key and corrupt stored record',()=>{assert.throws(()=>M.put(M.migrate({}),'home','bad',a));assert.deepEqual(M.migrate({'home|season:ADVENT':{id:'bad'}}).associations,{});});
 test('search finds all fragments, perfect matches first, empty explicit',()=>{const items=[{name:'Nativité du Seigneur',id:'a'},{name:'Nativité de saint Jean Baptiste',id:'b'},{name:'Saint Jean',id:'c'}];assert.deepEqual(M.search(items,'Nativ jean').map(a=>a.entry.id),['b']);assert.deepEqual(M.search(items,'saint jean').map(a=>a.entry.id),['b','c']);assert.equal(M.search(items,'inexistant').length,0);});
 
-test('V0.2 migration defaults to both enabled and remembers independent toggles',()=>{let s=M.migrate({version:2,associations:{'home|season:ADVENT':a},ui:{mode:'real'}});assert.equal(M.enabled(s,'home'),true);assert.equal(M.enabled(s,'lock'),true);s=M.usage(s,'lock',false);assert.equal(M.enabled(M.migrate(JSON.parse(JSON.stringify(s))),'lock'),false);assert.equal(M.enabled(s,'home'),true);assert.deepEqual(only(s,'home','season:ADVENT'),a);});
+test('V0.2 migration defaults to both enabled and remembers independent toggles',()=>{let s=M.migrate({version:2,associations:{'home|season:ADVENT':a},ui:{mode:'real'}});assert.equal(M.enabled(s,'home'),true);assert.equal(M.enabled(s,'lock'),true);s=M.usage(s,'lock',false);assert.equal(M.enabled(M.migrate(JSON.parse(JSON.stringify(s))),'lock'),false);assert.equal(M.enabled(s,'home'),true);assert.deepEqual(only(s,'home','season:ADVENT'),{...a,crop:M.fullCrop(),fillColor:"#000000"});});
 test('disabled and missing association both select personal without changing global switch',()=>{let s=M.put(M.migrate({}),'home',advent,a);s=M.usage(s,'home',false);assert.equal(M.plan(s,[wed,advent]).home.rule,'personal');assert.equal(M.plan(s,[wed,advent]).lock.rule,'pip:v1');s=M.usage(s,'home',true);assert.equal(M.plan(s,[wed,advent]).home.record.id,a.id);assert.equal(M.plan(s,[holy]).home.rule,'pip:v1');assert.equal(M.enabled(s,'home'),true);});
 test('same inherited rule across days; new crop changes rule',()=>{let s=M.put(M.migrate({}),'home',advent,a);assert.equal(M.plan(s,[wed,advent]).home.rule,M.plan(s,['day:another',advent]).home.rule);const old=M.plan(s,[advent]).home.rule;s=M.put(s,'home',advent,{...a,x:2});assert.notEqual(M.plan(s,[advent]).home.rule,old);});
 test('recenter leaves zoom untouched, fill centers and sets z=1',()=>{assert.deepEqual(M.framing(a,'recenter',100,200,300,100),{...a,x:0,y:0});assert.deepEqual(M.framing(a,'fill',100,200,300,100),{...a,x:0,y:0,z:1});});
@@ -218,7 +218,7 @@ test('fallback preview edits only the actual inherited association on each scree
  const changed={...b,z:2};
  const source=M.inheritedImage(s,'lock',slots,wed).slot;
  s=M.put(s,'lock',source,changed);
- assert.deepEqual(M.plan(s,slots).lock.record,changed);
+ assert.deepEqual(M.plan(s,slots).lock.record,{...changed,crop:M.fullCrop(),fillColor:"#000000"});
  assert.equal(s.associations[M.key('lock',wed)],undefined);
  s=M.remove(s,'lock',source);assert.equal(M.inheritedImage(s,'lock',slots,wed),null);
  assert.equal(M.inheritedImage(s,'home',slots,wed).slot,season);

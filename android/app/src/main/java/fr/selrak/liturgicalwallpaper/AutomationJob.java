@@ -21,7 +21,7 @@ public final class AutomationJob extends JobService {
         Run(JobParameters p){
             this.p=p;due=p.getExtras().getLong("due");kind=p.getExtras().getString("kind","réel");date=p.getExtras().getString("date","");
             test=p.getJobId()==AutomationSchedule.TEST;
-            snapshot=AutomationSchedule.library(AutomationJob.this);
+            try{snapshot=FramingData.migrateStored(AutomationJob.this);}catch(Exception e){throw new IllegalStateException("Migration des cadrages refusée",e);}
             rotation=AutomationSchedule.rotation(AutomationJob.this);
             LocalDateTime now=LocalDateTime.now();
             nowDate=test?date:now.toLocalDate().toString();
@@ -33,7 +33,7 @@ public final class AutomationJob extends JobService {
     @Override public boolean onStartJob(JobParameters p){
         if(p.getJobId()==LiturgicalNotification.REMINDER){try{LiturgicalNotification.remind(this);}catch(Exception e){AutomationSchedule.log(this,System.currentTimeMillis(),"notification","Rappel : "+e);}return false;}
         if(p.getJobId()==AutomationSchedule.REAL)AutomationSchedule.realRunning=true;
-        Run r=new Run(p);runs.put(p.getJobId(),r);
+        Run r;try{r=new Run(p);}catch(Exception e){AutomationSchedule.realRunning=false;AutomationSchedule.log(this,System.currentTimeMillis(),"migration",e.toString());if(p.getJobId()==AutomationSchedule.REAL)AutomationSchedule.nextAfterRun(this);return false;}runs.put(p.getJobId(),r);
         AutomationSchedule.log(this,r.due,r.test?"test "+r.kind:"réel "+r.kind,"Démarrage du job Android ; "+r.nowDate+" "+r.nowTime);
         if(!r.test&&AutomationSchedule.foreground){
             // The foreground Activity already owns the real refresh or an explicit simulation.

@@ -168,7 +168,7 @@ final class ImageStorage {
         }
     }
     String saveImport(String json,boolean full)throws Exception{
-        JSONObject lib=new JSONObject(json);Map<String,Double> z=zooms(lib);Map<String,String> replacements=new HashMap<>();Set<String> promoted=new HashSet<>();
+        JSONObject lib=new JSONObject(FramingData.library(json));Map<String,Double> z=zooms(lib);Map<String,String> replacements=new HashMap<>();Set<String> promoted=new HashSet<>();
         Set<String> old=refs(library(c));boolean committed=false;
         try{
             for(Map.Entry<String,Double> e:z.entrySet())if(isStaged(e.getKey()))replacements.put(e.getKey(),promote(e.getKey(),e.getValue(),full,promoted));

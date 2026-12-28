@@ -63,6 +63,12 @@ Les liens relatifs inclus dans ces copies ont été conservés à l'identique po
 - Base de rédaction : code V1.1.1, modèle et ponts JS/Java, moteur et scripts de build, formats persistés et lecture des 14 fichiers de tests (transformateur, Romcal, vêpres, JS Android et JVM), plus vérifications du bundle dans `build-engine.mjs`. La couverture décrite distingue tests purs/avec stubs, intégration CI et validations physiques. Aucun nouveau résultat d'exécution n'est revendiqué pour cette tâche documentaire.
 - Aucun code, test, ressource ou workflow modifié ; aucune compilation requise et `compil_auto` inchangée.
 
+## 28 décembre 2026 — cadrage V1.2.0
+
+- Charles confirme la réalisation des points 1, 3 et 5 : rognage, magnétisme géométrique, détection de frontières. Les estimations initiales de complexité sont conservées ; les sélecteurs de couleur, la pipette et la baguette sont reportés.
+- Modèle v4 additif, fill noir et crop entier pour le patrimoine ; empreinte inchangée pour cas historiques ; migration exhaustive avant utilisation et restauration, sans nettoyage de fichiers. Détection native OKLab, valeurs initiales et limites documentées dans l'architecture. Tests Node 126/126 (114 antérieurs, 12 nouveaux). Mire synthétique produite localement, pas de test sur téléphone. JDK compilateur/SDK/ADB non présents ici ; CI Android dédiée à lancer. Manuel et helper ADB : [TEST-CADRAGE-ADB.md](android/TEST-CADRAGE-ADB.md).
+- Recettes restantes : comparaison avant/après de la bibliothèque réelle, test physique des gestes et des pixels, profils de performance et seuils ; aucune nouvelle observation physique. VersionName 1.2.0 / versionCode 43 ; même package et certificat, pas de release publique automatique.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

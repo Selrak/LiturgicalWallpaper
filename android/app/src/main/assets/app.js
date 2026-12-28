@@ -1,11 +1,11 @@
 'use strict';
-const $=id=>document.getElementById(id), M=LibraryModel;
+const $=id=>document.getElementById(id), M=LibraryModel, F=FramingModel;
 const seasonLabels={ADVENT:'Avent',CHRISTMAS_TIME:'Temps de Noël',LENT:'Carême',PASCHAL_TRIDUUM:'Triduum pascal',EASTER_TIME:'Temps pascal',ORDINARY_TIME:'Temps ordinaire'};
 const periodLabels={CHRISTMAS_OCTAVE:'Octave de Noël',DAYS_BEFORE_EPIPHANY:'Avant l’Épiphanie',DAYS_FROM_EPIPHANY:'À partir de l’Épiphanie',CHRISTMAS_TO_PRESENTATION_OF_THE_LORD:'Noël à la Présentation',PRESENTATION_OF_THE_LORD_TO_HOLY_THURSDAY:'Présentation au Jeudi saint',HOLY_WEEK:'Semaine sainte',EASTER_OCTAVE:'Octave de Pâques',EARLY_ORDINARY_TIME:'Première période du temps ordinaire',LATE_ORDINARY_TIME:'Seconde période du temps ordinaire'};
 const periodOrder=['CHRISTMAS_OCTAVE','EASTER_OCTAVE','HOLY_WEEK','DAYS_BEFORE_EPIPHANY','DAYS_FROM_EPIPHANY','EARLY_ORDINARY_TIME','LATE_ORDINARY_TIME','CHRISTMAS_TO_PRESENTATION_OF_THE_LORD','PRESENTATION_OF_THE_LORD_TO_HOLY_THURSDAY'];
 const parents={CHRISTMAS_OCTAVE:'CHRISTMAS_TIME',DAYS_BEFORE_EPIPHANY:'CHRISTMAS_TIME',DAYS_FROM_EPIPHANY:'CHRISTMAS_TIME',EASTER_OCTAVE:'EASTER_TIME',EARLY_ORDINARY_TIME:'ORDINARY_TIME',LATE_ORDINARY_TIME:'ORDINARY_TIME',HOLY_WEEK:'LENT',CHRISTMAS_TO_PRESENTATION_OF_THE_LORD:'CHRISTMAS_TIME',PRESENTATION_OF_THE_LORD_TO_HOLY_THURSDAY:'LENT'};
 let state,personal={},ready=false,confirmedDirect=null,personalEpoch=0,applying=false,queuedPlan=false;
-try{state=M.migrate(JSON.parse(Native.load()));}catch(e){state=M.migrate({});}
+let libraryLoadError=null;try{state=M.migrate(JSON.parse(Native.load()));}catch(e){libraryLoadError=e;state=M.migrate({});}
 try{personal=JSON.parse(Native.personal())||{};}catch{}
 // Real album rotation (Aujourd’hui only); simulations read it without moving it.
 let rotation={},rotationDue='';
@@ -27,7 +27,7 @@ let datedContext=null, realDay=null, lastTheme=null;
 function dateNow(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 function timeNow(){const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 $('date').value=state.ui.date||dateNow();$('time').value=state.ui.time||timeNow();$('search').value=state.ui.query||'';
-function commit(next){try{if(!Native.save(JSON.stringify(next)))throw Error('Écriture refusée');state=next;return true;}catch(e){status('Erreur de sauvegarde : '+e.message);return false;}}
+function commit(next){if(libraryLoadError)return false;try{if(!Native.save(JSON.stringify(next)))throw Error('Écriture refusée');state=next;return true;}catch(e){status('Erreur de sauvegarde : '+e.message);return false;}}
 function remember(){if(!ready)return;commit({...state,ui:{...state.ui,mode,date:$('date').value,time:$('time').value,query:$('search').value,direct:confirmedDirect,slot:slotKey(),optional:selected?.id||null,context:slotKey()}});}
 function setMode(m){mode=m;document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));$('dateBox').hidden=m!=='date';$('directBox').hidden=m!=='direct';$('today').hidden=m==='direct';++dateRequest;update(true);}
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{if(!busy)setMode(b.dataset.mode)}));
@@ -482,9 +482,11 @@ function slotName(k){
  return 'Célébration inconnue';
 }
 function paint(c,image,r){
- const g=c.getContext('2d');g.imageSmoothingQuality='high';g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);
- if(!image||!r)return;const s=Math.max(c.width/image.naturalWidth,c.height/image.naturalHeight)*r.z,w=image.naturalWidth*s,h=image.naturalHeight*s;
- g.drawImage(image,c.width*(.5+r.x)-w/2,c.height*(.5+r.y)-h/2,w,h);
+ const g=c.getContext('2d');g.imageSmoothingQuality='high';g.fillStyle=r?.fillColor||'#000';g.fillRect(0,0,c.width,c.height);
+ if(!image||!r)return;
+ const i=F.imageRect(r,c.width,c.height,image.naturalWidth,image.naturalHeight),cr=M.cropRect(r);
+ g.save();if(!M.isFullCrop(cr)){const q=F.cropRect(cr,i);g.beginPath();g.rect(q.left,q.top,q.w,q.h);g.clip();}
+ g.drawImage(image,i.left,i.top,i.w,i.h);g.restore();
 }
 function inheritedFor(screen){return M.fallbackSource(state,screen,chain(),slotKey(),rotation);}
 // Real deadlines only: the key of each deadline makes repeated calls harmless.
@@ -845,7 +847,7 @@ function resetGuideView(){guideView={z:1,x:0,y:0};renderGuideView();}
 window.addEventListener('resize',()=>{if(guideDraft){renderGuideView();placeGuideTools();}});
 function showGuideOverlay(){
  const g=guideOverlay.getContext('2d');g.clearRect(0,0,sw,sh);
- const p=draft&&guides[draft.dest.screen];
+ guideOverlay.hidden=cropMode;const p=draft&&guides[draft.dest.screen];
  if(p?.visible)G.draw(g,sw,sh,p.regions);
  $('guideOpen').setAttribute('aria-pressed',String(!!(p?.visible&&p.regions.length)));
  $('guideVisible').checked=!!p?.visible;
@@ -995,17 +997,17 @@ function openEditor(dest,r){
  if(draft?.fresh&&draft.record.id!==r.id)Native.discardImage(draft.record.id);
  if(menu)$('albumScreen').hidden=true;
  const fresh=Native.stagedImage(r.id);
- draft={dest,record:{id:r.id,x:r.x,y:r.y,z:r.z},fresh,alt:{},undo:[],redo:[]};editorImage=null;
+ draft={dest,record:{id:r.id,...M.frameData(r)},fresh,alt:{},undo:[],redo:[]};editorImage=null;cropMode=false;cropView={x:0,y:0,z:1};imageLines=[];setCropMode(false);
  $('keepFullLabel').hidden=!fresh||dest.personal;$('keepFullImage').checked=!Native.optimizeNew();showGuideOverlay();showEditorLink();updateUndo();
  $('mainView').hidden=true;$('editor').hidden=false;$('editorMessage').textContent='Chargement…';Native.fullscreen(true);
  const n=++imageEpoch,i=new Image();$('validate').disabled=true;paint(canvas,null,null);
- i.onload=()=>{if(draft&&n===imageEpoch){editorImage=i;paint(canvas,i,draft.record);$('validate').disabled=false;$('editorMessage').textContent='';}};
+ i.onload=()=>{if(draft&&n===imageEpoch){editorImage=i;renderEditor();try{Native.detectImageEdges(draft.record.id,n);}catch{}$('validate').disabled=false;$('editorMessage').textContent='';}};
  i.onerror=()=>{if(draft&&n===imageEpoch)$('editorMessage').textContent='Image non décodable.';};i.src='/image/'+r.id;
 }
-function closeEditor(){closeEditorMenus(null);finishRollback();if(guideDraft)closeGuides();++imageEpoch;if(draft?.fresh)Native.discardImage(draft.record.id);draft=null;showGuideOverlay();editorImage=null;pointers.clear();previous=null;framingBeforeGesture=null;$('editor').hidden=true;$('mainView').hidden=false;Native.fullscreen(false);renderPreviews();if(menu){$('albumScreen').hidden=false;renderAlbum();}}
+function closeEditor(){closeEditorMenus(null);finishRollback();if(guideDraft)closeGuides();++imageEpoch;try{Native.cancelImageEdges(imageEpoch);}catch{}cropMode=false;cropView={x:0,y:0,z:1};imageLines=[];$('editor').classList.remove('cropMode');$('cropDone').hidden=true;if(draft?.fresh)Native.discardImage(draft.record.id);draft=null;showGuideOverlay();editorImage=null;resetFrameGesture();$('editor').hidden=true;$('mainView').hidden=false;Native.fullscreen(false);renderPreviews();if(menu){$('albumScreen').hidden=false;renderAlbum();}}
 // Undo / redo of framing actions (gesture, Recentrer/Ajuster/Remplir, framing taken from the other screen),
 // on whichever screen each was made. Leaving the editor without saving is Android's own back.
-const sameFraming=(a,b)=>a.x===b.x&&a.y===b.y&&a.z===b.z;
+const sameFraming=(a,b)=>JSON.stringify(M.frameData(a))===JSON.stringify(M.frameData(b));
 function pushUndo(before){if(!draft||sameFraming(before,draft.record))return;draft.undo.push({screen:draft.dest.screen,record:{...before}});draft.redo=[];updateUndo();}
 // Something would be lost by leaving: a framing action not undone, or a picked image not yet saved.
 function editorDirty(){return !!draft&&(draft.fresh||!draft.dest.pid||draft.undo.length>0);}
@@ -1016,7 +1018,7 @@ function historyStep(from,to,message){
  if(step.screen!==draft.dest.screen){draft.alt[draft.dest.screen]=draft.record;draft.dest={...draft.dest,screen:step.screen};showGuideOverlay();showEditorLink();}
  draft[to].push({screen:step.screen,record:{...draft.record}});
  draft.record={...step.record,id:draft.record.id};
- if(editorImage)paint(canvas,editorImage,draft.record);
+ if(editorImage)renderEditor();
  updateUndo();editorNote(message+($('editorLink').hidden?'':' (écran '+screenWord[step.screen]+')')+'.');
 }
 $('undo').addEventListener('click',()=>historyStep('undo','redo','Action annulée'));
@@ -1032,8 +1034,8 @@ function switchEditorScreen(t){
  if(!draft||draft.dest.screen===t)return;
  const from=draft.dest.screen,p=linkedPhoto(t);if(!p)return;
  draft.alt[from]=draft.record;draft.dest={...draft.dest,screen:t};
- const r=draft.alt[t]||p;draft.record={id:draft.record.id,x:r.x,y:r.y,z:r.z};
- if(editorImage)paint(canvas,editorImage,draft.record);showGuideOverlay();showEditorLink();
+ const r=draft.alt[t]||(p.id===draft.record.id?p:draft.record);draft.record={id:draft.record.id,...M.frameData(r)};
+ if(editorImage)renderEditor();showGuideOverlay();showEditorLink();
  editorNote('Cadrage de l’écran '+screenWord[t]+'.');
 }
 let editorNoteTimer=null;
@@ -1046,12 +1048,13 @@ $('editor').addEventListener('pointerdown',e=>{if(!e.target.closest('.editorMenu
 $('editorLock').addEventListener('click',()=>switchEditorScreen('lock'));
 $('editorHome').addEventListener('click',()=>switchEditorScreen('home'));
 $('editorOther').addEventListener('click',()=>{
- if(!draft)return;const o=otherScreen(draft.dest.screen),r=draft.alt[o]||linkedPhoto(o);if(!r)return;
- const before={...draft.record};draft.record={...draft.record,x:r.x,y:r.y,z:r.z};if(editorImage)paint(canvas,editorImage,draft.record);pushUndo(before);
+ if(!draft)return;const o=otherScreen(draft.dest.screen),r=draft.alt[o]||linkedPhoto(o);if(!r||r.id!==draft.record.id)return;
+ const before={...draft.record};draft.record={...draft.record,...M.frameData(r)};if(editorImage)renderEditor();pushUndo(before);
  editorNote('Cadrage de l’écran '+screenWord[o]+' appliqué. Vérifier.');
 });
 $('replace').addEventListener('click',()=>{if(draft&&!busy)openPicker(draft.dest,true)});
-for(const [id,action] of [['reset','recenter'],['fit','fit'],['fill','fill']])$(id).addEventListener('click',()=>{if(draft&&editorImage){const before={...draft.record};draft.record=M.framing(draft.record,action,sw,sh,editorImage.naturalWidth,editorImage.naturalHeight);paint(canvas,editorImage,draft.record);pushUndo(before);}});
+for(const [id,action] of [['reset','recenter'],['fit','fit'],['fill','fill']])$(id).addEventListener('click',()=>{if(draft&&editorImage){const before={...draft.record};draft.record=M.framing(draft.record,action,sw,sh,editorImage.naturalWidth,editorImage.naturalHeight);renderEditor();pushUndo(before);
+ if(action!=='recenter'){const cr=F.cropRect(M.cropRect(draft.record),F.imageRect(draft.record,sw,sh,editorImage.naturalWidth,editorImage.naturalHeight)),fits=action==='fit'?cr.w<=sw+.01&&cr.h<=sh+.01&&(Math.abs(cr.w-sw)<.01||Math.abs(cr.h-sh)<.01):cr.w>=sw-.01&&cr.h>=sh-.01&&(Math.abs(cr.w-sw)<.01||Math.abs(cr.h-sh)<.01);if(!fits)editorNote('Limite de zoom atteinte.');}}});
 $('validate').addEventListener('click',()=>{
  if(!draft||!editorImage||busy||importWork)return;const {dest,record}=draft;
  if(dest.personal){
@@ -1141,14 +1144,117 @@ window.onPersonal=s=>{try{personal=JSON.parse(s);showPersonal()}catch{}};
 $('permission').addEventListener('click',()=>Native.permission());
 $('syncPersonal').addEventListener('click',()=>{Native.syncPersonal();if(!applying)applyEffective();});
 $('adopt').addEventListener('click',()=>{if(confirm('Après une interruption, Android ne permet pas de savoir qui a modifié le fond. Confirmer uniquement si les deux fonds actuels sont bien personnels.'))Native.adopt();});
-const pointers=new Map();let previous=null,framingBeforeGesture=null;
-function gesture(){const a=[...pointers.values()];if(!a.length)return null;if(a.length===1)return {x:a[0].x,y:a[0].y,d:0,n:1};return {x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),n:2};}
+// Output framing and the dedicated work view are independent coordinate systems.
+const pointers=new Map();let previous=null,framingBeforeGesture=null,viewBeforeGesture=null,rawFrame=null,rawCrop=null,rawView=null,gestureKind=null,gestureStart=null,frameAnchor=null,axisHeld=null,held={},snapGuides=[],cropMin=null;
+let cropMode=false,cropView={x:0,y:0,z:1},imageLines=[],magnet=true;
+try{magnet=Native.magnetEnabled();}catch{}
 function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
-canvas.addEventListener('pointerdown',e=>{if(!pointers.size&&draft)framingBeforeGesture={...draft.record};canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});previous=gesture()});
-canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});const g=gesture(),b=canvas.getBoundingClientRect();if(previous&&g&&g.n===previous.n&&draft&&editorImage&&!busy){const r=draft.record,ratio=g.n===2&&previous.d>1?clamp(r.z*g.d/previous.d,M.MIN_ZOOM,4)/r.z:1;const px=(previous.x-b.left)/b.width-.5,py=(previous.y-b.top)/b.height-.5;r.x=clamp(px+(r.x-px)*ratio+(g.x-previous.x)/b.width,-10,10);r.y=clamp(py+(r.y-py)*ratio+(g.y-previous.y)/b.height,-10,10);r.z=clamp(r.z*ratio,M.MIN_ZOOM,4);paint(canvas,editorImage,r);}previous=g;});
-canvas.addEventListener('pointerup',e=>{pointers.delete(e.pointerId);previous=gesture();if(!pointers.size){if(framingBeforeGesture)pushUndo(framingBeforeGesture);framingBeforeGesture=null;}});
-for(const evt of ['pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>{if(!pointers.has(e.pointerId))return;if(draft&&framingBeforeGesture){const from={...draft.record},to={...framingBeforeGesture},owner=draft;draft.record=to;animateRollback(t=>{if(draft===owner)paint(canvas,editorImage,G.interpolate(from,to,t));},()=>{if(draft===owner)paint(canvas,editorImage,draft.record);});}pointers.clear();previous=null;framingBeforeGesture=null;});
-window.onSystemBack=()=>{if(importWork||storageBusy)return true;if(!$('storageScreen').hidden){closeStorage();return true;}if(!$('aboutScreen').hidden){closeAbout();return true;}if(choiceEnd){choiceEnd(null);return true;}if(draft&&document.querySelector('#editor .menuToggle[aria-expanded=true]')){closeEditorMenus(null);return true;}if(guideDraft){closeGuides();return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('notificationScreen').hidden){closeNotification();return true;}if(!$('captionScreen').hidden){closeCaption();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(draft){if(!editorDirty()||confirm(draft.dest.pid&&!draft.fresh?'Quitter l’éditeur sans enregistrer le cadrage ?':'Quitter sans ajouter l’image choisie ?'))closeEditor();return true;}if(menu&&albumMulti){setAlbumMulti(false);return true;}if(menu){closeAlbum();return true;}return false;};
+function renderMagnet(){$('magnet').setAttribute('aria-pressed',String(magnet));}
+function frameRects(r=draft.record){
+ const w=editorImage.naturalWidth,h=editorImage.naturalHeight,normal=F.imageRect(r,sw,sh,w,h);
+ const image=cropMode?F.viewRect(cropView,sw,sh,w,h):normal;
+ return {image,normal,rect:F.cropRect(M.cropRect(r),image),w,h};
+}
+function renderEditor(r=draft?.record,editing=gestureKind?.startsWith('crop')&&pointers.size>0,lines=snapGuides){
+ if(!draft||!editorImage||!r)return;
+ const g=ctx,{image,normal,rect,w,h}=frameRects(r),cr=M.cropRect(r);
+ const css=canvas.getBoundingClientRect(),unit=sw/Math.max(1,css.width);
+ if(!cropMode&&!editing)paint(canvas,editorImage,r);
+ else{
+  // Preserve the full source in the work view; only the excluded part of the image is veiled.
+  g.fillStyle=r.fillColor;g.fillRect(0,0,sw,sh);g.drawImage(editorImage,image.left,image.top,image.w,image.h);
+  g.save();g.beginPath();g.rect(image.left,image.top,image.w,image.h);g.rect(rect.left,rect.top,rect.w,rect.h);g.clip('evenodd');
+  g.globalAlpha=.30;g.fillStyle=r.fillColor;g.fillRect(image.left,image.top,image.w,image.h);g.restore();
+ }
+ g.save();g.lineWidth=1.5*unit;
+ if(cropMode){
+  const screen=F.outputFrame(image,normal,sw,sh);g.strokeStyle='#ffffffb0';g.setLineDash([6*unit,5*unit]);g.strokeRect(screen.left,screen.top,screen.w,screen.h);g.setLineDash([]);
+ }
+ const gold=F.ratioMatches(cr,w,h,sw,sh),ink=gold?'#ffd36a':'#ffffff';
+ // Dark underlay ensures controls remain visible over pale images.
+ g.strokeStyle='#000a';g.lineWidth=3*unit;g.strokeRect(rect.left,rect.top,rect.w,rect.h);g.strokeStyle=ink;g.lineWidth=1.35*unit;g.strokeRect(rect.left,rect.top,rect.w,rect.h);
+ if(editing){
+  g.strokeStyle='#ffffffae';g.lineWidth=unit;g.beginPath();
+  for(let n=1;n<3;n++){const x=rect.left+rect.w*n/3,y=rect.top+rect.h*n/3;g.moveTo(x,rect.top);g.lineTo(x,rect.bottom);g.moveTo(rect.left,y);g.lineTo(rect.right,y);}g.stroke();
+ }
+ for(const h of F.handles(rect,sw,sh)){
+  const length=11*unit;g.lineWidth=4.5*unit;g.strokeStyle='#000b';g.lineCap='round';
+  const draw=()=>{g.beginPath();if(h.corner){const sx=h.name.startsWith('left')?1:-1,sy=h.name.endsWith('top')?1:-1;g.moveTo(h.x+sx*length,h.y);g.lineTo(h.x,h.y);g.lineTo(h.x,h.y+sy*length);}else if(h.name==='top'||h.name==='bottom'){g.moveTo(h.x-length,h.y);g.lineTo(h.x+length,h.y);}else{g.moveTo(h.x,h.y-length);g.lineTo(h.x,h.y+length);}g.stroke();};
+  draw();g.lineWidth=3*unit;g.strokeStyle=ink;draw();
+ }
+ for(const a of lines||[]){
+  g.strokeStyle=a.kind==='center'?'#ffffff': '#ffd36a';g.lineWidth=(a.kind==='border'?4:1.6)*unit;g.setLineDash(a.kind==='center'?[6*unit,5*unit]:[]);
+  g.beginPath();const end=a.end??(a.axis==='x'?sh:sw),start=a.start??0;
+  if(a.axis==='x'){g.moveTo(a.pos,start);g.lineTo(a.pos,end);}else{g.moveTo(start,a.pos);g.lineTo(end,a.pos);}g.stroke();
+ }
+ g.restore();
+}
+function setCropMode(on){
+ cropMode=on;cropView={x:0,y:0,z:on ? .82 : 1};snapGuides=[];held={};
+ $('editor').classList.toggle('cropMode',on);$('cropDone').hidden=!on;guideOverlay.hidden=on;
+ renderMagnet();if(editorImage)renderEditor();
+}
+$('cropOpen').addEventListener('click',()=>{if(draft&&editorImage&&!busy&&!pointers.size){setCropMode(true);editorNote('Rognage : poignées ou glisser la zone ; deux doigts pour la vue.');}});
+$('cropDone').addEventListener('click',()=>{if(!pointers.size)setCropMode(false);});
+$('cropReset').addEventListener('click',()=>{if(!draft||busy||pointers.size)return;const before={...draft.record};draft.record={...draft.record,crop:M.fullCrop()};renderEditor();pushUndo(before);});
+$('magnet').addEventListener('click',()=>{if(!draft||busy)return;try{if(Native.setMagnetEnabled(!magnet))magnet=!magnet;else return;}catch{return;}held={};snapGuides=[];axisHeld=null;renderMagnet();renderEditor();});
+window.onImageEdges=payload=>{try{const p=JSON.parse(payload);if(draft&&p.id===draft.record.id&&p.request===imageEpoch)imageLines=p.lines.filter(e=>['x','y'].includes(e.axis)&&[e.pos,e.start,e.end].every(v=>Number.isFinite(v)&&v>=0&&v<=1)&&e.start<e.end);}catch{}};
+function localPointer(e){const b=canvas.getBoundingClientRect();return {x:(e.clientX-b.left)*sw/b.width,y:(e.clientY-b.top)*sh/b.height};}
+function gesture(){const a=[...pointers.values()];if(!a.length)return null;if(a.length===1)return {...a[0],d:0,n:1};return {x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),n:2};}
+function resetFrameGesture(){pointers.clear();previous=null;framingBeforeGesture=null;viewBeforeGesture=null;rawFrame=null;rawCrop=null;rawView=null;gestureKind=null;gestureStart=null;axisHeld=null;held={};snapGuides=[];cropMin=null;}
+function rebaseGesture(){
+ previous=gesture();gestureStart=previous;rawFrame={...draft.record};frameAnchor={...rawFrame};rawCrop=M.cropRect(draft.record);rawView={...cropView};axisHeld=null;held={};snapGuides=[];
+}
+canvas.addEventListener('pointerdown',e=>{
+ if(!draft||!editorImage||busy||guideDraft||pointers.size>=2)return;
+ const p=localPointer(e);
+ if(!pointers.size){
+  framingBeforeGesture={...draft.record};viewBeforeGesture={...cropView};
+  const {image,rect}=frameRects(),radius=19*sw/Math.max(1,canvas.getBoundingClientRect().width),hit=F.hit(rect,sw,sh,p.x,p.y,radius);
+  gestureKind=hit?'crop:'+hit.name:cropMode?(p.x>=rect.left&&p.x<=rect.right&&p.y>=rect.top&&p.y<=rect.bottom?'crop:move':'view'):'output';
+  cropMin=F.limits(M.cropRect(draft.record),image);
+ }
+ canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,p);
+ if(pointers.size===2)gestureKind=cropMode?'view':'output';
+ rebaseGesture();renderEditor();
+});
+canvas.addEventListener('pointermove',e=>{
+ if(!pointers.has(e.pointerId)||!draft||!editorImage||busy)return;
+ pointers.set(e.pointerId,localPointer(e));const g=gesture();
+ if(!previous||g.n!==previous.n){rebaseGesture();return;}
+ if(gestureKind.startsWith('crop')){
+  const name=gestureKind.slice(5),{image}=frameRects();
+  rawCrop=F.resize(rawCrop,name,g.x-previous.x,g.y-previous.y,image,cropMin);
+  const out=F.snapCrop(rawCrop,name,image,sw,sh,imageLines,held,magnet,cropMin);
+  draft.record={...draft.record,crop:out.crop};held=out.held;snapGuides=out.guides;
+ }else if(gestureKind==='view'){
+  rawView=F.panZoom(rawView,previous,g,sw,sh,.65,8);cropView={...rawView};snapGuides=[];
+ }else{
+  rawFrame=F.panZoom(rawFrame,previous,g,sw,sh);
+  let proposed=rawFrame;
+  if(g.n===1){
+   axisHeld=F.axisLock(gestureStart,g,sw,sh,axisHeld,magnet);
+   if(axisHeld==='x')proposed={...rawFrame,y:frameAnchor.y};else if(axisHeld==='y')proposed={...rawFrame,x:frameAnchor.x};
+  }
+  const out=F.snapPlacement(proposed,sw,sh,editorImage.naturalWidth,editorImage.naturalHeight,imageLines,held,magnet,g.n===2,g,axisHeld);
+  draft.record=out.record;held=out.held;snapGuides=out.guides;
+ }
+ previous=g;renderEditor();
+});
+canvas.addEventListener('pointerup',e=>{
+ if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);
+ if(pointers.size){rebaseGesture();renderEditor();return;}
+ if(framingBeforeGesture)pushUndo(framingBeforeGesture);resetFrameGesture();renderEditor();
+});
+for(const evt of ['pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>{
+ if(!pointers.has(e.pointerId))return;
+ if(draft&&framingBeforeGesture){
+  const from={...draft.record},to={...framingBeforeGesture},owner=draft;draft.record=to;cropView=viewBeforeGesture||cropView;
+  resetFrameGesture();animateRollback(t=>{if(draft===owner)renderEditor(F.interpolate(from,to,t),false,[]);},()=>{if(draft===owner)renderEditor();});
+ }else resetFrameGesture();
+});
+$('editor').addEventListener('click',e=>{if(pointers.size&&e.target!==canvas){e.stopImmediatePropagation();e.preventDefault();}},true);
+window.onSystemBack=()=>{if(importWork||storageBusy)return true;if(!$('storageScreen').hidden){closeStorage();return true;}if(!$('aboutScreen').hidden){closeAbout();return true;}if(choiceEnd){choiceEnd(null);return true;}if(draft&&document.querySelector('#editor .menuToggle[aria-expanded=true]')){closeEditorMenus(null);return true;}if(guideDraft){closeGuides();return true;}if(draft&&cropMode){if(!pointers.size)setCropMode(false);return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('notificationScreen').hidden){closeNotification();return true;}if(!$('captionScreen').hidden){closeCaption();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(draft){if(!editorDirty()||confirm(draft.dest.pid&&!draft.fresh?'Quitter l’éditeur sans enregistrer le cadrage ?':'Quitter sans ajouter l’image choisie ?'))closeEditor();return true;}if(menu&&albumMulti){setAlbumMulti(false);return true;}if(menu){closeAlbum();return true;}return false;};
 // Stateful native settings are independent of the wallpaper library and its Use switches.
 let notificationConfig={enabled:false,importance:2,reminder:0,iconMode:"disc",emptyCross:false};
 function notificationPayload(){
@@ -1396,6 +1502,7 @@ window.iconRestartScreen=()=>{
 };
 window.refreshReal=()=>{if(!ready)return;showNotificationStatus();if(mode!=='real')syncNotification();Native.syncPersonal();if(!calendarOpen()&&$('storageScreen').hidden&&!draft&&!pending&&!busy&&!menu&&!picker){if(mode==='real')update(true);else{try{refreshTheme();}catch(e){status(e.message);}if(mode==='direct'&&dateDetails)setNextDate();else if(mode==='date')applyEffective();}}};
 async function init(){try{
+ if(libraryLoadError){$('mainView').inert=true;throw Error('Migration ou lecture de la bibliothèque impossible. Données conservées ; ne pas réinitialiser.');}
  const definitions=await Liturgical.definitions();
  all=[...Liturgical.seasons.map(id=>({id,key:'season:'+id,kind:'season',name:label(id,seasonLabels)})),...Liturgical.periods.map(id=>({id,key:'period:'+id,kind:'period',name:label(id,periodLabels)})),...definitions.map(d=>({...d,key:'day:'+d.id})).sort((a,b)=>a.name.localeCompare(b.name,'fr'))];
  const seasonColors={ADVENT:'PURPLE',CHRISTMAS_TIME:'WHITE',LENT:'PURPLE',PASCHAL_TRIDUUM:'RED',EASTER_TIME:'WHITE',ORDINARY_TIME:'GREEN'};

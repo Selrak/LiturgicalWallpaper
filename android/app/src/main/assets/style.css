@@ -212,3 +212,10 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 .storageBreakdown{display:grid;gap:0;margin:6px 0 12px}.storageBreakdown>div{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px}.storageBreakdown strong{white-space:nowrap;font-variant-numeric:tabular-nums}
 #storageScreen section>button{display:block;width:100%;margin-top:8px}.storageImage{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border)}
 .storageImage img{width:46px;height:68px;object-fit:contain;background:#000;border-radius:4px}.storageImage strong{font-size:14px;overflow-wrap:anywhere}.storageImage p{margin:4px 0}.storageOne{font-size:12px;padding:5px 7px}.storageImage details{font-size:12px}
+
+#editor #magnet{width:46px;min-width:42px;padding:8px;pointer-events:auto;flex:none}
+#editor #magnet[aria-pressed=true]{background:var(--glassAccent)!important;color:var(--ink);box-shadow:inset 0 0 0 2px #e6bc57}
+#editor #magnet[aria-pressed=false]{opacity:.66}
+#editor.cropMode .editorMenu,#editor.cropMode #editorLink,#editor.cropMode #validate{display:none!important}
+#editor #cropDone{pointer-events:auto;width:auto;flex:0 1 auto;padding:10px 12px;font-size:13px}
+#editor #cropDone[hidden]{display:none}

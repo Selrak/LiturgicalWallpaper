@@ -97,6 +97,8 @@ final class Backup {
         JSONObject lib=prefs.optJSONObject("library");
         String libJson=lib==null?null:lib.has("v2")?lib.getJSONObject("v2").optString("v"):lib.has("v1")?lib.getJSONObject("v1").optString("v"):null;
         if(libJson!=null){
+            libJson=FramingData.library(libJson);
+            lib.getJSONObject(lib.has("v2")?"v2":"v1").put("v",libJson);
             JSONObject l=new JSONObject(libJson);
             if(l.has("version")&&(l.optInt("version")<2||l.optInt("version")>4))throw new IOException("Format de bibliothèque inconnu");
             WallpaperStore check=WallpaperStore.forBackground(c);

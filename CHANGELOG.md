@@ -2,6 +2,12 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.2.0 — 28 décembre 2026 (développement)
+
+- Rognage réversible, remplissage noir, poignées flottantes et vue d'ensemble dédiée ; migration additive de tous les cadrages.
+- Aimantation géométrique avec hystérésis, zoom uniforme, détection locale de frontières chromatiques axées ; aucun changement liturgique.
+- 126 tests Node locaux réussis ; contrôles natifs et CI à relever, recette ADB/S25 [préparée](android/TEST-CADRAGE-ADB.md). Pas de sélecteur de couleur, pipette ni baguette dans cette version.
+
 ## V1.1.1 — 28 décembre 2026 (développement)
 
 - L'intitulé liturgique incrusté activé reste visible sur le fond noir « ? » de verrouillage, avec le même style et une empreinte mise à jour ; accueil et fonds personnels inchangés.

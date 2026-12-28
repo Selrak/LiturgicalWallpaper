@@ -1,6 +1,6 @@
 # Fond liturgique — architecture et choix techniques
 
-Ce document décrit l'architecture **effectivement implémentée** de Fond liturgique et les invariants à conserver lorsqu'on la fait évoluer. État de référence initial : V1.1.1 (versionCode 42), au [commit de code bbaf2c60](https://github.com/Selrak/LiturgicalWallpaper/tree/bbaf2c606a9f2372ce4676c882ef8d615fbc61e5). Il n'est ni un catalogue d'API ni un historique des versions.
+Ce document décrit l'architecture **effectivement implémentée** de Fond liturgique et les invariants à conserver lorsqu'on la fait évoluer. État de référence : développement V1.2.0 (versionCode 43). Il n'est ni un catalogue d'API ni un historique des versions.
 
 - [SPEC.MD](SPEC.MD) : comportement attendu, règles liturgiques et fonctionnalités actuelles.
 - [ROADMAP.md](ROADMAP.md) : décisions non réalisées, questions et recettes ouvertes.
@@ -78,19 +78,19 @@ Le JSON de la bibliothèque constitue un format de données durable, pas un simp
 
 | Stockage privé | Contenu / propriétaire |
 | --- | --- |
-| SharedPreferences `library/v2` (repli lecture `v1`) | Bibliothèque JSON, schéma `version:4` : `associations` et `ui`. Migration par `LibraryModel.migrate`. Préférences liturgiques, usage par écran et choix réel/simulé dans `ui`. Le nom de la clé native n'est pas la version JSON. |
+| SharedPreferences `library/v2` (repli lecture `v1`) | Bibliothèque JSON, schéma `version:4` : `associations` et `ui`. Migration additive exhaustive du cadrage par `FramingData.migrateStored` au premier chargement et au calcul de fond ; `LibraryModel.migrate` traite les formes antérieures et valide v4 sans supprimer d’entrée invalide. Préférences liturgiques, usage par écran et choix réel/simulé dans `ui`. Le nom de la clé native n'est pas la version JSON. |
 | `rotation/real` et `rotation/due` | État de rotation par association réelle et prochaine échéance horaire (instant en ms ; 0 si absente). Contrat distinct de la navigation et du brouillon d'édition. |
 | `filesDir/images/<UUID>` | Copies privées des images liturgiques et personnelles ; UUID en minuscules. Une même image peut être référencée de plusieurs endroits ; ne pas assimiler un identifiant de fichier à un identifiant d'entrée d'album. |
 | `filesDir/pending-images` | Imports en attente dans une session de travail ; distincts des images définitives. Les brouillons ne sont pas des associations sauvegardées. |
 | `image_storage` et `app` | Métadonnées de hachage pour les copies optimisées ; préférences locales (optimisation, mode développeur, etc.). |
 | `wallpaper/state` | État local de protection/attribution des fonds personnels : références, identifiants système, sécurité, règle appliquée, opération interrompue. |
-| `framing_guides/v1` et `tool_positions_v2`, `guide-reference-home.jpg` / `guide-reference-lock.jpg` | Repères, disposition des outils et captures de référence persistantes. Les captures n'ont pas d'association liturgique et ne constituent pas des images d'album. |
+| `framing_guides/v1` et `tool_positions_v2`, `guide-reference-home.jpg` / `guide-reference-lock.jpg` | Repères, disposition des outils, préférence `magnet_enabled` et captures de référence persistantes. Les captures n'ont pas d'association liturgique et ne constituent pas des images d'album. |
 | `liturgical_notification`, `launcher_icon`, `widget` | Choix de notification, publication/présentation et alias du lanceur ; réglages liés aux instances de widgets. |
 | `automation` | Informations locales de taille d'écran et journal de planification ; pas la source de vérité liturgique. |
 
 ### Albums, cadrages et rotation
 
-Une clé d'association est `<screen>|<slot>` ; `screen` vaut `home`, `lock` ou `both` (album lié) ; les slots sont `day:<id>`, `period:<id>` et `season:<id>`. Un album indépendant contient des entrées `{pid,id,x,y,z,skip?}` et des réglages `mode,order,hours`, éventuellement `fixed`. Dans un album lié, une entrée partage `pid`, `id` et le masque, mais conserve les géométries `lock:{x,y,z}` et `home:{x,y,z}`. `album` et `withAlbum` présentent et éditent une vue par écran sans écraser l'autre cadrage.
+Une clé d'association est `<screen>|<slot>` ; `screen` vaut `home`, `lock` ou `both` (album lié) ; les slots sont `day:<id>`, `period:<id>` et `season:<id>`. Un album indépendant contient des entrées `{pid,id,x,y,z,crop,fillColor,skip?}` et des réglages `mode,order,hours`, éventuellement `fixed`. Dans un album lié, une entrée partage `pid`, `id` et le masque, mais conserve les géométries `lock:{x,y,z,crop,fillColor}` et `home:{x,y,z,crop,fillColor}`. `album` et `withAlbum` présentent et éditent une vue par écran sans écraser l'autre cadrage.
 
 - `pid` identifie la photo en tant qu'entrée d'un album, `id` le fichier ; rotation, sélection fixe, ordre et édition sont liés au `pid`. Dédupliquer les fichiers ne doit donc pas dédupliquer les entrées d'album.
 - Les nouveaux albums sont liés initialement lorsque ni l'un ni l'autre écran ne possédait d'album propre au slot ; les albums indépendants et les opérations de liaison/déliaison restent possibles. La migration des anciennes associations mono-image/`both` et des anciens albums identiques conserve les cadrages des deux écrans ; la liaison automatique des deux anciens albums identiques reprend les réglages et la rotation de verrouillage.
@@ -110,7 +110,14 @@ centre = (W*(0.5+x), H*(0.5+y))
 rectangle image = centre ± (w*s/2, h*s/2)
 ```
 
-`z=1` est le remplissage ; un zoom inférieur permet de montrer toute l'image. Le fond du Canvas est noir par défaut et la composition ne stocke actuellement que `x,y,z`, sans rectangle de rognage indépendant ni couleur utilisateur de remplissage. Le même calcul existe dans `app.js:paint` pour les aperçus et dans `WallpaperStore:setRendered` pour l'application au téléphone. La conservation de la géométrie normalisée permet de réduire la résolution de la copie sans changer la composition. Ne pas utiliser le facteur de zoom d'interface de l'éditeur de repères comme facteur de cadrage sauvegardé.
+`z=1` est le remplissage ; un zoom inférieur permet de montrer toute l'image. Le Canvas est rempli avec `fillColor` opaque (noir par défaut), puis l’image est dessinée dans un clip défini par la projection du rectangle `crop` normalisé sur la source orientée. Rectangle entier : aucun clip supplémentaire ; l’ancienne formule et l’ancienne empreinte sont préservées. Les pixels exclus ne sont pas supprimés du fichier. Le même calcul existe dans `app.js:paint` pour les aperçus et dans `WallpaperStore:setRendered` pour l'application au téléphone. La conservation de la géométrie normalisée permet de réduire la résolution de la copie sans changer la composition. Ne pas utiliser le facteur de zoom d'interface de l'éditeur de repères ou du mode rognage comme facteur de cadrage sauvegardé.
+
+[framing-model.js](android/app/src/main/assets/framing-model.js) projette les rectangles, intersecte les côtés avec la vue, résout les poignées/ratio/centre/bords et les contraintes de zoom. Le contrôleur dans app.js garde l'intention brute hors aimantation, les verrous temporaires par axe, l'état de vue dédié et l'instantané du geste. Distance d'entrée/sortie 2/4 % du petit côté, limites strictes indépendantes ; priorité aux cibles retenues compatibles et aux géométries simples. Le Canvas d'éditeur ajoute grille/voile/poignées séparément des aperçus et du rendu Java. Annuler restaure l'instantané, un geste validé produit une seule entrée.
+
+[FramingEdges.java](android/app/src/main/java/fr/selrak/liturgicalwallpaper/FramingEdges.java) calcule sur une copie décodée orientée (768 px côté long), hors thread UI : conversion sRGB linéarisé → OKLab, différences de bandes de deux pixels par côté, rejet des gradients tangentiels et des directions incohérentes, longueur continue d'au moins 18 %, suppression des doubles réponses proches, cinq candidats par axe au maximum. Seuil initial de contraste .045 OKLab, marge de deux pixels dans les segments. Les coordonnées retournées sont normalisées, bornées et filtrées selon le rognage visible ; pas de détection par événement tactile. Cache de huit révisions (id/taille/mtime) et jeton de requête empêchant le résultat d'une ancienne image d'être repris. Les contrôles d'exactitude et de performance réelles restent dans la roadmap.
+
+[FramingData.java](android/app/src/main/java/fr/selrak/liturgicalwallpaper/FramingData.java) valide et complète tous les cadrages (association simple/liée, photos masquées, références personnelles éditables), sous le verrou commun ; prévalidation des deux JSON avant commit, commits additifs indépendants et idempotents, aucune purge. Staging de sauvegarde : validation/migration avant remplacement. Les champs sont compatibles avec les anciennes archives, mais un APK ancien ignore les champs nouveaux et pourrait les perdre en réécrivant la bibliothèque : ne pas downgrader. Aucun changement de format ZIP, schéma v4 additif ; le rendu brut personnel ne passe pas par le clipping.
+
 
 Les **repères** sont, eux, des zones écran normalisées (`x,y,w,h` dans [0,1]), indépendantes du fichier source et distinctes pour accueil/verrouillage ; ils aident à positionner le contenu en présence de l'horloge, des widgets ou icônes réels. `guide-model.js` traite la géométrie, l'historique et la vue de travail ; `AppActivity` stocke les profils et fichiers de référence. Une capture de référence est gardée entre les sessions, avec validation du rapport d'aspect (tolérance 3 %). Les overlays graphiques sont distincts de l'image finale ; l'application ne déduit pas automatiquement les positions One UI via un service d'accessibilité.
 
@@ -133,7 +140,7 @@ La suppression est une opération de **références**, pas d'appartenance exclus
 
 ## 6. Application réelle, sécurité et idempotence
 
-Le plan par écran est un objet `{record,rule}`. S'il existe un fond liturgique résolu, `record` contient les coordonnées et le fichier et `rule` sérialise `[slotSource,id,x,y,z]`. Le PIP comporte `{pip:true}` et la règle `pip:v1` ; le fond personnel correspond à `record:null` et `rule:"personal"`. Si nécessaire `withCaption` ajoute à la règle le suffixe `|caption:` suivi de la description d'intitulé. Il faut tenir ensemble le **contenu à rendre et l'empreinte d'effet** : une modification visible de titre ou de cadrage doit se refléter dans la règle, tandis que deux jours héritant du même rendu ne nécessitent pas deux écritures.
+Le plan par écran est un objet `{record,rule}`. S'il existe un fond liturgique résolu, `record` contient les coordonnées et le fichier et `rule` sérialise `[slotSource,id,x,y,z]` pour le rectangle entier et le noir, sinon ajoute les quatre coordonnées de rognage et la couleur. Le natif vérifie la cohérence de ces valeurs avec le record avant le no-op. Le PIP comporte `{pip:true}` et la règle `pip:v1` ; le fond personnel correspond à `record:null` et `rule:"personal"`. Si nécessaire `withCaption` ajoute à la règle le suffixe `|caption:` suivi de la description d'intitulé. Il faut tenir ensemble le **contenu à rendre et l'empreinte d'effet** : une modification visible de titre ou de cadrage doit se refléter dans la règle, tandis que deux jours héritant du même rendu ne nécessitent pas deux écritures.
 
 `WallpaperStore`, utilisé par l'activité et les tâches de fond sous le même verrou process-wide `WallpaperStore.LOCK` :
 
@@ -192,6 +199,7 @@ Le découpage en petits modèles purs est volontaire : la logique fragile doit �
 | [linked.test.cjs](android/linked.test.cjs) | Migration et liaison/déliaison, union sans perte, conservation des pids, cadrages séparés et rotation commune. |
 | [calendar.test.cjs](android/calendar.test.cjs) | Jour local et marqueurs, consultation/annulation sans commit ni effet, validation et refus lorsque la sauvegarde échoue, antiennes Ô en italique sans changement du moteur. |
 | [guide.test.cjs](android/guide.test.cjs) | Géométrie normalisée, bornes, poignées, identité et historique, zoom de vue, annulation et disposition des outils ; vérification d'absence de service d'accessibilité dans le build. |
+| [framing.test.cjs](android/framing.test.cjs), [FramingEdgesTest.java](android/FramingEdgesTest.java) | Migration v4 exhaustive, géométrie, poignées, bornes, ratio, hystérésis, ancres, zoom, frontières significatives et rejet des diagonales/transparence. Recette sur téléphone : [TEST-CADRAGE-ADB.md](android/TEST-CADRAGE-ADB.md). |
 | [storage.test.cjs](android/storage.test.cjs) | Choix unitaire, groupé, remplacement, import personnel, refus/échec de sauvegarde et retry : handlers JS avec pont simulé, conservation de brouillon et cadrages, remappage et confirmation du gain. |
 | [StoragePolicyTest.java](android/StoragePolicyTest.java), [BackupFormatTest.java](android/BackupFormatTest.java) | Calcul de résolution et seuil de gain, protection de toutes les références, liste d'entrées ZIP et de clés autorisées. |
 | [WallpaperRulePolicyTest.java](android/WallpaperRulePolicyTest.java) | Validité structurelle et bornes du descripteur d'effet, PIP et suffixe d'intitulé autorisés sur le verrouillage ; ne teste pas le Canvas Android ni la validation de contenu dans WallpaperStore. |
@@ -214,6 +222,6 @@ Points de vigilance de revue :
 - **Android** : vérifier les permissions et la préservation des fonds personnels, l'arbitrage réel/simulation/premier plan, la publication de la notification et des widgets, les cas où Android diffère de la logique pure.
 - **Tests/livraison** : ajouter les tests de non-régression proportionnés dans les suites existantes, puis documenter leurs résultats et limites. Ne pas transformer un test avec stubs, une réussite CI ou une décompilation en affirmation de validation physique.
 
-Le futur découpage/rognage/magnétisme de l'éditeur est décrit dans la roadmap, pas dans les contrats existants : cette évolution devra traiter ensemble géométrie persistée, aperçu et rendu natif, migrations sans perte, empreinte de règle, optimisation des images et sauvegarde. Ces points sont une grille de revue, non une affirmation que ces nouvelles fonctions existent déjà.
+Les futurs sélecteurs de couleur et outils d'analyse colorimétrique (roadmap) doivent réutiliser le champ fillColor existant et laisser intactes la géométrie, la rotation et les images d'origine.
 
 Voir les obligations de maintenance dans [AGENTS.md](AGENTS.md).

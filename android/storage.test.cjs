@@ -57,7 +57,7 @@ test('validate a new image uses the staged transaction, freezes editor and waits
   assert.equal(h.calls.some(c=>c[0]==='commit'||c[0]==='close'),false);
   assert.equal(h.context.importWork.editor,true);assert.equal(h.el('editor').inert,true);assert.equal(h.el('validate').disabled,true);
   const album=saved[1].associations['both|season:ADVENT'];assert.equal(album.photos[0].id,a);
-  assert.deepEqual(album.photos[0].lock,{x:.2,y:-.1,z:.75});assert.deepEqual(album.photos[0].home,album.photos[0].lock);
+  assert.deepEqual(album.photos[0].lock,{...{x:.2,y:-.1,z:.75},crop:M.fullCrop(),fillColor:"#000000"});assert.deepEqual(album.photos[0].home,album.photos[0].lock);
   const n=h.calls.length;h.click();assert.equal(h.calls.length,n);
   album.photos[0].id=b; // id returned after native deduplication
   h.window.onImportSaved(JSON.stringify(saved[1]));
@@ -83,7 +83,7 @@ test('linked replacement preserves the entry ID, both edited framings and other 
  const h=editorHarness({state,dest:{screen:'lock',slot,personal:false,pid},record:{id:b,x:.1,y:.2,z:1.5},alt:{home:{id:b,x:-.2,y:.3,z:.5}}});
  h.click();const saved=h.calls.find(c=>c[0]==='import')[1].associations['both|'+slot];
  assert.equal(saved.photos[0].pid,pid);assert.equal(saved.photos[0].id,b);
- assert.deepEqual(saved.photos[0].lock,{x:.1,y:.2,z:1.5});assert.deepEqual(saved.photos[0].home,{x:-.2,y:.3,z:.5});
+ assert.deepEqual(saved.photos[0].lock,{...{x:.1,y:.2,z:1.5},crop:M.fullCrop(),fillColor:"#000000"});assert.deepEqual(saved.photos[0].home,{...{x:-.2,y:.3,z:.5},crop:M.fullCrop(),fillColor:"#000000"});
  assert.deepEqual(saved.photos[1],other);assert.equal(saved.mode,before.mode);assert.equal(saved.order,before.order);
  assert.equal(state.associations['both|'+slot].photos[0].id,a);
 });

@@ -20,9 +20,9 @@ test('V0.13 identical albums are linked at migration, keeping both framings and 
  assert.equal(s.associations['lock|season:ADVENT'],undefined);assert.equal(s.associations['home|season:ADVENT'],undefined);
  const lock=M.album(s,'lock',advent),home=M.album(s,'home',advent);
  assert.deepEqual(lock.photos.map(p=>p.pid),['a','b']);assert.equal(lock.mode,'daily');assert.equal(home.mode,'daily');
- assert.deepEqual(lock.photos[0],{pid:'a',id:id(1),x:.1,y:0,z:1});
- assert.deepEqual(home.photos[0],{pid:'a',id:id(1),x:-.2,y:0,z:.8});
- assert.deepEqual(home.photos[1],{pid:'b',id:id(2),x:0,y:.3,z:1,skip:true});
+ assert.deepEqual(lock.photos[0],{...{pid:'a',id:id(1),x:.1,y:0,z:1},crop:M.fullCrop(),fillColor:"#000000"});
+ assert.deepEqual(home.photos[0],{...{pid:'a',id:id(1),x:-.2,y:0,z:.8},crop:M.fullCrop(),fillColor:"#000000"});
+ assert.deepEqual(home.photos[1],{...{pid:'b',id:id(2),x:0,y:.3,z:1,skip:true},crop:M.fullCrop(),fillColor:"#000000"});
  // Stable: re-migrating a v4 library changes nothing.
  assert.deepEqual(M.migrate(JSON.parse(JSON.stringify(s))),s);
  // The lock rotation state carries over until the shared state is first saved.
@@ -48,7 +48,7 @@ test('a linked album shows the same photo on both screens, each with its own fra
  s=M.configure(s,'lock',advent,{mode:'hours',hours:4});assert.equal(M.album(s,'home',advent).mode,'hours');
  s=M.addPhotos(s,'lock',advent,[rec(4,.2)],pid);assert.equal(M.album(s,'home',advent).photos[3].x,.2);
  s=M.removePhotos(s,'home',advent,[a]);assert.deepEqual(ids(s,'lock',advent),[id(2),id(3),id(4)]);
- assert.deepEqual(M.otherCrop(s,'home',advent,b),{id:id(2),x:.4,y:0,z:1});
+ assert.deepEqual(M.otherCrop(s,'home',advent,b),{...{id:id(2),x:.4,y:0,z:1},crop:M.fullCrop(),fillColor:"#000000"});
  // Deleting the album deletes it for both screens.
  assert.equal(M.album(M.remove(s,'home',advent),'lock',advent),null);
 });

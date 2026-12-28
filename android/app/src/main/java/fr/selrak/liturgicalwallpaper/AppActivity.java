@@ -44,6 +44,30 @@ public class AppActivity extends Activity {
     private int pickedGuideRequest;
     private static final long MAX_BYTES = 60L * 1024 * 1024;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService edgeWorker = Executors.newSingleThreadExecutor();
+    private final java.util.LinkedHashMap<String,String> edgeCache = new java.util.LinkedHashMap<>(8,.75f,true);
+    private volatile int edgeRequest;
+    private void imageEdges(String id,int request){
+        edgeRequest=request;
+        edgeWorker.execute(()->{
+            if(request!=edgeRequest)return;
+            org.json.JSONArray lines=new org.json.JSONArray();
+            try{
+                String key;Bitmap b=null;int[] pixels;int w,h;
+                synchronized(personalLock){
+                    File file=storage.preview(id);
+                    key=id+":"+file.length()+":"+file.lastModified();
+                    String cached=edgeCache.get(key);
+                    if(cached!=null){if(request==edgeRequest)emit("onImageEdges",new JSONObject().put("request",request).put("id",id).put("lines",new org.json.JSONArray(cached)).toString());return;}
+                    try{b=store.decode(file,FramingEdges.MAX_SIDE);w=b.getWidth();h=b.getHeight();pixels=new int[w*h];b.getPixels(pixels,0,w,0,0,w,h);}finally{if(b!=null)b.recycle();}
+                }
+                if(request!=edgeRequest)return;
+                for(FramingEdges.Edge e:FramingEdges.detect(pixels,w,h))lines.put(new JSONObject().put("axis",e.axis).put("pos",e.pos).put("start",e.start).put("end",e.end));
+                edgeCache.put(key,lines.toString());while(edgeCache.size()>8)edgeCache.remove(edgeCache.keySet().iterator().next());
+            }catch(Exception|OutOfMemoryError e){lines=new org.json.JSONArray();}
+            if(request==edgeRequest)try{emit("onImageEdges",new JSONObject().put("request",request).put("id",id).put("lines",lines).toString());}catch(Exception ignored){}
+        });
+    }
     private WebView web;
     private File images;
     private int screenW, screenH;
@@ -105,7 +129,7 @@ public class AppActivity extends Activity {
                 String p=u.getPath();
                 try {
                     if ("/index.html".equals(p)) return new WebResourceResponse("text/html","UTF-8",getAssets().open("index.html"));
-                    if ("/app.js".equals(p) || "/engine.js".equals(p) || "/model.js".equals(p) || "/flatpickr.js".equals(p) || "/flatpickr-fr.js".equals(p) || "/calendar-model.js".equals(p) || "/guide-model.js".equals(p)) return new WebResourceResponse("application/javascript","UTF-8",getAssets().open(p.substring(1)));
+                    if ("/app.js".equals(p) || "/engine.js".equals(p) || "/model.js".equals(p) || "/flatpickr.js".equals(p) || "/flatpickr-fr.js".equals(p) || "/calendar-model.js".equals(p) || "/guide-model.js".equals(p) || "/framing-model.js".equals(p)) return new WebResourceResponse("application/javascript","UTF-8",getAssets().open(p.substring(1)));
                     if ("/style.css".equals(p) || "/flatpickr.css".equals(p)) return new WebResourceResponse("text/css","UTF-8",getAssets().open(p.substring(1)));
                     if ("/gold-theme.webp".equals(p)) return new WebResourceResponse("image/webp",null,getAssets().open("gold-theme.webp"));
                     GuideReference guide=guideReference;
@@ -122,8 +146,9 @@ public class AppActivity extends Activity {
                         File f=storage.preview(p.substring(7));
                         Bitmap preview; synchronized(personalLock){preview=decode(f,small?720:2048);}
                         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-                        try {preview.compress(Bitmap.CompressFormat.JPEG,94,bytes);} finally {preview.recycle();}
-                        return new WebResourceResponse("image/jpeg",null,200,"OK",java.util.Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(bytes.toByteArray()));
+                        boolean alpha=preview.hasAlpha();
+                        try {preview.compress(alpha?Bitmap.CompressFormat.PNG:Bitmap.CompressFormat.JPEG,94,bytes);} finally {preview.recycle();}
+                        return new WebResourceResponse(alpha?"image/png":"image/jpeg",null,200,"OK",java.util.Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(bytes.toByteArray()));
                     }
                 } catch(Exception ignored) {}
                 return denied();
@@ -330,12 +355,11 @@ public class AppActivity extends Activity {
             });
         }
         @JavascriptInterface public String load(){
-            android.content.SharedPreferences p=getSharedPreferences("library",MODE_PRIVATE);
-            return p.getString("v2",p.getString("v1","{}"));
+            try{return FramingData.migrateStored(AppActivity.this);}catch(Exception e){throw new IllegalStateException("Migration des cadrages refusée ; données conservées",e);}
         }
         @JavascriptInterface public boolean save(String json){
-            if(json==null||json.length()>2000000)return false;
-            try{JSONObject q=new JSONObject(json);if(q.optInt("version")!=4||q.optJSONObject("associations")==null)return false;}catch(Exception e){return false;}
+            if(json==null||json.length()>8000000)return false;
+            try{JSONObject q=new JSONObject(json);if(q.optInt("version")!=4||q.optJSONObject("associations")==null)return false;json=FramingData.library(json);}catch(Exception e){return false;}
             synchronized(personalLock){
                 try{
                     java.util.Set<String> old=ImageStorage.refs(ImageStorage.library(AppActivity.this));
@@ -345,6 +369,10 @@ public class AppActivity extends Activity {
                 }catch(Exception e){return false;}
             }
         }
+        @JavascriptInterface public void detectImageEdges(String id,int request){if(id!=null&&id.matches(BackupFormat.UUID))imageEdges(id,request);}
+        @JavascriptInterface public void cancelImageEdges(int request){edgeRequest=request;}
+        @JavascriptInterface public boolean magnetEnabled(){return getSharedPreferences("framing_guides",MODE_PRIVATE).getBoolean("magnet_enabled",true);}
+        @JavascriptInterface public boolean setMagnetEnabled(boolean value){return getSharedPreferences("framing_guides",MODE_PRIVATE).edit().putBoolean("magnet_enabled",value).commit();}
         @JavascriptInterface public boolean stagedImage(String id){synchronized(personalLock){return storage.isStaged(id);}}
         @JavascriptInterface public void discardImage(String id){worker.execute(()->{synchronized(personalLock){storage.discard(id);}});}
         @JavascriptInterface public void saveImport(String json,boolean full){
@@ -628,5 +656,5 @@ public class AppActivity extends Activity {
             new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(()->LiturgicalNotification.repostAfterIconChange(app),500);
         }
     }
-    @Override protected void onDestroy(){activeGuideRequest=0;guideReference=null;if(storage!=null)worker.execute(storage::close);worker.shutdown();if(web!=null){web.removeJavascriptInterface("Native");web.destroy();web=null;}super.onDestroy();}
+    @Override protected void onDestroy(){edgeRequest=-1;edgeWorker.shutdownNow();activeGuideRequest=0;guideReference=null;if(storage!=null)worker.execute(storage::close);worker.shutdown();if(web!=null){web.removeJavascriptInterface("Native");web.destroy();web=null;}super.onDestroy();}
 }

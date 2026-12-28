@@ -17,8 +17,8 @@ test('migration keeps every single-image association, original and framing',()=>
  const legacy={version:2,associations:{'home|season:ADVENT':{id:id(1),x:.1,y:-.2,z:.5},'lock|day:andrew_apostle':{id:id(2),x:0,y:0,z:1}},ui:{mode:'real'}};
  const s=M.migrate(legacy);
  assert.equal(s.version,4);
- assert.deepEqual(M.find(s,'home',[advent]).record,{id:id(1),x:.1,y:-.2,z:.5});
- assert.deepEqual(M.find(s,'lock',[feast]).record,{id:id(2),x:0,y:0,z:1});
+ assert.deepEqual(M.find(s,'home',[advent]).record,{...{id:id(1),x:.1,y:-.2,z:.5},crop:M.fullCrop(),fillColor:"#000000"});
+ assert.deepEqual(M.find(s,'lock',[feast]).record,{...{id:id(2),x:0,y:0,z:1},crop:M.fullCrop(),fillColor:"#000000"});
  assert.equal(s.associations['home|season:ADVENT'].mode,'daily');
  assert.equal(s.associations['lock|day:andrew_apostle'].mode,'fixed');
  // Stable across repeated migrations (background job migrates without saving).
@@ -151,7 +151,7 @@ test('album edits keep the current photo; a deleted current photo yields the pho
 test('editing helpers validate input and keep framing per photo',()=>{
  let s=albumOf(advent,2);const [p1]=s.associations['home|season:ADVENT'].photos;
  s=M.updatePhoto(s,'home',advent,p1.pid,{id:id(1),x:.3,y:.1,z:.8});
- assert.deepEqual(M.find(s,'home',[advent]).record,{id:id(1),x:.3,y:.1,z:.8});
+ assert.deepEqual(M.find(s,'home',[advent]).record,{...{id:id(1),x:.3,y:.1,z:.8},crop:M.fullCrop(),fillColor:"#000000"});
  assert.throws(()=>M.configure(s,'home',advent,{mode:'weekly'}));
  assert.throws(()=>M.configure(s,'home',advent,{hours:5}));
  assert.throws(()=>M.addPhotos(s,'home',advent,[{id:'bad'}]));

@@ -2,13 +2,19 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.LibraryModel=api;})(globalThis,()=>{
  const screens=['home','lock'];
  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
- const valid=r=>r&&uuid.test(r.id)&&Number.isFinite(r.x)&&Number.isFinite(r.y)&&Number.isFinite(r.z)&&r.z>=.000001&&r.z<=4&&Math.abs(r.x)<=10&&Math.abs(r.y)<=10;
+ const fullCrop=()=>({left:0,top:0,right:1,bottom:1});
+ const validCrop=c=>!!c&&['left','top','right','bottom'].every(k=>Number.isFinite(c[k])&&c[k]>=0&&c[k]<=1)&&c.left<c.right&&c.top<c.bottom;
+ const cropRect=r=>r?.crop===undefined?fullCrop():{left:r.crop.left,top:r.crop.top,right:r.crop.right,bottom:r.crop.bottom};
+ const fillColor=r=>r?.fillColor===undefined?'#000000':r.fillColor.toUpperCase();
+ const isFullCrop=c=>c.left===0&&c.top===0&&c.right===1&&c.bottom===1;
+ const frameData=r=>({x:r.x,y:r.y,z:r.z,crop:cropRect(r),fillColor:fillColor(r)});
+ const valid=r=>r&&uuid.test(r.id)&&Number.isFinite(r.x)&&Number.isFinite(r.y)&&Number.isFinite(r.z)&&r.z>=.000001&&r.z<=4&&Math.abs(r.x)<=10&&Math.abs(r.y)<=10&&(r.crop===undefined||validCrop(r.crop))&&(r.fillColor===undefined||typeof r.fillColor==='string'&&/^#[0-9a-f]{6}$/i.test(r.fillColor));
  const key=(screen,slot)=>screen+'|'+slot;
  const validSlot=s=>typeof s==='string'&&/^(day|period|season):[A-Za-z0-9_]+$/.test(s);
  // V0.13 albums: one or more photos per screen and target, each with its own framing.
  const MODES=['fixed','occurrence','daily','hours'],ORDERS=['sequential','random'],HOURS=[1,2,3,4,6,8,12],MAX_PHOTOS=300;
  const validPid=p=>typeof p==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(p);
- const strip=p=>({id:p.id,x:p.x,y:p.y,z:p.z});
+ const strip=p=>({id:p.id,...frameData(p)});
  function newPid(){return 'p'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);}
  // Days are fixed by default; continuous seasons and periods rotate daily.
  function defaultMode(slot){return String(slot).startsWith('day:')?'fixed':'daily';}
@@ -30,7 +36,7 @@
  // per screen ({pid,id,skip?,lock:{x,y,z},home:{x,y,z}}). Linked and per-screen albums never coexist for a slot.
  const LINKED='both';
  const other=screen=>screen==='lock'?'home':'lock';
- const crop=p=>({x:p.x,y:p.y,z:p.z});
+ const crop=frameData;
  function normalLinked(slot,v){
   if(!v||typeof v!=='object'||!Array.isArray(v.photos))return null;
   const seen=new Set(),photos=[];
@@ -71,6 +77,29 @@
   const source=raw&&typeof raw==='object'?raw:{};
   const versioned=[2,3,4].includes(source.version),old=versioned?source.associations:source;
   const associations={};
+  // A v4 library is already structured. Fail closed instead of silently discarding an invalid entry,
+  // and add the two fields without changing identity, order, settings or unknown existing metadata.
+  if(source.version===4){
+   if(!old||typeof old!=='object'||Array.isArray(old))throw Error('Bibliothèque invalide');
+   for(const [k,a] of Object.entries(old)){
+    const [screen,slot,...rest]=k.split('|');
+    if(rest.length||!validSlot(slot)||![...screens,LINKED].includes(screen)||!Array.isArray(a?.photos)||!a.photos.length||a.photos.length>MAX_PHOTOS)throw Error('Association invalide : '+k);
+    if(screen===LINKED&&screens.some(t=>Object.hasOwn(old,key(t,slot))))throw Error('Association liée contradictoire : '+k);
+    const ids=new Set();
+    const photos=a.photos.map(p=>{
+     if(!p||!validPid(p.pid)||ids.has(p.pid))throw Error('Identifiant de photo invalide : '+k);
+     ids.add(p.pid);
+     if(screen===LINKED){
+      if(!screens.every(t=>valid({id:p.id,...p[t]})))throw Error('Cadrage lié invalide : '+k);
+      return {...p,lock:{...p.lock,...crop(p.lock)},home:{...p.home,...crop(p.home)}};
+     }
+     if(!valid(p))throw Error('Cadrage invalide : '+k);return {...p,...strip(p)};
+    });
+    if(!MODES.includes(a.mode)||!ORDERS.includes(a.order)||!HOURS.includes(a.hours)||a.fixed!==undefined&&!ids.has(a.fixed))throw Error('Réglages d’album invalides : '+k);
+    associations[k]={...a,photos};
+   }
+   return {...source,associations,ui:source.ui&&typeof source.ui==='object'?{...source.ui}:{}};
+  }
   if(old&&typeof old==='object'){
    for(const [k,v] of Object.entries(old)){
     const [screen,slot,...rest]=k.split('|');
@@ -466,17 +495,26 @@
   const out={};
   for(const screen of screens){
    const f=effectiveImage(state,screen,slots,rotation);
-   out[screen]=f?{record:f.record,rule:JSON.stringify([f.slot,f.record.id,f.record.x,f.record.y,f.record.z])}:enabled(state,screen)&&pref(state,'missing')&&slots.length?{record:{pip:true},rule:'pip:v1'}:{record:null,rule:'personal'};
+   out[screen]=f?{record:f.record,rule:imageRule(f.slot,f.record)}:enabled(state,screen)&&pref(state,'missing')&&slots.length?{record:{pip:true},rule:'pip:v1'}:{record:null,rule:'personal'};
   }
   return out;
  }
+ function imageRule(slot,r){
+  const c=cropRect(r),color=fillColor(r),base=[slot,r.id,r.x,r.y,r.z];
+  if(!isFullCrop(c)||color!=='#000000')base.push(c.left,c.top,c.right,c.bottom,color);
+  return JSON.stringify(base);
+ }
  function framing(record,action,W,H,w,h){
-  if(action==='recenter')return {...record,x:0,y:0};
-  if(action==='fill')return {...record,x:0,y:0,z:1};
-  if(action==='fit'&&[W,H,w,h].every(n=>Number.isFinite(n)&&n>0)){
-   const a=W/w,b=H/h;return {...record,x:0,y:0,z:Math.max(MIN_ZOOM,Math.min(a,b)/Math.max(a,b))};
-  }
-  return {...record};
+  const c=cropRect(record);
+  if(![W,H,w,h].every(n=>Number.isFinite(n)&&n>0))return {...record};
+  const base=Math.max(W/w,H/h),cw=(c.right-c.left)*w,ch=(c.bottom-c.top)*h;
+  let z=record.z;
+  if(action==='fit'||action==='fill'){
+   const a=W/cw,b=H/ch;
+   z=Math.min(4,Math.max(MIN_ZOOM,(action==='fit'?Math.min(a,b):Math.max(a,b))/base));
+  }else if(action!=='recenter')return {...record};
+  const clamp=v=>Math.max(-10,Math.min(10,v));
+  return {...record,x:clamp(-(c.left+c.right-1)*w*base*z/(2*W))||0,y:clamp(-(c.top+c.bottom-1)*h*base*z/(2*H))||0,z};
  }
  const periodOrder=['CHRISTMAS_OCTAVE','EASTER_OCTAVE','HOLY_WEEK','DAYS_BEFORE_EPIPHANY','DAYS_FROM_EPIPHANY','EARLY_ORDINARY_TIME','LATE_ORDINARY_TIME','CHRISTMAS_TO_PRESENTATION_OF_THE_LORD','PRESENTATION_OF_THE_LORD_TO_HOLY_THURSDAY'];
  const parents={CHRISTMAS_OCTAVE:'CHRISTMAS_TIME',DAYS_BEFORE_EPIPHANY:'CHRISTMAS_TIME',DAYS_FROM_EPIPHANY:'CHRISTMAS_TIME',EASTER_OCTAVE:'EASTER_TIME',EARLY_ORDINARY_TIME:'ORDINARY_TIME',LATE_ORDINARY_TIME:'ORDINARY_TIME',HOLY_WEEK:'LENT',CHRISTMAS_TO_PRESENTATION_OF_THE_LORD:'CHRISTMAS_TIME',PRESENTATION_OF_THE_LORD_TO_HOLY_THURSDAY:'LENT'};
@@ -546,5 +584,5 @@
   const id=norm(d.sourceCalendar);
   return id==='franceparis'?'Paris':id==='france'?'France':'';
  }
- return {screens,valid,key,migrate,linked,link,isNew,create,unlink,rotationKey,rotationOf,linkRotation,unlinkRotation,otherCrop,put,remove,find,album,addPhotos,updatePhoto,removePhotos,movePhoto,configure,setSkip,broken,fallbackSource,blockSeasons,lockCaption,setLockCaption,withCaption,captionStyle,setCaptionStyle,currentPhoto,rotates,rotateAlbum,rotate,nextDue,liturgicalYear,defaultMode,MODES,ORDERS,HOURS,MAX_PHOTOS,newPid,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor,isTemporal,fallbackSlots,listScrollTarget,beginDrag,moveDrag,effectiveImage,inheritedImage,vespersTime,setVespersTime,contextKeys,realPlan,datedEntries,isCommemoration,notificationDetails};
+ return {screens,valid,validCrop,fullCrop,cropRect,fillColor,frameData,isFullCrop,imageRule,key,migrate,linked,link,isNew,create,unlink,rotationKey,rotationOf,linkRotation,unlinkRotation,otherCrop,put,remove,find,album,addPhotos,updatePhoto,removePhotos,movePhoto,configure,setSkip,broken,fallbackSource,blockSeasons,lockCaption,setLockCaption,withCaption,captionStyle,setCaptionStyle,currentPhoto,rotates,rotateAlbum,rotate,nextDue,liturgicalYear,defaultMode,MODES,ORDERS,HOURS,MAX_PHOTOS,newPid,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor,isTemporal,fallbackSlots,listScrollTarget,beginDrag,moveDrag,effectiveImage,inheritedImage,vespersTime,setVespersTime,contextKeys,realPlan,datedEntries,isCommemoration,notificationDetails};
 });

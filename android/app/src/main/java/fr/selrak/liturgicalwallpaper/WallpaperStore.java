@@ -152,7 +152,9 @@ final class WallpaperStore {
         String id=q.getString("id");if(!imageFile(id).isFile())throw new IOException("Image absente");
         double z=q.getDouble("z"),x=q.getDouble("x"),y=q.getDouble("y");
         if(!Double.isFinite(z)||!Double.isFinite(x)||!Double.isFinite(y)||z<0.000001||z>4||Math.abs(x)>10||Math.abs(y)>10)throw new IOException("Cadrage invalide");
-        return new JSONObject().put("id",id).put("x",x).put("y",y).put("z",z).put("raw",q.optBoolean("raw"));
+        JSONObject result=new JSONObject().put("id",id).put("x",x).put("y",y).put("z",z).put("raw",q.optBoolean("raw"));
+        if(!q.optBoolean("raw")){FramingData.complete(q);result.put("crop",q.getJSONObject("crop")).put("fillColor",q.getString("fillColor"));}
+        return result;
     }
     static JSONObject checkedCaption(JSONObject q){
         if(q==null)return null;
@@ -254,10 +256,15 @@ final class WallpaperStore {
         Bitmap input=null,out=null;
         try{
             input=decode(imageFile(q.getString("id")),8192);out=Bitmap.createBitmap(screenW,screenH,Bitmap.Config.ARGB_8888);
-            Canvas c=new Canvas(out);c.drawColor(Color.BLACK);
+            Canvas c=new Canvas(out);c.drawColor(Color.parseColor(q.getString("fillColor")));
             double scale=Math.max((double)screenW/input.getWidth(),(double)screenH/input.getHeight())*q.getDouble("z");
             double w=input.getWidth()*scale,h=input.getHeight()*scale,cx=screenW*(0.5+q.getDouble("x")),cy=screenH*(0.5+q.getDouble("y"));
-            c.drawBitmap(input,null,new RectF((float)(cx-w/2),(float)(cy-h/2),(float)(cx+w/2),(float)(cy+h/2)),new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG));
+            double left=cx-w/2,top=cy-h/2;JSONObject crop=q.getJSONObject("crop");
+            c.save();
+            if(crop.getDouble("left")!=0||crop.getDouble("top")!=0||crop.getDouble("right")!=1||crop.getDouble("bottom")!=1)
+                c.clipRect((float)(left+w*crop.getDouble("left")),(float)(top+h*crop.getDouble("top")),(float)(left+w*crop.getDouble("right")),(float)(top+h*crop.getDouble("bottom")));
+            c.drawBitmap(input,null,new RectF((float)left,(float)top,(float)(cx+w/2),(float)(cy+h/2)),new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG));
+            c.restore();
             JSONObject caption=q.optJSONObject("caption");
             if(caption!=null)drawCaption(c,out,caption);
             wm.setBitmap(out,new android.graphics.Rect(0,0,screenW,screenH),false,which);
@@ -279,6 +286,16 @@ final class WallpaperStore {
                     boolean pip=requested!=null&&requested.optBoolean("pip");
                     boolean hasCaption=requested!=null&&requested.has("caption");
                     if(!WallpaperRulePolicy.valid(rule,restoring,pip,hasCaption,screen.equals("lock")))throw new IOException("Règle de fond invalide");
+                    if(!restoring&&!pip){
+                        FramingData.complete(requested);
+                        String base=hasCaption?rule.substring(0,rule.indexOf(WallpaperRulePolicy.CAPTION)):rule;
+                        org.json.JSONArray parts=new org.json.JSONArray(base);
+                        JSONObject crop=requested.getJSONObject("crop");
+                        boolean extended=crop.getDouble("left")!=0||crop.getDouble("top")!=0||crop.getDouble("right")!=1||crop.getDouble("bottom")!=1||!requested.getString("fillColor").equalsIgnoreCase("#000000");
+                        if(parts.length()!=(extended?10:5)||!parts.getString(1).equals(requested.getString("id"))||
+                            parts.getDouble(2)!=requested.getDouble("x")||parts.getDouble(3)!=requested.getDouble("y")||parts.getDouble(4)!=requested.getDouble("z"))throw new IOException("Règle de cadrage incohérente");
+                        if(extended&&(parts.getDouble(5)!=crop.getDouble("left")||parts.getDouble(6)!=crop.getDouble("top")||parts.getDouble(7)!=crop.getDouble("right")||parts.getDouble(8)!=crop.getDouble("bottom")||!parts.getString(9).equalsIgnoreCase(requested.getString("fillColor"))))throw new IOException("Règle de rognage incohérente");
+                    }
                     JSONObject caption=null;
                     if(hasCaption){
                         caption=checkedCaption(requested.optJSONObject("caption"));

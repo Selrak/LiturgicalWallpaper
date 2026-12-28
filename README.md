@@ -23,10 +23,11 @@
 | [ROADMAP.md](ROADMAP.md) | Travaux futurs, décisions non implémentées et recettes encore ouvertes. |
 | [CHANGELOG.md](CHANGELOG.md) | Historique des versions, changements essentiels. |
 | [JOURNAL.md](JOURNAL.md) | Décisions datées, tests, recherches et archives intégrales des documents historiques. |
+| [TEST-CADRAGE-ADB.md](android/TEST-CADRAGE-ADB.md) | Recette cadrage, migration et contrôle ADB non destructif. |
 | [AGENTS.md](AGENTS.md) | Règles de travail et de livraison. |
 | [romcal-extensions/README.md](romcal-extensions/README.md) | Sources, corrections liturgiques et contributions envisagées. |
 
-La dernière release publique est V1.0.0 ; le code de développement de `main` est V1.1.1 au 28 décembre 2026.
+La dernière release publique est V1.0.0 ; le code de développement de `main` est V1.2.0 au 28 décembre 2026.
 
 ## Développement
 
