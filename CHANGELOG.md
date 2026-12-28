@@ -6,7 +6,7 @@ Historique synthétique des versions de développement et de la première releas
 
 - L'intitulé liturgique incrusté activé reste visible sur le fond noir « ? » de verrouillage, avec le même style et une empreinte mise à jour ; accueil et fonds personnels inchangés.
 - Correctif de sauvegarde après cadrage initial d'une nouvelle image liturgique : promotion/déduplication transactionnelles, option pleine résolution, blocage temporaire de l'éditeur et nouvel essai possible après échec. Aucun changement de modèle ni de rotation.
-- Tests de non-régression du modèle, du parcours de validation et de la politique native d'empreinte.
+- Tests de non-régression du modèle, du parcours de validation et de la politique native d'empreinte. CI Android signée réussie (114 tests JS, 63 Romcal et contrôles JVM) ; recette physique à faire.
 
 ## V1.1.0 — 26–27 décembre 2026 (développement)
 
