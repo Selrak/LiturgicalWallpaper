@@ -115,7 +115,7 @@ public final class WebImportActivity extends Activity {
         instructions.setTextSize(16);instructions.setTextColor(Color.rgb(242,232,224));
         instructions.setLineSpacing(dp(4),1);
         instructions.setText("Modifiez la recherche ci-dessus et touchez un site, ou collez une adresse HTTPS et touchez Aller.\n\n"
-            +"Ouvrez l’image en grand, puis faites un appui long. Le bouton Images aide à choisir une photo si le site intercepte le geste.\n\n"
+            +"Ouvrez l’image en grand, puis faites un appui long. Le bouton Images aide à choisir une image si le site intercepte le geste.\n\n"
             +"Les mots saisis sont envoyés au moteur choisi. Gallica et Louvre passent par Google Images.");
         welcome.addView(heading);welcome.addView(instructions);
         ScrollView intro=new ScrollView(this);intro.addView(welcome);
@@ -248,7 +248,7 @@ public final class WebImportActivity extends Activity {
                 new AlertDialog.Builder(this).setTitle("Images visibles").setItems(choices,(x,n)->{
                     if(turn==navigation)pick(images.optJSONArray(n).optString(0));
                 }).setNegativeButton("Retour",null).show();
-            }catch(Exception e){hint.setText("Appui long sur la photo pour la sélectionner.");}
+            }catch(Exception e){hint.setText("Appui long sur l’image pour la sélectionner.");}
         });
     }
 

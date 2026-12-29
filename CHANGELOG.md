@@ -2,6 +2,11 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.3.1 — 29 décembre 2026 (développement)
+
+- « Ajouter des images », « Source de l’image » et vocabulaire harmonisé dans les albums, les confirmations, les indications d’accessibilité, les erreurs Android et la documentation.
+- Les sauvegardes gardent leur format et restent compatibles avec les anciennes bibliothèques.
+
 ## V1.3.0 — 29 décembre 2026
 
 - Import depuis le navigateur intégré, un lien ou le partage Android. Conservation facultative des sources et recherche inversée avec Google Lens et TinEye.
@@ -35,7 +40,7 @@ Historique synthétique des versions de développement et de la première releas
 
 ## V1.3.0-web.6 — 29 décembre 2026 (prototype local)
 
-- Recherche visuelle avec une copie de la photo depuis l’album ou l’aperçu Web, y compris quand aucune adresse n’existe. Envoi à Google Lens après confirmation sur les appareils compatibles.
+- Recherche visuelle avec une copie de l’image depuis l’album ou l’aperçu Web, y compris quand aucune adresse n’existe. Envoi à Google Lens après confirmation sur les appareils compatibles.
 - Le partage peut recouvrir les écrans de réglage et de cadrage. La fermeture du dialogue rend l’écran initial. Le remplacement d’un cadrage attend une confirmation après décodage de l’image reçue.
 
 ## V1.3.0-web.5 — prototype local
@@ -103,7 +108,7 @@ Historique synthétique des versions de développement et de la première releas
 
 - Albums multiples, rotation fixe / occurrence / quotidienne / horaire ; état durable réel et simulation isolée, ordre séquentiel ou permutation persistante.
 - Éditeur d'album : sélection, réorganisation, masquage, aperçu courant, gestion d'album inactif ; retouches issues de l'usage.
-- Import ponctuel ADB de la collection historique (33 dossiers, 285 photos), non une fonction d'import général.
+- Import ponctuel ADB de la collection historique (33 dossiers, 285 images), non une fonction d'import général.
 - Antiennes Ô en italique ; glissements du calendrier ; widgets accueil disque et bandeau acceptés. Expérimentation LockStar et intitulé incrusté.
 
 ## V0.12.0–0.12.8 — 16–18 décembre

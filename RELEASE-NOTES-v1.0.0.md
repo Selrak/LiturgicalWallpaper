@@ -8,7 +8,7 @@ Première version publique de **Fond liturgique** : les fonds d'écran du télé
   - Vos fonds personnels sont protégés et remis quand aucun fond liturgique ne s'applique.
 - **Albums** :
   - rotation fixe, à chaque occurrence, quotidienne ou toutes les N heures, dans l'ordre ou au hasard ;
-  - photos masquables ;
+  - images masquables ;
   - un même album peut servir aux deux écrans, avec un cadrage propre à chacun.
 - **Éditeur de cadrage** :
   - repères tracés sur une capture d'écran (horloge, widgets, icônes) pour bien placer l'image ;

@@ -26,7 +26,7 @@ Les liens relatifs inclus dans ces copies ont été conservés à l'identique po
 | §§1–10 | Périmètre initial, correctifs moteur et transfert, premiers builds Romcal/Android, choix techniques et tests. |
 | §§11–21 | Retours V0.1–0.4 ; héritage, fonds personnels, cadrage, livraison et signature permanente. |
 | §§22–31 | Thèmes, couleurs, gestes, présentation des célébrations empêchées, premières vêpres, automatisation, calendrier. |
-| §32 | Décisions albums/rotation, import ponctuel des 285 photos, lien des deux écrans, étapes et tests. |
+| §32 | Décisions albums/rotation, import ponctuel des 285 images, lien des deux écrans, étapes et tests. |
 | §33 | Décisions et propositions pour la Vigile pascale (non implémentée). |
 | §§34–35 | Audit complémentaire du propre de Paris, Louise de Marillac et V0.10.2. |
 | §§36–41 | Éditeur de repères, retrait de la détection native, référence persistante, gestes. |
@@ -80,7 +80,7 @@ Les liens relatifs inclus dans ces copies ont été conservés à l'identique po
 | Cas | Résultat et observations |
 | --- | --- |
 | Migration V1.1.1 → V1.2.0 | **Non testée directement.** Faute d’export juste avant mise à jour, comparaison historique V1.0.0 du 26/12 et V1.2.0 du 28/12. Après ajout des valeurs par défaut, 45 associations communes sur 47, 153 entrées, 287 cadrages et 150 fichiers identiques dont les deux références. Deux associations de Noël ont disparu et deux célébrations ont reçu une association liée. Les exports seuls ne permettent pas d’en attribuer la cause. |
-| C1 | **OK.** Sainte Agnès, sans photo sur les deux écrans. Mire 1000 × 800 sélectionnée dans Fichiers. Vue entière, cadre écran en tirets et quatre poignées de coin et quatre de côté visibles. |
+| C1 | **OK.** Sainte Agnès, sans image sur les deux écrans. Mire 1000 × 800 sélectionnée dans Fichiers. Vue entière, cadre écran en tirets et quatre poignées de coin et quatre de côté visibles. |
 | C2 | **Partiel.** Grille et voile pendant le geste, côté opposé stable, déplacement par le centre et coin poussé au-delà des limites sans inversion. Retour continu au cours du même geste à contrôler. |
 | C3 | **Partiel.** Retour à la composition précédente, noir hors cadre, bord entièrement masqué sans poignée, commande flottante indépendante et reprise dans la vue dédiée. Milieu du segment visible à mesurer. |
 | C4 | **Partiel.** Recentrer, Ajuster, Remplir, réinitialisation du rognage, annulation et rétablissement utilisés. Abandon de l’import puis nouvelle sélection. Abandon d’une modification puis relecture du rognage enregistré. Après validation, aperçu et fond d’accueil concordants sans grille ni repères incrustés. Décalage de l’accueil seul dans l’album lié, reprise du verrouillage, deux miniatures concordantes après fermeture et relance de l’activité. Les deux cases Utiliser ont retrouvé leur état initial. Fonds personnels hors export, état interne non vérifié. |
@@ -107,7 +107,7 @@ Après la recette S25, correction sur main de l’en-tête figé à V1.1.0. Il l
 
 ## 28 décembre 2026 — V1.2.2, priorité des lignes d’aimantation
 
-- Le canevas des repères recouvrait les traits peints sur celui de la photo en V1.2.1. Les traits passent désormais en dernier sur le calque transparent commun. Test de régression sur l’ordre de dessin, l’effacement et les cas repères masqués et rognage dédié.
+- Le canevas des repères recouvrait les traits peints sur celui de l’image en V1.2.1. Les traits passent désormais en dernier sur le calque transparent commun. Test de régression sur l’ordre de dessin, l’effacement et les cas repères masqués et rognage dédié.
 - Contrôle Canvas synthétique (1080 × 2340). Médiane or, cœur de bord jaune clair et frontière interne au-dessus des rectangles. Après relâchement, les pixels des repères sont identiques avec rastérisation stable. Lors du premier essai, les lectures successives du canevas ont donné des différences d’anticrénelage. Les comparaisons après préchauffage et en rendu logiciel ont chacune donné zéro différence.
 - Workflow local V1.2.2 (45) réussi : 9 tests du transformateur, 63 Romcal, 129 JS, 5 Python et contrôles JVM, assemblage, lint et signature vérifiée avec le certificat épinglé. Mise à jour ADB du Galaxy S25 (Android 17, One UI 9) après abandon du brouillon autorisé. SHA-256 de l’APK installé identique au fichier local. En-tête et Préférences → À propos vérifiés à 1.2.2.
 - Saints Innocents, accueil, aimant et repères activés, glissements horizontal et vertical. Sur les captures ADB, des pixels blancs du contour deviennent or (#ffdf00) pendant l’aimantation aux croisements des deux médianes avec les repères (14 pixels contrôlés à y=1170 et 11 à x=540). Bords lumineux haut et bas visibles. Disparition des lignes au relâchement. Après annulation des essais, fermeture et réouverture, les pixels de l’éditeur sont identiques à ceux du départ. Délai de veille rétabli et vérifié à 60 s.
@@ -116,7 +116,7 @@ Après la recette S25, correction sur main de l’en-tête figé à V1.1.0. Il l
 
 - Cause : la classe `iconBtn` imposait un remplissage nul avec `!important`, ce qui annulait la règle propre au bouton. Les libellés de la barre inférieure partagent désormais un espacement interne de 10 px en hauteur et 12 px sur les côtés, avec une hauteur minimale de 46 px. Suppression des exceptions de taille et de visibilité de `cropDone`. Test de régression sur les boutons SVG et le libellé de fin de rognage.
 - Vérification locale du HTML et du CSS sous Chrome de 240 à 600 px, six largeurs. Deux lignes à 240 et 280 px, une ligne aux quatre autres largeurs, texte entièrement visible dans les six cas. Workflow local réussi : 9 tests du transformateur, 63 Romcal, 130 JS, 5 Python et contrôles JVM, compilation, lint, certificat unique conforme et installation ADB.
-- Galaxy S25, Android 17, One UI 9. Abandon du brouillon autorisé avant la mise à jour. Version 1.2.3 (46) confirmée par Android, en-tête et Préférences → À propos. SHA-256 du paquet installé identique au fichier signé local. Sur l’album de verrouillage Notre-Dame de Lorette, marge visible des deux côtés et retour au cadrage par appui sur la partie gauche du bouton. Aucune validation de photo durant l’essai. Délai de veille vérifié à 60 secondes. Retour de Charles sur l’espacement : **OK**, aucune remarque.
+- Galaxy S25, Android 17, One UI 9. Abandon du brouillon autorisé avant la mise à jour. Version 1.2.3 (46) confirmée par Android, en-tête et Préférences → À propos. SHA-256 du paquet installé identique au fichier signé local. Sur l’album de verrouillage Notre-Dame de Lorette, marge visible des deux côtés et retour au cadrage par appui sur la partie gauche du bouton. Aucune validation d’image durant l’essai. Délai de veille vérifié à 60 secondes. Retour de Charles sur l’espacement : **OK**, aucune remarque.
 
 ## Prototype d’import Web
 
@@ -130,7 +130,7 @@ Après la recette S25, correction sur main de l’en-tête figé à V1.1.0. Il l
 | Sources et recherche inversée | La première boîte Android masquait la liste des services quand le texte était affiché et perdait la page en ouvrant le fichier direct. Corrigé. V1.3.0-web.3 : sur le S25 les deux services sont visibles, aucune adresse envoyée pendant l’essai. Lien partagé depuis Android, page Commons puis fichier original. Les deux adresses figurent dans la confirmation, cadrage contrôlé et annulé. Tests de conservation des liens côté modèle. Envoi à un fournisseur et sauvegarde physique des liens à vérifier. |
 | Corbeille | V1.3.0-web.1, import local de la mire seule dans Saint Blaise, vide aux deux écrans. Enregistrement réussi mais aucune question de corbeille dans ce parcours Fichiers. Extension de la reconnaissance des URI locales aux lignes de fichiers/téléchargements et documents du stockage principal. En V1.3.0-web.3, mire sélectionnée à nouveau et annulation avant enregistrement. La seconde validation a été bloquée par le contrôle automatique du geste. Saint Blaise vérifié vide, retour à Notre-Dame de Lorette, fichier original de mire intact dans Download. Aucune mise à la corbeille exécutée. |
 | Publication locale | V1.3.0-web.3 (49) : workflow local réussi, 9 tests du transformateur, 63 Romcal, 135 JS, 5 Python et contrôles JVM, assemblage, lint, signature unique conforme. Mise à jour ADB S25 réussie. Empreinte du fichier signé identique à celle du paquet installé. En-tête et Préférences → À propos concordants. Délai de veille initial de 60 s rétabli. |
-| Outil indépendant | Export et dossier synthétiques sur Mac. Quatre fichiers, deux propositions (identique et recompression réduite), une autre image écartée, un fichier illisible compté. Échappement HTML et intégrité des fichiers contrôlés. Aucun inventaire des photos privées du S25. |
+| Outil indépendant | Export et dossier synthétiques sur Mac. Quatre fichiers, deux propositions (identique et recompression réduite), une autre image écartée, un fichier illisible compté. Échappement HTML et intégrité des fichiers contrôlés. Aucun inventaire des images privées du S25. |
 
 Les contrôles restant à faire figurent dans la [feuille de route](ROADMAP.md#recette-de-limport-web). Aucun résultat de recherche n’est attribué à un service qui n’a pas été interrogé.
 
@@ -147,7 +147,7 @@ Les contrôles restant à faire figurent dans la [feuille de route](ROADMAP.md#r
 
 Le groupe « Fonds liturgiques » de la Galerie Samsung correspond à 33 dossiers publics sous DCIM, indépendants du dossier homonyme écarté le 18 décembre. Voir la [recette historique](docs/archive/SPEC-2026-12-28.md#L359). Le manifeste de l’import et les sources de travail privées permettent de comparer les empreintes des fichiers présents au moment de la revue. Les 182 fichiers contrôlés par SHA-256 sur le téléphone en lecture seule correspondent au même emplacement et au même contenu que les sources du Mac. Comparaison avec la sauvegarde du 26 décembre, distincte de l’état courant. 132 copies identiques (130 empreintes distinctes), 46 captures de référence identifiées par le manifeste, 4 ressemblances à contrôler. Les sept résultats de Download sont distincts. Rapport privé, aucune commande de nettoyage.
 
-V1.3.0-web.6 (52), 29 décembre. Vérification sur S25 de la déclaration d’une activité Lens dans les cibles de partage JPEG. Partage sur tous les panneaux locaux avec priorité de retour pour le cadreur, protection du brouillon et choix de provenance. 140 tests JS, contrôles JVM, 5 tests Python, 9 tests du transformateur, 63 Romcal, lint, compilation, signature conforme et mise à jour ADB sur S25. Le SHA-256 de l’APK installé correspond au fichier livré. Les deux mentions de version utilisent Native.appVersion. Aucune photo de la collection n’a été envoyée à un service externe.
+V1.3.0-web.6 (52), 29 décembre. Vérification sur S25 de la déclaration d’une activité Lens dans les cibles de partage JPEG. Partage sur tous les panneaux locaux avec priorité de retour pour le cadreur, protection du brouillon et choix de provenance. 140 tests JS, contrôles JVM, 5 tests Python, 9 tests du transformateur, 63 Romcal, lint, compilation, signature conforme et mise à jour ADB sur S25. Le SHA-256 de l’APK installé correspond au fichier livré. Les deux mentions de version utilisent Native.appVersion. Aucune image de la collection n’a été envoyée à un service externe.
 
 
 ### Cadrage Web et recherche par fichier
@@ -199,6 +199,12 @@ Charles valide sur le Galaxy S25 en V1.3.0-web.11 tous les modes depuis « Plus 
 La V1.3.0 (58) reprend les changements de la branche Web depuis la V1.2.0 de main. Le bouton de recherche inversée reprend la règle de « Cadrer ». Un test vérifie l’état initial et la transition entre zéro, une, deux, une puis zéro image sélectionnée.
 
 Compilation locale, lint et tests réussis, dont 145 tests JavaScript Android, 9 tests de transformation, 63 tests Romcal, tests JVM et 5 tests Python. Signature vérifiée avec le certificat unique épinglé. Mise à jour du S25 par ADB depuis web.11. Le gestionnaire de paquets indique 1.3.0 (58) et l’empreinte SHA-256 du paquet installé correspond à l’APK signé. Le code de l’en-tête et de la fenêtre À propos extrait de l’APK a été exécuté avec la version du paquet. Le contrôle a donné « V1.3.0 » et « Version 1.3.0 ». Le téléphone était verrouillé, le rendu du bouton sur cette version reste à observer lors de l’usage.
+
+## 29 décembre 2026 — V1.3.1, vocabulaire des images
+
+« Image » couvre les œuvres, les reproductions et les images personnelles. Harmonisation des libellés, messages natifs et Web, textes accessibles, outil de revue et documentation active. Les noms des sélecteurs, la clé de liste des albums, les contrats d’import et les archives sont conservés. Le test d’album vérifie la relecture du format existant et les erreurs de sélection.
+
+Compilation locale, lint et signature vérifiée avec le certificat épinglé, 146 tests JavaScript Android, 63 tests Romcal et contrôles JVM et Python réussis. APK intermédiaire conservé sur le Mac. Charles souhaite intégrer l’essai d’une minute dans la même livraison publique et effectuer lui-même tous les essais sur le téléphone. La V1.3.1 reste une étape de développement.
 
 ## Convention d'ajout au journal
 

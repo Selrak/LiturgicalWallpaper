@@ -164,10 +164,10 @@ $('webOrigin').onclick=()=>{
    if(confirm('Envoyer cette image à '+to+' ?'))Native.searchCopy(p.id,lens);
   }]);
  }
- if(links.length)actions.push(['Retirer les liens de cette photo',()=>{
+ if(links.length)actions.push(['Retirer les liens de cette image',()=>{
   if(!confirm('Oublier les sources de cette entrée ?'))return;
   albumCommit(M.updatePhoto(state,menu.screen,menu.slot,p.pid,{...p,sources:[]}),'Liens retirés.');
  }]);
- webPrompt('Source de la photo',links.map(s=>s.url).join('\n')+(url?'':'\nRecherche par fichier depuis la copie de l’album.'),actions);
+ webPrompt('Source de l’image',links.map(s=>s.url).join('\n')+(url?'':'\nRecherche par fichier depuis la copie de l’album.'),actions);
 };
 Native.shareReady();

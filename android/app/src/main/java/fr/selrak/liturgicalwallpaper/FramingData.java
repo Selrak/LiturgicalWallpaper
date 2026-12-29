@@ -52,12 +52,12 @@ final class FramingData {
             }
             for(int i=0;i<photos.length();i++){
                 JSONObject p=photos.getJSONObject(i);id(p);
-                if(version==4&&(!p.getString("pid").matches("[A-Za-z0-9_-]{1,40}")||!pids.add(p.getString("pid"))))throw new IOException("Identifiant de photo invalide");
+                if(version==4&&(!p.getString("pid").matches("[A-Za-z0-9_-]{1,40}")||!pids.add(p.getString("pid"))))throw new IOException("Identifiant d’image invalide");
                 if(key.startsWith("both|")&&version==4){
                     complete(p.getJSONObject("home"));complete(p.getJSONObject("lock"));
                 }else complete(p);
             }
-            if(version==4&&album.has("fixed")&&!pids.contains(album.getString("fixed")))throw new IOException("Photo fixe invalide");
+            if(version==4&&album.has("fixed")&&!pids.contains(album.getString("fixed")))throw new IOException("Image fixe invalide");
         }
         // Avoid gratuitous preference writes and preserve the original serialization when unchanged.
         String result=root.toString();

@@ -512,7 +512,7 @@ function showBadges(el,album){
  const many=!!album&&album.photos.length>1;el.hidden=!many;el.replaceChildren();if(!many)return;
  const parts=['album'];if(album.mode!=='fixed'){parts.push(album.mode);if(album.order==='random')parts.push('random');}
  for(const p of parts){const s=document.createElement('span');s.innerHTML=badgeIcons[p];el.append(s.firstChild);if(p==='hours'){const b=document.createElement('b');b.textContent=album.hours+'h';el.append(b);}}
- el.setAttribute('aria-label','Album de '+album.photos.length+' photos');
+ el.setAttribute('aria-label','Album de '+album.photos.length+' images');
 }
 function previewAvailability(screen,cap){
  const slot=slotKey();
@@ -535,7 +535,7 @@ function renderPreviews(){
   $(screen+'Empty').hidden=!!r;
   if(r){const i=new Image();i.onload=()=>{if(turn===renderEpoch)paint(c,i,r)};i.onerror=()=>{if(turn===renderEpoch){$(screen+'Empty').hidden=false;$(screen+'Empty').textContent='Image indisponible';}};i.src='/image/'+r.id;}else $(screen+'Empty').textContent='Aucun';
   const effective=M.effectiveImage(state,screen,chain());
-  $(screen+'Effective').textContent=(broken?'⚠ Album inactif (toutes les photos masquées) · ':'')+(inheritedFor(screen)?.broken?'⚠ Repli « '+slotName(inheritedFor(screen).slot)+' » inactif (toutes les photos masquées) · ':'')+(!M.enabled(state,screen)?'Désactivé · fond personnel':effective?(effective.slot===slot?'Image propre':'Fond de repli : '+slotName(effective.slot)):M.pref(state,'missing')&&slot?'Fond manquant · PIP':'Fond personnel');
+  $(screen+'Effective').textContent=(broken?'⚠ Album inactif (toutes les images masquées) · ':'')+(inheritedFor(screen)?.broken?'⚠ Repli « '+slotName(inheritedFor(screen).slot)+' » inactif (toutes les images masquées) · ':'')+(!M.enabled(state,screen)?'Désactivé · fond personnel':effective?(effective.slot===slot?'Image propre':'Fond de repli : '+slotName(effective.slot)):M.pref(state,'missing')&&slot?'Fond manquant · PIP':'Fond personnel');
   const fallback=inheritedFor(screen),fc=$('fallback'+cap+'Canvas'),empty=$('fallback'+cap+'Empty');
   $('fallback'+cap).hidden=!fallback;showBadges($('fallback'+cap+'Badges'),fallback?.album);$('fallback'+cap+'Warning').hidden=!fallback?.broken;
   empty.hidden=true;fc.width=240;fc.height=Math.round(240*sh/sw);paint(fc,null,null);
@@ -618,7 +618,7 @@ function renderAlbum(){
  $('albumHours').hidden=$('albumHoursLabel').hidden=album.mode!=='hours';
  $('albumOrder').hidden=$('albumOrderLabel').hidden=album.mode==='fixed';
  const current=M.currentPhoto(album,M.rotationOf(rotation,state,d.screen,d.slot));
- $('albumInfo').textContent=M.broken(album)?'⚠ Toutes les photos sont masquées : l’album est inactif. Le fond de repli, le PIP ou le fond personnel s’applique à sa place.':many&&album.mode!=='fixed'?'La rotation réelle avance seulement aux échéances d’Aujourd’hui ; les simulations montrent la photo en cours. Les photos masquées restent dans l’album mais sont sautées.':'';
+ $('albumInfo').textContent=M.broken(album)?'⚠ Toutes les images sont masquées : l’album est inactif. Le fond de repli, le PIP ou le fond personnel s’applique à sa place.':many&&album.mode!=='fixed'?'La rotation réelle avance seulement aux échéances d’Aujourd’hui ; les simulations montrent l’image en cours. Les images masquées restent dans l’album mais sont sautées.':'';
  $('albumInfo').classList.toggle('albumError',M.broken(album));
  const list=document.createDocumentFragment();
  for(const [n,p] of album.photos.entries()){
@@ -640,7 +640,7 @@ function refreshAlbumState(){
  for(const item of $('albumGrid').querySelectorAll('.albumItem')){const on=albumSelection.has(item.dataset.pid);item.classList.toggle('selected',on);item.setAttribute('aria-selected',String(on));}
  $('albumGrid').classList.toggle('multi',albumMulti);
  $('albumMultiBar').hidden=!albumMulti;$('albumCount').textContent=albumSelection.size+' sélectionnée'+(albumSelection.size>1?'s':'');
- $('albumHint').textContent=albumMulti?'Toucher : cocher ou décocher. Appui long puis glisser : réordonner.':'Toucher : sélectionner une photo. Appui long : sélection multiple. Appui long puis glisser : réordonner.';
+ $('albumHint').textContent=albumMulti?'Toucher : cocher ou décocher. Appui long puis glisser : réordonner.':'Toucher : sélectionner une image. Appui long : sélection multiple. Appui long puis glisser : réordonner.';
  for(const id of [...albumSelection])if(!album.photos.some(p=>p.pid===id))albumSelection.delete(id);
  $('albumFrame').disabled=albumSelection.size!==1;$('albumRemove').disabled=!albumSelection.size;
  $('albumFixed').hidden=album.mode!=='fixed'||!many;$('albumFixed').disabled=albumSelection.size!==1;
@@ -662,7 +662,7 @@ function choose(title,text,options){
 const modeWords={fixed:'fixe',occurrence:'à chaque occurrence',daily:'quotidienne'};
 function rotationWords(screen,slot){
  const a=M.album(state,screen,slot),cur=M.currentPhoto(a,M.rotationOf(rotation,state,screen,slot));
- return (a.mode==='hours'?'toutes les '+a.hours+' h':modeWords[a.mode])+(a.order==='random'?', aléatoire':'')+', photo '+(a.photos.findIndex(p=>p.pid===cur?.pid)+1)+'/'+a.photos.length;
+ return (a.mode==='hours'?'toutes les '+a.hours+' h':modeWords[a.mode])+(a.order==='random'?', aléatoire':'')+', image '+(a.photos.findIndex(p=>p.pid===cur?.pid)+1)+'/'+a.photos.length;
 }
 // What a screen shows when the album of this slot is not there: the next album down the chain.
 function inheritedWords(screen,slot){
@@ -683,11 +683,11 @@ async function toggleLink(on){
   }else{
    const rl=M.rotates(M.album(state,'lock',slot)),rh=M.rotates(M.album(state,'home',slot));
    if(rl&&rh){
-    primary=await choose('Lier les albums','Lier ces albums les réunit en un seul : aucune photo n’est perdue. Leurs rotations seront liées elles aussi. Quelle rotation garder ?',[['lock','Celle du verrouillage ('+rotationWords('lock',slot)+')'],['home','Celle de l’accueil ('+rotationWords('home',slot)+')']]);
+    primary=await choose('Lier les albums','Lier ces albums les réunit en un seul : aucune image n’est perdue. Leurs rotations seront liées elles aussi. Quelle rotation garder ?',[['lock','Celle du verrouillage ('+rotationWords('lock',slot)+')'],['home','Celle de l’accueil ('+rotationWords('home',slot)+')']]);
     if(!primary||menu!==d){renderAlbum();return;}
    }else{
     primary=rh&&!rl?'home':rl&&!rh?'lock':d.screen;
-    if(!confirm('Lier ces albums les réunit en un seul : aucune photo n’est perdue. Les réglages de rotation de l’écran '+screenWord[primary]+' sont conservés.')){renderAlbum();return;}
+    if(!confirm('Lier ces albums les réunit en un seul : aucune image n’est perdue. Les réglages de rotation de l’écran '+screenWord[primary]+' sont conservés.')){renderAlbum();return;}
    }
   }
   next=M.link(state,slot,primary);rot=M.linkRotation(rotation,slot,primary);
@@ -712,7 +712,7 @@ const skipIcon='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width=
 $('albumSkip').addEventListener('click',()=>{
  const d=menu,album=d&&M.album(state,d.screen,d.slot);if(!album||!albumSelection.size)return;
  const chosen=album.photos.filter(p=>albumSelection.has(p.pid)),skip=!chosen.every(p=>p.skip);
- albumCommit(M.setSkip(state,d.screen,d.slot,[...albumSelection],skip),skip?'Photo'+(chosen.length>1?'s':'')+' masquée'+(chosen.length>1?'s':'')+' dans la rotation.':'Photo'+(chosen.length>1?'s':'')+' de nouveau montrée'+(chosen.length>1?'s':'')+' dans la rotation.');
+ albumCommit(M.setSkip(state,d.screen,d.slot,[...albumSelection],skip),skip?'Image'+(chosen.length>1?'s':'')+' masquée'+(chosen.length>1?'s':'')+' dans la rotation.':'Image'+(chosen.length>1?'s':'')+' de nouveau montrée'+(chosen.length>1?'s':'')+' dans la rotation.');
 });
 for(const id of ['albumMode','albumHours','albumOrder'])$(id).addEventListener('change',()=>{
  const d=menu;if(!d)return;
@@ -732,9 +732,9 @@ $('albumRemove').addEventListener('click',()=>{
  const every=albumSelection.size>=album.photos.length;
  const shared=d.slot!==slotKey()?' Les autres célébrations utilisant ce fond de repli seront aussi affectées.':'';
  const both=M.linked(state,d.slot);
- if(!confirm((every?'Supprimer toutes les photos ? L’album sera supprimé'+(both?' des deux écrans':'')+' et le fond de repli, le PIP ou le fond personnel sera utilisé.':'Supprimer '+albumSelection.size+' photo'+(albumSelection.size>1?'s':'')+' de l’album'+(both?' (sur les deux écrans)':'')+' ?')+shared+' Les fichiers d’origine dans la Galerie, s’ils existent, sont conservés.'))return;
+ if(!confirm((every?'Supprimer toutes les images ? L’album sera supprimé'+(both?' des deux écrans':'')+' et le fond de repli, le PIP ou le fond personnel sera utilisé.':'Supprimer '+albumSelection.size+' image'+(albumSelection.size>1?'s':'')+' de l’album'+(both?' (sur les deux écrans)':'')+' ?')+shared+' Les fichiers d’origine dans la Galerie, s’ils existent, sont conservés.'))return;
  const plural=albumSelection.size>1?'s':'',next=M.removePhotos(state,d.screen,d.slot,[...albumSelection]);albumSelection=new Set();
- albumCommit(next,'Photo'+plural+' supprimée'+plural+'. Fichiers d’origine conservés.');
+ albumCommit(next,'Image'+plural+' supprimée'+plural+'. Fichiers d’origine conservés.');
 });
 const albumGrid=$('albumGrid');
 function albumIndexAt(x,y){
@@ -1132,7 +1132,8 @@ window.onImportSaved=payload=>{
  const work=endImport();if(!work)return;state=JSON.parse(payload);thumbCache.clear();
  if(work.editor){if(draft)draft.fresh=false;framingSaved();return;}
  if(!menu)openAlbum(work.dest);else renderAlbum();
- $('albumStatus').textContent=work.ids.length+' photos ajoutées.';status(work.ids.length+' photos ajoutées.');
+ const message=work.ids.length===1?'1 image ajoutée.':work.ids.length+' images ajoutées.';
+ $('albumStatus').textContent=message;status(message);
 };
 window.onImportFailed=error=>{
  const work=endImport();if(!work)return;
@@ -1156,7 +1157,7 @@ window.onNativeError=e=>{pending=null;applying=false;queuedPlan=false;setBusy(fa
 window.onNativeApplied=s=>{applying=false;setBusy(false);status(s);Native.syncPersonal();if(queuedPlan){queuedPlan=false;applyEffective(!!menu);}};
 function remove(screen,slot=slotKey()){
  const a=busy?null:M.album(state,screen,slot);if(!a)return;
- const n=a.photos.length,what=n>1?'cet album ('+n+' photos)':'cette image',both=M.linked(state,slot)?' des deux écrans':'';
+ const n=a.photos.length,what=n>1?'cet album ('+n+' images)':'cette image',both=M.linked(state,slot)?' des deux écrans':'';
  const prompt=(slot===slotKey()?'Supprimer '+what+both+' ? Le fond de repli, le PIP ou le fond personnel sera utilisé.':'Supprimer l’album source « '+slotName(slot)+' »'+both+' ? Les autres célébrations utilisant ce fond de repli seront aussi affectées.')+' Les fichiers d’origine dans la Galerie, s’ils existent, sont conservés.';
  if(confirm(prompt)&&commit(M.remove(state,screen,slot))){renderPreviews();status('Album supprimé. Fichiers d’origine conservés.');applyEffective();}
 }

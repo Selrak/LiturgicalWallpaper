@@ -88,7 +88,7 @@
    let pid=p.pid;while(used.has(pid))pid+='_';used.add(pid);
    const q={pid,id:p.id,...provenanceLinks(p),lock:crop(p),home:crop(p)};if(p.skip)q.skip=true;photos.push(q);
   }
-  if(photos.length>MAX_PHOTOS)throw Error('Album limité à '+MAX_PHOTOS+' photos');
+  if(photos.length>MAX_PHOTOS)throw Error('Album limité à '+MAX_PHOTOS+' images');
   const {photos:_,...settings}=a;return {...settings,photos};
  }
  const sameImages=(a,b)=>a.photos.length===b.photos.length&&JSON.stringify(a.photos.map(p=>p.id).sort())===JSON.stringify(b.photos.map(p=>p.id).sort());
@@ -106,7 +106,7 @@
     if(screen===LINKED&&screens.some(t=>Object.hasOwn(old,key(t,slot))))throw Error('Association liée contradictoire : '+k);
     const ids=new Set();
     const photos=a.photos.map(p=>{
-     if(!p||!validPid(p.pid)||ids.has(p.pid))throw Error('Identifiant de photo invalide : '+k);
+     if(!p||!validPid(p.pid)||ids.has(p.pid))throw Error('Identifiant d’image invalide : '+k);
      ids.add(p.pid);
      if(screen===LINKED){
       if(!screens.every(t=>valid({id:p.id,...p[t]})))throw Error('Cadrage lié invalide : '+k);
@@ -211,7 +211,7 @@
  function addPhotos(state,screen,slot,records,makePid=newPid){
   if(!records.length||!records.every(valid))throw Error('Image invalide');
   const old=album(state,screen,slot)||blank(slot);
-  if(old.photos.length+records.length>MAX_PHOTOS)throw Error('Album limité à '+MAX_PHOTOS+' photos');
+  if(old.photos.length+records.length>MAX_PHOTOS)throw Error('Album limité à '+MAX_PHOTOS+' images');
   const used=new Set(old.photos.map(p=>p.pid));
   const added=records.map(r=>{let pid=makePid();while(used.has(pid))pid=makePid();used.add(pid);return {pid,...strip(r)};});
   return withAlbum(state,screen,slot,{...old,photos:[...old.photos,...added]});
@@ -226,7 +226,7 @@
  }
  function updatePhoto(state,screen,slot,pid,record){
   const old=album(state,screen,slot);
-  if(!old||!valid(record)||!old.photos.some(p=>p.pid===pid))throw Error('Photo introuvable');
+  if(!old||!valid(record)||!old.photos.some(p=>p.pid===pid))throw Error('Image introuvable');
   return withAlbum(state,screen,slot,{...old,photos:old.photos.map(p=>p.pid===pid?replacePhoto(p,record):p)});
  }
  // An ignored photo stays in the album but the rotation skips it.
@@ -254,7 +254,7 @@
   if(settings.mode!==undefined){if(!MODES.includes(settings.mode))throw Error('Mode invalide');next.mode=settings.mode;}
   if(settings.order!==undefined){if(!ORDERS.includes(settings.order))throw Error('Ordre invalide');next.order=settings.order;}
   if(settings.hours!==undefined){if(!HOURS.includes(settings.hours))throw Error('Intervalle invalide');next.hours=settings.hours;}
-  if(settings.fixed!==undefined){if(!old.photos.some(p=>p.pid===settings.fixed))throw Error('Photo introuvable');next.fixed=settings.fixed;}
+  if(settings.fixed!==undefined){if(!old.photos.some(p=>p.pid===settings.fixed))throw Error('Image introuvable');next.fixed=settings.fixed;}
   return withAlbum(state,screen,slot,next);
  }
  function remove(state,screen,slot){const a={...state.associations};if(a[key(LINKED,slot)])delete a[key(LINKED,slot)];else delete a[key(screen,slot)];return {...state,associations:a};}

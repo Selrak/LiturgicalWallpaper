@@ -27,6 +27,17 @@ test('migration keeps every single-image association, original and framing',()=>
  assert.equal(M.plan(s,[wed,advent]).home.rule,JSON.stringify([advent,id(1),.1,-.2,.5]));
 });
 
+test('album messages use image and serialized libraries keep the photos key',()=>{
+ const library=JSON.parse(JSON.stringify(albumOf(advent,2)));
+ const album=library.associations['home|season:ADVENT'];
+ assert.equal(album.photos.length,2);
+ const restored=M.migrate(library);
+ assert.deepEqual(restored.associations['home|season:ADVENT'].photos,album.photos);
+ assert.throws(()=>M.updatePhoto(restored,'home',advent,'missing',photo(3)),/Image introuvable/);
+ album.photos[1].pid=album.photos[0].pid;
+ assert.throws(()=>M.migrate(library),/Identifiant d’image invalide/);
+});
+
 test('empty album equals no association; last photo removed deletes it',()=>{
  let s=albumOf(advent,2);const pids=s.associations['home|season:ADVENT'].photos.map(p=>p.pid);
  s=M.removePhotos(s,'home',advent,pids);

@@ -7,15 +7,15 @@ L’outil [revoir_originaux.py](revoir_originaux.py) se lance une fois sur le Ma
 Depuis la racine du dépôt, avec Python 3.10+ et Pillow (bibliothèque de lecture des images) :
 
 ```sh
-python3 -m venv work/revue-photos
-work/revue-photos/bin/python -m pip install 'Pillow>=11.3'
+python3 -m venv work/revue-images
+work/revue-images/bin/python -m pip install 'Pillow>=11.3'
 adb devices -l
 ```
 
 Dans Fond liturgique → Préférences → Sauvegarde, exporter un ZIP sur le téléphone et le copier sur le Mac. Remplacer le chemin d’exemple et le numéro de série par ceux de la sauvegarde et du téléphone en ligne.
 
 ```sh
-work/revue-photos/bin/python scripts/revoir_originaux.py ~/Downloads/sauvegarde.zip \
+work/revue-images/bin/python scripts/revoir_originaux.py ~/Downloads/sauvegarde.zip \
   --serial NUMERO_ADB --folder Download --folder Pictures/Fonds \
   --output ~/Documents/revue-fonds.html
 ```
@@ -25,7 +25,7 @@ Pour commencer par les seuls téléchargements, omettre les deux options `--fold
 Pour travailler sans téléphone sur un dossier déjà copié sur le Mac :
 
 ```sh
-work/revue-photos/bin/python scripts/revoir_originaux.py ~/Downloads/sauvegarde.zip \
+work/revue-images/bin/python scripts/revoir_originaux.py ~/Downloads/sauvegarde.zip \
   --local ~/Downloads/Fonds --output ~/Documents/revue-locale.html
 ```
 
@@ -38,5 +38,5 @@ Vérifier la définition, les sauvegardes et les autres usages. Un fichier optim
 Test local sur images synthétiques, sans accès ADB :
 
 ```sh
-work/revue-photos/bin/python -B scripts/test_revoir_originaux.py
+work/revue-images/bin/python -B scripts/test_revoir_originaux.py
 ```

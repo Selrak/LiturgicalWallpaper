@@ -140,7 +140,7 @@ def figure(pic, label):
 def report(opts):
     library = list(reference_images(opts.backup))
     if not library:
-        raise ValueError('Sauvegarde sans photo liturgique')
+        raise ValueError('Sauvegarde sans image liturgique')
     count = errors = found = 0
     seen = set()
     with opts.output.open('x', encoding='utf-8') as out:

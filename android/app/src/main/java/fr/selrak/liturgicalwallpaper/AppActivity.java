@@ -336,7 +336,7 @@ public class AppActivity extends Activity {
             });
         }
         @JavascriptInterface public void browsePhoto(String id,boolean tineye,String title){
-            if(id==null||!id.matches(BackupFormat.UUID)){emit("onWebError","Photo invalide.");return;}
+            if(id==null||!id.matches(BackupFormat.UUID)){emit("onWebError","Image invalide.");return;}
             worker.execute(()->{
                 try{
                     Bitmap copy;
