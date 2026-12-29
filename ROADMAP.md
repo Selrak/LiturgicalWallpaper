@@ -24,7 +24,7 @@ L'ancienne spécification et l'ancienne feuille de route sont conservées à l'i
 
 ## Cadrage — évolutions différées et recette
 
-Les points rognage non destructif, magnétisme géométrique et détection de frontières (anciens §§48.2, 48.4, 48.5) sont implémentés en V1.2.0 ; leur comportement et contrats actuels sont dans SPEC.MD et ARCHITECTURE.md. Restent les outils de couleur §48.3 et la recette/correction des paramètres indiqués ci-dessous. Le cahier des charges d'origine reste dans l'archive historique §48.
+Les points rognage non destructif, magnétisme géométrique et détection de frontières (anciens §§48.2, 48.4, 48.5) sont implémentés en V1.2.0 ; leur comportement et contrats actuels sont dans SPEC.MD et ARCHITECTURE.md. Restent les repères automatiques à étudier, les outils de couleur §48.3 et la recette des paramètres ci-dessous. Le cahier des charges d'origine reste dans l'archive historique §48.
 
 - [Recette S25](JOURNAL.md#recette-s25-cadrage) à compléter :
   - Migration : comparer deux exports encadrant immédiatement la mise à jour V1.1.1 → V1.2.0 si disponibles, sans rétrograder le téléphone. Contrôler les fonds personnels locaux, le rendu historique pixel par pixel et la rotation à une échéance réelle.
@@ -34,6 +34,19 @@ Les points rognage non destructif, magnétisme géométrique et détection de fr
   - R1 : confirmer l’interruption pendant un geste, la notification, le titre au verrouillage et les repères après redémarrage complet.
 - La persistance des captures de référence est déjà implémentée : vérifier après fermeture/annulation, relance, reboot, restauration et changement de ratio. Ne pas effacer silencieusement une référence incompatible ; ne pas la traiter comme orpheline.
 - Outils de couleur : conserver l'architecture WebView/Canvas/Java ; envisager une petite roue hors ligne telle que iro.js si licence et taille appropriées, pipette sur pixels de la copie via Canvas ou échantillonnage natif si nécessaire, pas de capture d'écran système. Aucun réseau ni permission. Résultats ponctuels enregistrés en hexadécimal, aucune recomputation en cours de rotation.
+
+### Repères de cadrage automatiques
+
+**Souhaité, à étudier, sans priorité de version.** Dans l’éditeur de repères, proposer sur demande les zones occupées par l’horloge, les widgets, les icônes et les raccourcis pour éviter de cacher un visage ou un détail important. Traiter séparément l’Accueil et le Verrouillage. Les repères restent propres à l’écran et ne sont jamais incrustés dans le fond. Cette détection concerne l’interface du téléphone, à distinguer des frontières de l’œuvre déjà détectées en V1.2.0.
+
+**Deux pistes à évaluer :**
+
+1. **Capture choisie par l’utilisateur.** Exploiter localement les pixels de la capture de référence déjà importée pour cet écran. Proposer des rectangles sans nouvelle permission, sans envoi à un service externe et sans capture automatique. Éviter de confondre les contours du décor avec les éléments de l’interface.
+2. **Disposition fournie par le système.** Rechercher si Android, le lanceur ou One UI exposent les positions par une interface autorisée et adaptée à cet usage. Vérifier séparément ce qui est disponible sur chaque écran, sans présumer que le constructeur expose tous les éléments.
+
+**Parcours à prévoir.** Afficher les rectangles proposés avant validation. Permettre de corriger, retirer ou ajouter un repère puis de valider l’ensemble en une opération annulable. L’annulation, un refus d’accès ou une analyse infructueuse préservent les repères existants. L’édition manuelle reste disponible. Vérifier sur S25 les faux positifs, les éléments oubliés et l’alignement après changement d’échelle ou de disposition.
+
+**Historique et sécurité.** Le [prototype V0.11.1](https://github.com/Selrak/LiturgicalWallpaper/commit/2b1b2db5b518332b649f793c0caab15d7d328993) lisait ponctuellement les coordonnées exposées par le service d’accessibilité, sans capture automatique. Play Protect a bloqué l’installation. La déclaration du service est la cause probable, sans diagnostic confirmé de Google. La [V0.11.2](https://github.com/Selrak/LiturgicalWallpaper/commit/9555940972481e699bd33efad9fff188b873fd5a) a retiré le service et conservé le tracé sur capture importée. Voir [l’historique, §§36–38](docs/archive/SPEC-2026-12-28.md). Toute reprise de la piste native exige une nouvelle décision et une solution compatible avec les protections Android. Conserver l’APK sans service d’accessibilité dormant, sans surveillance permanente et sans demander de désactiver Play Protect.
 
 ### 48.3. Outils de couleur de remplissage (demandés, non implémentés)
 
@@ -140,7 +153,7 @@ Compléter la troisième contribution amont déjà prévue (« Impediments/trans
 
 - Widget LockStar sous l'horloge : A/B maintenus en test, pas de réintroduction généralisée sans décision ; l'intitulé incrusté est la solution actuelle.
 - Now Bar / notification promue : essai sans intérêt retenu, retiré ; aucun développement prévu.
-- Détection native de la disposition des widgets/horloge : retirée en V0.11.2, ne pas réintroduire sans décision. Ne pas confondre avec la détection de frontières de l'image du futur éditeur.
+- [Repères de cadrage automatiques](#repères-de-cadrage-automatiques) : piste facultative détaillée dans la rubrique Cadrage. La réintroduction du service retiré en V0.11.2 reste suspendue.
 - Icône vraiment indépendante du lanceur et du thème global de One UI : objectif facultatif non atteint de façon universelle ; le compromis V0.12.8 est accepté, aucune nouvelle tentative automatique.
 - Fond post-Épiphanie : suggestion facultative non demandée. Antiennes Ô déjà traitées dans les intitulés, pas comme subdivision.
 - Diffusion et portabilité : vérifier les autres appareils et dimensions ; ne pas publier de release ni promettre une compatibilité non vérifiée.
