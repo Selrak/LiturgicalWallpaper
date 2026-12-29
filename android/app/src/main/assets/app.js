@@ -645,7 +645,7 @@ function refreshAlbumState(){
  $('albumFrame').disabled=albumSelection.size!==1;$('albumRemove').disabled=!albumSelection.size;
  $('albumFixed').hidden=album.mode!=='fixed'||!many;$('albumFixed').disabled=albumSelection.size!==1;
  const chosen=album.photos.filter(p=>albumSelection.has(p.pid));
- $('webOrigin').hidden=chosen.length!==1;
+ $('webOrigin').disabled=chosen.length!==1;
  $('albumSkip').hidden=album.mode==='fixed';$('albumSkip').disabled=!chosen.length;$('albumSkip').textContent=chosen.length&&chosen.every(p=>p.skip)?'Montrer':'Masquer';
 }
 const screenWord={home:'d’accueil',lock:'de verrouillage'},otherScreen=t=>t==='lock'?'home':'lock';

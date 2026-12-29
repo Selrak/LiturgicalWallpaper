@@ -2,6 +2,13 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.3.0 — 29 décembre 2026
+
+- Import depuis le navigateur intégré, un lien ou le partage Android. Conservation facultative des sources et recherche inversée avec Google Lens et TinEye.
+- « Source et recherche inversée » reste visible dans l’album et s’active pour une seule image sélectionnée.
+- Proposition de mise à la corbeille après un import local vérifiable et outil indépendant de revue des originaux.
+- Intégration des améliorations de cadrage des versions 1.2.1 à 1.2.3.
+
 ## V1.3.0-web.11 — 29 décembre 2026 (prototype local)
 
 - Google Lens utilise le bouton de recherche par image visible et ignore les panneaux masqués qui pouvaient bloquer l’import.

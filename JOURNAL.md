@@ -190,6 +190,16 @@ V1.3.0-web.11 (57). La sonde ignore les panneaux masqués et attend la première
 
 Workflow local réussi, dont 144 tests JavaScript, 9 tests du transformateur, 63 tests Romcal, tests JVM et Python, compilation et lint. Signature vérifiée avec le certificat épinglé du projet. Mise à jour ADB et comparaison des empreintes SHA-256 du paquet installé et signé réussies. Version vérifiée dans l’en-tête et dans À propos. Sur ce S25, depuis l’aperçu Web, un seul appui sur « Envoyer l’image à Google Lens » a produit des résultats correspondant au logo dans le navigateur intégré, avec le bouton Images. Seul le logo public a servi à la recherche. Validation finale depuis l’album confiée à Charles. Délai de veille restauré et relu à 60 s.
 
+## 29 décembre 2026 — V1.3.0
+
+### Recherche inversée et actions de l’album
+
+Charles valide sur le Galaxy S25 en V1.3.0-web.11 tous les modes depuis « Plus grand… » et « Source et recherche inversée ». La recette Lens depuis l’album est terminée. Il demande que la commande reste en place au changement de sélection.
+
+La V1.3.0 (58) reprend les changements de la branche Web depuis la V1.2.0 de main. Le bouton de recherche inversée reprend la règle de « Cadrer ». Un test vérifie l’état initial et la transition entre zéro, une, deux, une puis zéro image sélectionnée.
+
+Compilation locale, lint et tests réussis, dont 145 tests JavaScript Android, 9 tests de transformation, 63 tests Romcal, tests JVM et 5 tests Python. Signature vérifiée avec le certificat unique épinglé. Mise à jour du S25 par ADB depuis web.11. Le gestionnaire de paquets indique 1.3.0 (58) et l’empreinte SHA-256 du paquet installé correspond à l’APK signé. Le code de l’en-tête et de la fenêtre À propos extrait de l’APK a été exécuté avec la version du paquet. Le contrôle a donné « V1.3.0 » et « Version 1.3.0 ». Le téléphone était verrouillé, le rendu du bouton sur cette version reste à observer lors de l’usage.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

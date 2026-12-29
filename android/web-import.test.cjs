@@ -125,6 +125,25 @@ test('an image over any active panel leaves existing drafts intact when cancelle
  assert.deepEqual(ctx.draft.undo,[1]);
  assert.deepEqual(discarded,[photo.id]);
 });
+test('album source stays visible and requires exactly one selected image',()=>{
+ const html=readFileSync(dir+'index.html','utf8');
+ const button=html.match(/<button [^>]*id="webOrigin"[^>]*>/)[0];
+ assert.match(button,/\bdisabled\b/);
+ assert.doesNotMatch(button,/\bhidden\b/);
+ const code=readFileSync(dir+'app.js','utf8');
+ const album={photos:[{pid:'a'},{pid:'b'}],mode:'fixed'};
+ const nodes={albumGrid:{querySelectorAll:()=>[],classList:{toggle(){}}},webOrigin:{disabled:true,hidden:false}};
+ const ctx={menu:{screen:'lock',slot},M:{album:()=>album},state:{},albumMulti:true,albumSelection:new Set(),
+  $:id=>nodes[id]??={}};
+ runInNewContext(code.slice(code.indexOf('function refreshAlbumState()'),code.indexOf('const screenWord=')),ctx);
+ for(const ids of [[],['a'],['a','b'],['b'],[]]){
+  ctx.albumSelection=new Set(ids);
+  ctx.refreshAlbumState();
+  assert.equal(nodes.webOrigin.hidden,false);
+  assert.equal(nodes.webOrigin.disabled,ids.length!==1);
+ }
+});
+
 test('a local file is sent only through a named action and an external app still needs confirmation',()=>{
  const code=readFileSync(dir+'web-import.js','utf8');
  const origin={},calls=[];

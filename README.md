@@ -11,7 +11,7 @@
 - **Premiers pas :** choisissez une célébration, un temps ou une période, puis ajoutez une image. Elle sert à la fois à l'écran de verrouillage et à l'écran d'accueil, avec un cadrage propre à chacun. Le même album peut contenir plusieurs images en rotation. Dans les Préférences, « Exporter une sauvegarde » enregistre images, albums et réglages dans un fichier.
 - **À savoir :**
   - le calendrier est fourni à titre indicatif ; il ne se substitue pas au missel ni au droit canonique en vigueur ;
-  - sur la branche expérimentale, les recherches et imports Web accèdent à Internet à votre initiative. La bibliothèque et les rotations restent locales. Voir [PRIVACY.md](PRIVACY.md).
+  - à partir de la V1.3.0, les recherches et imports Web accèdent à Internet à votre initiative. La bibliothèque et les rotations restent locales. Voir [PRIVACY.md](PRIVACY.md).
   - pour signaler un problème : [issues](https://github.com/Selrak/LiturgicalWallpaper/issues).
 
 ## Documentation du projet
@@ -26,7 +26,7 @@
 | [AGENTS.md](AGENTS.md) | Règles de travail et de livraison. |
 | [romcal-extensions/README.md](romcal-extensions/README.md) | Sources, corrections liturgiques et contributions envisagées. |
 
-La dernière release publique est V1.0.0. La branche locale `proto/import-web` contient le prototype V1.3.0-web.11 (57) pour Galaxy S25.
+La dernière release publique est V1.0.0. La branche `main` contient la V1.3.0 (58).
 
 ## Développement
 
@@ -56,12 +56,12 @@ Pour une compilation/lint interne uniquement, sans livraison :
 
 Le résultat `out/internal-build.apk` est interne, non destiné à être installé.
 
-### Essayer les cinq parcours du prototype
+### Importer une image et retrouver sa source
 
 1. **Fichier local** : choisissez une image par Fichiers ou Galerie et validez l’import. Pour les sources locales qu’Android permet d’identifier et de revérifier, choisissez Conserver ou Corbeille Android. En cas de doute, gardez le fichier. La bibliothèque peut contenir une copie réduite et sa désinstallation l’efface.
 2. **Découverte imprévue** : partagez une image ou un lien HTTPS via Android vers Fond liturgique. La fenêtre apparaît au-dessus de l’écran actif. Annuler conserve le travail en cours. L’album ouvert est proposé en premier. Pour une célébration sans album, « Les deux » permet de cadrer le verrouillage et l’accueil dès le premier import. Validez une fois pour créer l’album lié. Décochez « Conserver la provenance » pour omettre les liens.
 3. **Recherche dans l’album** : Ajouter des photos → Rechercher sur le Web ou coller un lien. Saisissez les mots ou une adresse HTTPS. Choisissez un site. Ouvrez la grande reproduction, faites un appui long ou utilisez Images. Vérifiez les dimensions, puis choisissez Cadrer. Les liens source sont facultatifs. Si un site bloque le navigateur intégré, essayez Partager l’image depuis le navigateur habituel.
-4. **Recherche inversée** : dans l’aperçu, Plus grand… ; ou dans un album, sélectionnez une image puis Source et recherche inversée. Pour un lien direct, choisissez « par adresse ». « Envoyer l’image à Google Lens » et « Envoyer l’image à TinEye » transmettent immédiatement une copie au service choisi et lancent la recherche dans le navigateur intégré. Si le site change son formulaire, suivez l’indication dans la barre du bas. Utilisez Images ou l’appui long pour choisir une reproduction dans les résultats. « Google Lens · application externe » ouvre l’application Google.
+4. **Recherche inversée** : dans l’aperçu, Plus grand… ; ou dans un album, sélectionnez une image puis Source et recherche inversée. Dans l’album, ce bouton reste visible et se grise quand aucune image ou plusieurs images sont sélectionnées. Pour un lien direct, choisissez « par adresse ». « Envoyer l’image à Google Lens » et « Envoyer l’image à TinEye » transmettent immédiatement une copie au service choisi et lancent la recherche dans le navigateur intégré. Si le site change son formulaire, suivez l’indication dans la barre du bas. Utilisez Images ou l’appui long pour choisir une reproduction dans les résultats. « Google Lens · application externe » ouvre l’application Google.
 5. **Archives de téléchargements** : [outil indépendant de revue des originaux](scripts/README.md). Rapport local, validation visuelle et sélection manuelle.
 
 ### Contrôler le cadrage
