@@ -1,6 +1,6 @@
 # Fond liturgique — architecture et choix techniques
 
-Ce document décrit l'architecture **effectivement implémentée** de Fond liturgique et les invariants à conserver lorsqu'on la fait évoluer. État de référence : développement V1.3.0-web.9 (versionCode 55). Il n'est ni un catalogue d'API ni un historique des versions.
+Ce document décrit l'architecture **effectivement implémentée** de Fond liturgique et les invariants à conserver lorsqu'on la fait évoluer. État de référence : développement V1.3.0-web.10 (versionCode 56). Il n'est ni un catalogue d'API ni un historique des versions.
 
 - [SPEC.MD](SPEC.MD) : comportement attendu, règles liturgiques et fonctionnalités actuelles.
 - [ROADMAP.md](ROADMAP.md) : décisions non réalisées, questions et recettes ouvertes.
@@ -219,7 +219,7 @@ Le découpage en petits modèles purs est volontaire : la logique fragile doit �
 | [framing.test.cjs](android/framing.test.cjs), [FramingEdgesTest.java](android/FramingEdgesTest.java) | Migration v4 exhaustive, géométrie, poignées, bornes, ratio, hystérésis, ancres, zoom, frontières significatives et rejet des diagonales/transparence. La JVM vérifie les quatre frontières colorées de la [mire PNG](android/test-tools/framing_adb.py) utilisée sur téléphone, après sous-échantillonnage. |
 | [test_framing_adb.py](android/test-tools/test_framing_adb.py) | Le comparateur confronte deux ZIP synthétiques avant et après migration par le modèle JS. Il contrôle les valeurs explicites des deux écrans, les réglages et les empreintes des fichiers. Les prises de vue ADB restent manuelles. |
 | [storage.test.cjs](android/storage.test.cjs) | Choix unitaire, groupé, remplacement, import personnel, refus/échec de sauvegarde et retry : handlers JS avec pont simulé, conservation de brouillon et cadrages, remappage et confirmation du gain. |
-| [StoragePolicyTest.java](android/StoragePolicyTest.java), [BackupFormatTest.java](android/BackupFormatTest.java) | Calcul de résolution et seuil de gain, protection de toutes les références, liste d'entrées ZIP et de clés autorisées. |
+| [StoragePolicyTest.java](android/StoragePolicyTest.java), [BackupFormatTest.java](android/BackupFormatTest.java) | Échantillonnage des vignettes de recherche inversée (portrait, paysage, seuils et limites invalides), calcul de résolution et seuil de gain, protection de toutes les références, liste d'entrées ZIP et de clés autorisées. |
 | [WallpaperRulePolicyTest.java](android/WallpaperRulePolicyTest.java) | Validité structurelle et bornes du descripteur d'effet, PIP et suffixe d'intitulé autorisés sur le verrouillage ; ne teste pas le Canvas Android ni la validation de contenu dans WallpaperStore. |
 | [AutomationTimingTest.java](android/AutomationTimingTest.java), [NotificationPolicyTest.java](android/NotificationPolicyTest.java) | Calcul des marges et échéances, logique de republication/rappel et correspondances de palette/alias. |
 

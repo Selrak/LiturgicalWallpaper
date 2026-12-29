@@ -17,6 +17,14 @@ public final class StoragePolicyTest {
         check(StoragePolicy.removable(Set.of("old"),Set.of("old"),Set.of()).isEmpty(),"linked/other album retained");
         check(StoragePolicy.worthwhile(1000,900)&&!StoragePolicy.worthwhile(1000,901)&&!StoragePolicy.worthwhile(1000,0),"minimum gain and valid candidate");
         try{StoragePolicy.scale(10,10,10,10,Double.NaN);throw new AssertionError("invalid zoom");}catch(IllegalArgumentException expected){}
-        System.out.println("StoragePolicy: 11 checks passed");
+        check(StoragePolicy.previewSample(1200,1600,585)==3,"album portrait on Galaxy S25");
+        check(StoragePolicy.previewSample(1600,900,585)==3,"album landscape on Galaxy S25");
+        check(StoragePolicy.previewSample(72,48,585)==1,"small logo");
+        check(StoragePolicy.previewSample(585,585,585)==1,"screen limit");
+        check(StoragePolicy.previewSample(387,516,1024)==1,"small Web result");
+        check(StoragePolicy.previewSample(3898,5315,1024)==6,"Web preview");
+        try{StoragePolicy.previewSample(0,1600,585);throw new AssertionError("invalid width");}catch(IllegalArgumentException expected){}
+        try{StoragePolicy.previewSample(1200,1600,0);throw new AssertionError("invalid limit");}catch(IllegalArgumentException expected){}
+        System.out.println("StoragePolicy: 19 checks passed");
     }
 }

@@ -2,6 +2,11 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.3.0-web.10 — 29 décembre 2026 (prototype local)
+
+- Correction de l’arrêt du navigateur lors de l’ouverture de « Google Lens · avec le fichier » ou « TinEye · avec le fichier » depuis un album.
+- La confirmation précise si l’envoi concerne l’image de l’album avant cadrage ou l’aperçu Web. Le traitement de la vignette est indépendant du fichier envoyé.
+
 ## V1.3.0-web.9 — 29 décembre 2026 (prototype local)
 
 - Google Lens attend la mise en service de la commande de recherche par image si le bouton apparaît avant son gestionnaire de clic. L’aperçu de confirmation préserve la netteté des petites vignettes.

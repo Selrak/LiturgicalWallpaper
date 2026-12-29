@@ -236,6 +236,18 @@ test('Lens camera retries when its click handler attaches late and stops once a 
  for(let n=6;n<=28;n++)run(false,null,n);
  assert.equal(calls,2);
 });
+test('album and Web preview prepare the same confirmation, without on-screen sampling arithmetic',()=>{
+ const pkg=readFileSync(__dirname+'/app/build.gradle','utf8').match(/namespace '([^']+)'/)[1];
+ const src=readFileSync(__dirname+'/app/src/main/java/'+pkg.replaceAll('.','/')+'/WebImportActivity.java','utf8');
+ const confirm=src.slice(src.indexOf('private void prepareSearch('),src.indexOf('private void beginSearch('));
+ assert.match(src,/decodePreview\(copy,limit,null\)[\s\S]*prepareSearch\(copy,tineye,null,thumb\)/);
+ assert.match(src,/prepareSearch\(file,n==1,preview,thumb\)/);
+ assert.match(src,/setTargetSampleSize\(StoragePolicy.previewSample\(w,h,limit\)\)/);
+ assert.doesNotMatch(confirm,/decodeFile|inSampleSize|BitmapFactory|ImageDecoder/);
+ assert.match(confirm,/selected\.setImageBitmap\(thumb\)/);
+ assert.match(confirm,/\.setPositiveButton\("Envoyer à "\+service,[\s\S]*beginSearch\(file,tineye\)/);
+ assert.match(confirm,/if\(upload!=file\).*file\.delete\(\).*if\(preview==null\)finish\(\)/);
+});
 test('navigation callbacks never replace the query with the visited address',()=>{
  const pkg=readFileSync(__dirname+'/app/build.gradle','utf8').match(/namespace '([^']+)'/)[1];
  const src=readFileSync(__dirname+'/app/src/main/java/'+pkg.replaceAll('.','/')+'/WebImportActivity.java','utf8');

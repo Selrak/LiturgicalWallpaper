@@ -217,7 +217,25 @@ public final class WebImportActivity extends Activity {
             File copy=new File(LookupProvider.folder(this),visual);
             if(!copy.isFile()){finish();return;}
             intro.setVisibility(View.GONE);
-            prepareSearch(copy,getIntent().getBooleanExtra("tineye",false),null);
+            boolean tineye=getIntent().getBooleanExtra("tineye",false);
+            int limit=Math.max(1,getResources().getDisplayMetrics().heightPixels/4);
+            hint.setText("Préparation de la copie…");
+            io.execute(()->{
+                try{
+                    Bitmap thumb=decodePreview(copy,limit,null);
+                    runOnUiThread(()->{
+                        if(isDestroyed()||isFinishing()){thumb.recycle();copy.delete();return;}
+                        prepareSearch(copy,tineye,null,thumb);
+                    });
+                }catch(Exception|OutOfMemoryError error){
+                    copy.delete();
+                    runOnUiThread(()->{
+                        if(isDestroyed()||isFinishing())return;
+                        Toast.makeText(this,"Copie de recherche illisible.",Toast.LENGTH_LONG).show();
+                        finish();
+                    });
+                }
+            });
         }else if(link!=null&&!link.isEmpty()){
             intro.setVisibility(View.GONE);
             if(address.length()==0)address.setText(link);
@@ -300,12 +318,7 @@ public final class WebImportActivity extends Activity {
             try{
                 String url=fetch(src,file);
                 int[] dimensions=new int[2];
-                Bitmap thumb=ImageDecoder.decodeBitmap(ImageDecoder.createSource(file),(decoder,info,s)->{
-                    int w=info.getSize().getWidth(),h=info.getSize().getHeight();
-                    dimensions[0]=w;dimensions[1]=h;
-                    decoder.setTargetSampleSize(Math.max(1,(int)Math.ceil(Math.max(w,h)/1024.0)));
-                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
-                });
+                Bitmap thumb=decodePreview(file,1024,dimensions);
                 runOnUiThread(()->{
                     if(isDestroyed()||isFinishing()){file.delete();thumb.recycle();return;}
                     temporary=file;
@@ -377,7 +390,7 @@ public final class WebImportActivity extends Activity {
                             File file=LookupProvider.copy(this,thumb);
                             runOnUiThread(()->{
                                 if(isDestroyed()||isFinishing()||!preview.isShowing()){file.delete();return;}
-                                prepareSearch(file,n==1,preview);
+                                prepareSearch(file,n==1,preview,thumb);
                             });
                         }catch(Exception|OutOfMemoryError e){runOnUiThread(()->Toast.makeText(this,"Copie indisponible.",Toast.LENGTH_LONG).show());}
                     });
@@ -405,22 +418,25 @@ public final class WebImportActivity extends Activity {
             }).setNegativeButton("Annuler",null).show();
     }
 
-    private void prepareSearch(File file,boolean tineye,AlertDialog preview){
+    private static Bitmap decodePreview(File file,int limit,int[] dimensions)throws IOException{
+        return ImageDecoder.decodeBitmap(ImageDecoder.createSource(file),(decoder,info,source)->{
+            int w=info.getSize().getWidth(),h=info.getSize().getHeight();
+            if(dimensions!=null){dimensions[0]=w;dimensions[1]=h;}
+            decoder.setTargetSampleSize(StoragePolicy.previewSample(w,h,limit));
+            decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+        });
+    }
+
+    private void prepareSearch(File file,boolean tineye,AlertDialog preview,Bitmap thumb){
         String service=tineye?"TinEye":"Google Lens";
         ImageView selected=new ImageView(this);
         selected.setAdjustViewBounds(true);
         selected.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        selected.setMaxHeight(getResources().getDisplayMetrics().heightPixels/4);
-        android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
-        options.inJustDecodeBounds=true;
-        android.graphics.BitmapFactory.decodeFile(file.getPath(),options);
-        options.inJustDecodeBounds=false;
-        int target=getResources().getDisplayMetrics().heightPixels/4;
-        while(Math.max(options.outWidth,options.outHeight)/options.inSampleSize>target*2)options.inSampleSize*=2;
-        selected.setImageBitmap(android.graphics.BitmapFactory.decodeFile(file.getPath(),options));
+        selected.setMaxHeight(Math.max(1,getResources().getDisplayMetrics().heightPixels/4));
+        selected.setImageBitmap(thumb);
+        String source=preview==null?"l’image de l’album avant cadrage":"l’aperçu Web";
         AlertDialog confirm=new AlertDialog.Builder(this).setTitle("Recherche avec le fichier").setView(selected)
-            .setMessage("Envoyer à "+service+" une copie JPEG de "+(preview==null?"l’image":"l’aperçu")+
-                        " sans métadonnées ? La recherche se fera dans le navigateur intégré.")
+            .setMessage("Envoyer à "+service+" une copie JPEG de "+source+" sans métadonnées ?")
             .setPositiveButton("Envoyer à "+service,(dialog,which)->{
                 if(preview!=null)preview.dismiss();
                 beginSearch(file,tineye);

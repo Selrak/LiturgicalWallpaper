@@ -26,7 +26,7 @@
 | [AGENTS.md](AGENTS.md) | Règles de travail et de livraison. |
 | [romcal-extensions/README.md](romcal-extensions/README.md) | Sources, corrections liturgiques et contributions envisagées. |
 
-La dernière release publique est V1.0.0. La branche locale `proto/import-web` contient le prototype V1.3.0-web.9 (55) pour Galaxy S25.
+La dernière release publique est V1.0.0. La branche locale `proto/import-web` contient le prototype V1.3.0-web.10 (56) pour Galaxy S25.
 
 ## Développement
 
