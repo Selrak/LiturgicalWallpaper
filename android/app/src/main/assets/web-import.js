@@ -47,6 +47,12 @@ window.onWebImage=payload=>{
  }
  if(p.image)sources.push({kind:'image',url:p.image});
  if(req.keepSource===false||p.keep===false)sources.length=0;
+ if(req.dest.shared&&draft){
+  if(!confirm('Quitter le cadrage actuel et ses repères non enregistrés pour cadrer le partage ?')){
+   Native.discardImage(p.id);Native.fullscreen(true);return;
+  }
+  closeEditor();
+ }
  openEditor(req.dest,{id:p.id,x:0,y:0,z:1,sources});
 };
 
@@ -58,7 +64,7 @@ function destinationNote(){
   const both=new Option('Les deux','both');
   both.id='webBoth';screen.add(both);
  }else if(!fresh&&$('webBoth'))$('webBoth').remove();
- if(previous==='both'&&!fresh)screen.value=menu?.screen||'lock';
+ if(previous==='both'&&!fresh)screen.value=draft?.dest.screen||menu?.screen||'lock';
  if(fresh&&previous!=='both'&&!screen.dataset.chosen)screen.value='both';
  $('webLinked').textContent=!key?'Aucun résultat.':screen.value==='both'?
   'Album commun. Vous pourrez cadrer chaque écran avant de valider.':
@@ -69,6 +75,7 @@ function listDestinations(){
  const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const q=norm($('webFilter').value);
  const options=new Map();
+ if(draft?.dest.slot)options.set(draft.dest.slot,slotName(draft.dest.slot));
  if(menu)options.set(menu.slot,slotName(menu.slot));
  if(slotKey())options.set(slotKey(),slotName(slotKey()));
  for(const item of all)if(M.available(state,item.key))options.set(item.key,slotName(item.key));
@@ -85,15 +92,17 @@ $('webScreen').onchange=()=>{
 window.showSharedImport=()=>{
  const link=Native.shareInfo();
  if(!link)return;
- if(!ready||busy||draft||pending||picker||webRequest||webDialog.open||choiceEnd||
-     document.querySelector('[aria-modal="true"]:not(#albumScreen):not([hidden]):not(dialog)')){
+ // Native HTML dialog sits above every app screen. Only a transaction which
+ // could race the staged file or replace the library can defer the request.
+ if(!ready||busy||pending||webRequest||storageBusy){
   if(!shareWaiting){shareWaiting=true;setTimeout(()=>{shareWaiting=false;window.showSharedImport();},600);}
   return;
  }
  const stream=link==='image';
+ if(webDialog.open&&webDialog.onclose)return;
  $('webFilter').value='';
  delete $('webScreen').dataset.chosen;
- $('webScreen').value=menu?.screen||'lock';
+ $('webScreen').value=draft?.dest.screen||menu?.screen||'lock';
  $('webKeep').checked=true;
  $('webProvenance').hidden=stream&&!Native.shareLink();
  webDialog.onclose=()=>{webDialog.onclose=null;Native.dismissShare();};
@@ -129,9 +138,13 @@ $('webOrigin').onclick=()=>{
    }]);
   }
  }
- actions.push(['Partager une copie avec une appli de recherche…',()=>{
-  if(confirm('Préparer une copie JPEG de cette photo (1 600 px maximum, sans métadonnées) ? L’application que vous choisirez pourra la transmettre à son service.'))Native.searchCopy(p.id);
- }]);
+ for(const lens of Native.hasLens()?[true,false]:[false]){
+  const label=lens?'Google Lens · avec l’image':'Envoyer une copie à une autre application…';
+  actions.push([label,()=>{
+   const to=lens?'Google Lens':'l’application choisie';
+   if(confirm('Envoyer à '+to+' une copie JPEG de la photo entière (1 600 px maximum, sans métadonnées) ? Le service pourra la traiter en ligne.'))Native.searchCopy(p.id,lens);
+  }]);
+ }
  if(links.length)actions.push(['Retirer les liens de cette photo',()=>{
   if(!confirm('Oublier les sources de cette entrée ?'))return;
   albumCommit(M.updatePhoto(state,menu.screen,menu.slot,p.pid,{...p,sources:[]}),'Liens retirés.');

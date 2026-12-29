@@ -1021,6 +1021,7 @@ function endGuidePointer(e,cancelled){
 guideStage.addEventListener('pointerup',e=>endGuidePointer(e,false));
 for(const event of ['pointercancel','lostpointercapture'])guideStage.addEventListener(event,e=>endGuidePointer(e,true));
 function openEditor(dest,r){
+ $('editor').classList.toggle('sharedImport',!!dest.shared);
  if(draft?.fresh&&draft.record.id!==r.id)Native.discardImage(draft.record.id);
  if(menu)$('albumScreen').hidden=true;
  const fresh=Native.stagedImage(r.id);
@@ -1031,7 +1032,7 @@ function openEditor(dest,r){
  i.onload=()=>{if(draft&&n===imageEpoch){editorImage=i;renderEditor();try{Native.detectImageEdges(draft.record.id,n);}catch{}$('validate').disabled=false;$('editorMessage').textContent='';}};
  i.onerror=()=>{if(draft&&n===imageEpoch)$('editorMessage').textContent='Image non décodable.';};i.src='/image/'+r.id;
 }
-function closeEditor(){closeEditorMenus(null);finishRollback();if(guideDraft)closeGuides();++imageEpoch;try{Native.cancelImageEdges(imageEpoch);}catch{}cropMode=false;cropView={x:0,y:0,z:1};imageLines=[];$('editor').classList.remove('cropMode');$('cropDone').hidden=true;if(draft?.fresh)Native.discardImage(draft.record.id);draft=null;showGuideOverlay();editorImage=null;resetFrameGesture();$('editor').hidden=true;$('mainView').hidden=false;Native.fullscreen(false);renderPreviews();if(menu){$('albumScreen').hidden=false;renderAlbum();}}
+function closeEditor(){closeEditorMenus(null);finishRollback();if(guideDraft)closeGuides();++imageEpoch;try{Native.cancelImageEdges(imageEpoch);}catch{}cropMode=false;cropView={x:0,y:0,z:1};imageLines=[];$('editor').classList.remove('cropMode');$('cropDone').hidden=true;if(draft?.fresh)Native.discardImage(draft.record.id);draft=null;showGuideOverlay();editorImage=null;resetFrameGesture();$('editor').hidden=true;$('editor').classList.remove('sharedImport');$('mainView').hidden=false;Native.fullscreen(false);renderPreviews();if(menu){$('albumScreen').hidden=false;renderAlbum();}}
 // Undo / redo of framing actions (gesture, Recentrer/Ajuster/Remplir, framing taken from the other screen),
 // on whichever screen each was made. Leaving the editor without saving is Android's own back.
 const sameFraming=(a,b)=>JSON.stringify(M.frameData(a))===JSON.stringify(M.frameData(b));
@@ -1296,7 +1297,14 @@ for(const evt of ['pointercancel','lostpointercapture'])canvas.addEventListener(
  }else resetFrameGesture();
 });
 $('editor').addEventListener('click',e=>{if(pointers.size&&e.target!==canvas){e.stopImmediatePropagation();e.preventDefault();}},true);
-window.onSystemBack=()=>{if($('webDialog').open){$('webDialog').close();return true;}if(importWork||storageBusy)return true;if(!$('storageScreen').hidden){closeStorage();return true;}if(!$('aboutScreen').hidden){closeAbout();return true;}if(choiceEnd){choiceEnd(null);return true;}if(draft&&document.querySelector('#editor .menuToggle[aria-expanded=true]')){closeEditorMenus(null);return true;}if(guideDraft){closeGuides();return true;}if(draft&&cropMode){if(!pointers.size)setCropMode(false);return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('notificationScreen').hidden){closeNotification();return true;}if(!$('captionScreen').hidden){closeCaption();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(draft){if(!editorDirty()||confirm(draft.dest.pid&&!draft.fresh?'Quitter l’éditeur sans enregistrer le cadrage ?':'Quitter sans ajouter l’image choisie ?'))closeEditor();return true;}if(menu&&albumMulti){setAlbumMulti(false);return true;}if(menu){closeAlbum();return true;}return false;};
+function backInEditor(){
+ if(draft&&document.querySelector('#editor .menuToggle[aria-expanded=true]')){closeEditorMenus(null);return true;}
+ if(guideDraft){closeGuides();return true;}
+ if(draft&&cropMode){if(!pointers.size)setCropMode(false);return true;}
+ if(draft){if(!editorDirty()||confirm(draft.dest.pid&&!draft.fresh?'Quitter l’éditeur sans enregistrer le cadrage ?':'Quitter sans ajouter l’image choisie ?'))closeEditor();return true;}
+ return false;
+}
+window.onSystemBack=()=>{if($('webDialog').open){$('webDialog').close();return true;}if(importWork||storageBusy)return true;if(draft?.dest.shared)return backInEditor();if(!$('storageScreen').hidden){closeStorage();return true;}if(!$('aboutScreen').hidden){closeAbout();return true;}if(choiceEnd){choiceEnd(null);return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('notificationScreen').hidden){closeNotification();return true;}if(!$('captionScreen').hidden){closeCaption();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(backInEditor())return true;if(menu&&albumMulti){setAlbumMulti(false);return true;}if(menu){closeAlbum();return true;}return false;};
 // Stateful native settings are independent of the wallpaper library and its Use switches.
 let notificationConfig={enabled:false,importance:2,reminder:0,iconMode:"disc",emptyCross:false};
 function notificationPayload(){

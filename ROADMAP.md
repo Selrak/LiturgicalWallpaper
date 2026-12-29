@@ -54,7 +54,7 @@ Ajouter un bouton flottant avec échantillon et palette compacte. Réutiliser le
 [Parcours implémentés](SPEC.MD#stockage-des-images-et-gestion-de-la-bibliothèque) et [premiers résultats S25](JOURNAL.md#prototype-dimport-web). Reste à vérifier :
 
 - Corbeille après sélecteurs Galerie et Photos, annulation système et lot partiellement éligible. Contrôler le repli quand le sélecteur masque la référence.
-- Persistance et réouverture des deux liens après validation, restauration ZIP, optimisations et fusion avec déduplication sur un vrai album de recette. Ne pas remplacer un brouillon en cours lors d’un partage.
+- Persistance et réouverture des deux liens après validation, restauration ZIP, optimisations et fusion avec déduplication sur un vrai album de recette. Vérifier sur téléphone le partage au-dessus des réglages et des repères puis le refus de quitter le cadrage. Essayer Google Lens sur une image publique depuis l’album et l’aperçu Web, puis revenir à l’import.
 - Google Images après choix personnel des cookies, autres sites, fichiers très grands, formats rares, pages à authentification, retour exact à la position après abandon du cadrage et coupures réseau. Mesurer le taux d’obtention de grandes reproductions sur dix recherches. Tester la Vierge au voile et un tableau horizontal.
 - Réimportation depuis les résultats TinEye et Google Lens. Évaluer la précision du rapport de ressemblances hors application sur une sélection autorisée. Un moteur classant les œuvres par style reste une évolution possible.
 

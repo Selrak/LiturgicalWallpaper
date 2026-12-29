@@ -13,17 +13,32 @@ import java.io.*;
 /** Single user-approved RGB preview, never an arbitrary library path or the source file. */
 public final class LookupProvider extends ContentProvider {
     static File folder(android.content.Context c){return new File(c.getCacheDir(),"lookup");}
-    static void send(AppActivity owner,String id,WallpaperStore store)throws Exception{
+    private static final String GOOGLE="com.google.android.googlequicksearchbox";
+    private static final android.content.ComponentName LENS=new android.content.ComponentName(
+        GOOGLE,"com.google.android.apps.search.lens.LensShareEntryPointActivity");
+
+    static boolean hasLens(android.content.Context owner){
+        try{
+            android.content.pm.ActivityInfo info=owner.getPackageManager().getActivityInfo(LENS,0);
+            return info.exported&&info.enabled&&info.applicationInfo.enabled;
+        }catch(android.content.pm.PackageManager.NameNotFoundException|SecurityException unavailable){return false;}
+    }
+    static void send(AppActivity owner,String id,WallpaperStore store,boolean lens)throws Exception{
+        android.graphics.Bitmap thumb;
+        synchronized(WallpaperStore.LOCK){thumb=store.decode(store.imageFile(id),1600);}
+        try{sendCopy(owner,thumb,lens);}
+        finally{thumb.recycle();}
+    }
+
+    /** The caller owns the preview. Only a re-encoded JPEG receives a temporary read grant. */
+    static void sendCopy(android.app.Activity owner,android.graphics.Bitmap thumb,boolean lens)throws Exception{
         File dir=folder(owner);
         if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException();
         File[] old=dir.listFiles();
         if(old!=null)for(File f:old)if(f.lastModified()<System.currentTimeMillis()-3600000L)f.delete();
         File temp=File.createTempFile("photo-",".jpg",dir);
         try(FileOutputStream stream=new FileOutputStream(temp)){
-            android.graphics.Bitmap thumb;
-            synchronized(WallpaperStore.LOCK){thumb=store.decode(store.imageFile(id),1600);}
-            try{if(!thumb.compress(android.graphics.Bitmap.CompressFormat.JPEG,93,stream))throw new IOException();}
-            finally{thumb.recycle();}
+            if(!thumb.compress(android.graphics.Bitmap.CompressFormat.JPEG,93,stream))throw new IOException();
         }catch(Exception|OutOfMemoryError ex){temp.delete();throw ex;}
         Uri uri=new Uri.Builder().scheme("content").authority(owner.getPackageName()+".visualsearch").appendPath(temp.getName()).build();
         Intent share=new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM,uri)
@@ -31,7 +46,15 @@ public final class LookupProvider extends ContentProvider {
         share.setClipData(android.content.ClipData.newRawUri("Aperçu",uri));
         owner.runOnUiThread(()->{
             if(owner.isDestroyed()||owner.isFinishing()){temp.delete();return;}
-            owner.startActivity(Intent.createChooser(share,"Ouvrir avec un service de recherche visuelle"));
+            try{
+                if(lens){
+                    if(!hasLens(owner))throw new android.content.ActivityNotFoundException();
+                    owner.startActivity(share.setComponent(LENS));
+                }else owner.startActivity(Intent.createChooser(share,"Rechercher avec cette image"));
+            }catch(android.content.ActivityNotFoundException|SecurityException e){
+                temp.delete();
+                android.widget.Toast.makeText(owner,"Application indisponible. Essayez le partage d’une copie.",android.widget.Toast.LENGTH_LONG).show();
+            }
         });
     }
 

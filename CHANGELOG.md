@@ -2,6 +2,11 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.3.0-web.6 — 29 décembre 2026 (prototype local)
+
+- Recherche visuelle avec une copie de la photo depuis l’album ou l’aperçu Web, y compris quand aucune adresse n’existe. Envoi à Google Lens après confirmation sur les appareils compatibles.
+- Le partage peut recouvrir les écrans de réglage et de cadrage. La fermeture du dialogue rend l’écran initial. Le remplacement d’un cadrage attend une confirmation après décodage de l’image reçue.
+
 ## V1.3.0-web.5 — prototype local
 
 - Partage vers l’album actif et choix « Les deux » à la création. Deux cadrages dès la première édition et validation commune.

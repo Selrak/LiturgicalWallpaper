@@ -43,7 +43,7 @@ test('a share opens immediately over the active album, preselects it and respect
  const album={screen:'home',slot};
  const ctx={window:{},$,Native:{shareReady(){},shareInfo:()=>a.url,dismissShare(){},
     browse(link,title){assert.equal(link,a.url);assert.equal(title,slot);}},
-  ready:true,busy:false,menu:album,draft:null,pending:null,picker:null,choiceEnd:null,
+  ready:true,busy:false,storageBusy:false,menu:album,draft:null,pending:null,picker:null,choiceEnd:null,
   document:{querySelector:q=>q.includes(':not(#albumScreen)')?null:{},createElement:()=>({})},
   Option:function(name,value){this.value=value;},all:[],state:{},M:{linked:()=>true,isNew:()=>false},
   slotKey:()=> 'other',slotName:k=>k,openEditor:(dest,r)=>{opened={dest,r};}};
@@ -63,11 +63,52 @@ test('a share opens immediately over the active album, preselects it and respect
  }
  assert.doesNotMatch(readFileSync(dir+'index.html','utf8'),/webQuality/);
 });
+test('an image over any active panel leaves existing drafts intact when cancelled',()=>{
+ const nodes={};
+ const $=id=>id==='webBoth'?nodes[id]:nodes[id]??={dataset:{},
+  replaceChildren(...items){this.firstElementChild=items[0];this.value=items[0]?.value;},
+  close(){this.open=false;},showModal(){this.open=true;}
+ };
+ const original={dest:{slot,screen:'home'},undo:[1]};
+ const discarded=[];
+ const ctx={window:{},$,ready:true,busy:false,storageBusy:false,menu:null,draft:original,pending:null,
+  picker:{},choiceEnd(){throw Error('existing dialog closed');},confirm:()=>false,Native:{
+   shareReady(){},shareInfo:()=> 'image',shareLink:()=>'',acceptShare(){},discardImage:id=>discarded.push(id),fullscreen(){}},
+  document:{querySelector(){throw Error('screen filtered');},createElement:()=>({})},
+  Option:function(name,value){this.value=value;},all:[],state:{},M:{linked:()=>true,isNew:()=>false},
+  slotKey:()=> 'other',slotName:k=>k,openEditor(){throw Error('draft replaced');}};
+ runInNewContext(readFileSync(dir+'web-import.js','utf8'),ctx);
+ ctx.window.showSharedImport();
+ assert.equal($('webDialog').open,true);
+ assert.equal($('webSlot').value,slot);
+ $('webButtons').firstElementChild.onclick();
+ ctx.window.onWebImage(JSON.stringify({id:photo.id}));
+ assert.equal(ctx.draft,original);
+ assert.deepEqual(ctx.draft.undo,[1]);
+ assert.deepEqual(discarded,[photo.id]);
+});
+test('local visual search uses a copy without an address, only after confirmation',()=>{
+ const code=readFileSync(dir+'web-import.js','utf8');
+ const origin={},calls=[];
+ const ctx={$:()=>origin,Native:{hasLens:()=>true,searchCopy:(...args)=>calls.push(args),shareReady(){}},
+  menu:{screen:'lock',slot},albumSelection:new Set(['entry']),state:{},busy:false,confirm:()=>false,
+  M:{album:()=>({photos:[{pid:'entry',id:photo.id}]}),provenanceLinks:()=>({})}};
+ runInNewContext(code.slice(code.indexOf("$('webOrigin').onclick="),code.indexOf('Native.shareReady();')),{
+  ...ctx,confirm:()=>ctx.confirm(),webPrompt:(t,h,actions)=>{ctx.actions=actions;}});
+ origin.onclick();
+ assert.equal(ctx.actions.length,2);
+ ctx.actions[0][1]();
+ assert.equal(calls.length,0);
+ ctx.confirm=()=>true;
+ ctx.actions[0][1]();
+ ctx.actions[1][1]();
+ assert.deepEqual(calls,[[photo.id,true],[photo.id,false]]);
+});
 test('a new shared destination offers both screens and drops that option for an existing album',()=>{
  const src=readFileSync(dir+'web-import.js','utf8');
  const nodes={webScreen:{value:'lock',dataset:{},add(o){nodes[o.id]=o;o.remove=()=>delete nodes[o.id];}},
   webSlot:{value:slot},webLinked:{},webButtons:{firstElementChild:{}}};
- const ctx={M,state:M.migrate({}),menu:null,$:id=>nodes[id],Option:function(label,value){this.value=value;}};
+ const ctx={M,state:M.migrate({}),menu:null,draft:null,$:id=>nodes[id],Option:function(label,value){this.value=value;}};
  const note=runInNewContext(src.slice(src.indexOf('function destinationNote'),src.indexOf('function listDestinations'))+';destinationNote',ctx);
  note();
  assert.equal(nodes.webScreen.value,'both');

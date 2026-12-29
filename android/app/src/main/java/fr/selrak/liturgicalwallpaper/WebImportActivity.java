@@ -317,21 +317,38 @@ public final class WebImportActivity extends Activity {
         });
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
-            dialog.dismiss();reverse(url);
+            reverse(url,thumb,dialog);
         });
     }
-    private void reverse(String url){
-        if(url.isEmpty()){
-            hint.setText("Cette image n’a pas d’adresse publique. Importez-la puis partagez une copie depuis l’album.");
-            return;
+    private void reverse(String url,Bitmap thumb,AlertDialog preview){
+        boolean lens=LookupProvider.hasLens(this);
+        java.util.ArrayList<String> actions=new java.util.ArrayList<>();
+        if(!url.isEmpty()){
+            actions.add("TinEye · par adresse");
+            actions.add("Google Lens · par adresse");
         }
+        if(lens)actions.add("Google Lens · avec l’image");
+        actions.add("Envoyer une copie à une autre application…");
         new AlertDialog.Builder(this).setTitle("Recherche inversée")
-            .setItems(new String[]{"TinEye · retrouver cette image","Google Lens · images similaires"},(dialog,n)->{
-                String provider=n==0?"TinEye":"Google Lens";
-                new AlertDialog.Builder(this).setTitle(provider)
-                    .setMessage("Transmettre cette adresse à "+provider+" pour retrouver l’image ?\n"+url)
-                    .setPositiveButton("Rechercher",(confirm,which)->navigate(WebSource.reverse(url,n==0)))
-                    .setNegativeButton("Annuler",null).show();
+            .setItems(actions.toArray(new String[0]),(dialog,n)->{
+                if(!url.isEmpty()&&n<2){
+                    String name=n==0?"TinEye":"Google Lens";
+                    new AlertDialog.Builder(this).setTitle(name)
+                        .setMessage("Transmettre cette adresse à "+name+" pour retrouver l’image ?\n"+url)
+                        .setPositiveButton("Rechercher",(confirm,which)->{
+                            preview.dismiss();
+                            navigate(WebSource.reverse(url,n==0));
+                        }).setNegativeButton("Annuler",null).show();
+                    return;
+                }
+                boolean direct=lens&&n==actions.size()-2;
+                String receiver=direct?"Google Lens":"l’application choisie";
+                new AlertDialog.Builder(this).setTitle("Rechercher avec l’image")
+                    .setMessage("Envoyer à "+receiver+" une copie JPEG de l’aperçu sans métadonnées ? Le service pourra la traiter en ligne.")
+                    .setPositiveButton(direct?"Envoyer à Lens":"Choisir l’application",(confirm,which)->io.execute(()->{
+                        try{LookupProvider.sendCopy(this,thumb,direct);}
+                        catch(Exception|OutOfMemoryError ex){runOnUiThread(()->Toast.makeText(this,"Copie indisponible.",Toast.LENGTH_LONG).show());}
+                    })).setNegativeButton("Annuler",null).show();
             }).setNegativeButton("Annuler",null).show();
     }
     @Override protected void onDestroy(){

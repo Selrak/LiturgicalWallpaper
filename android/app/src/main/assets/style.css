@@ -231,3 +231,6 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #webDialog #webProvenance{display:flex;align-items:center;margin-bottom:12px}
 #webDialog #webProvenance[hidden]{display:none}
 #webDialog #webKeep{width:21px;height:21px;margin:0}
+/* Keep the interrupted screen beneath the editor until the shared image is dismissed. */
+#editor.sharedImport{z-index:90}
+#webTitle:focus{outline:none}

@@ -335,10 +335,11 @@ public class AppActivity extends Activity {
                 }catch(Exception e){emit("onWebError","Navigateur indisponible.");}
             });
         }
-        @JavascriptInterface public void searchCopy(String id){
+        @JavascriptInterface public boolean hasLens(){return LookupProvider.hasLens(AppActivity.this);}
+        @JavascriptInterface public void searchCopy(String id,boolean lens){
             if(id==null||!id.matches(BackupFormat.UUID))return;
             worker.execute(()->{
-                try{LookupProvider.send(AppActivity.this,id,store);}
+                try{LookupProvider.send(AppActivity.this,id,store,lens);}
                 catch(Exception|OutOfMemoryError e){runOnUiThread(()->android.widget.Toast.makeText(AppActivity.this,
                     "Préparation de la copie impossible.",android.widget.Toast.LENGTH_LONG).show());}
             });
