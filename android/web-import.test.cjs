@@ -125,7 +125,7 @@ test('an image over any active panel leaves existing drafts intact when cancelle
  assert.deepEqual(ctx.draft.undo,[1]);
  assert.deepEqual(discarded,[photo.id]);
 });
-test('local visual search uses a copy without an address, only after confirmation',()=>{
+test('a local file is sent only through a named action and an external app still needs confirmation',()=>{
  const code=readFileSync(dir+'web-import.js','utf8');
  const origin={},calls=[];
  const ctx={$:()=>origin,Native:{hasLens:()=>true,searchCopy:(...args)=>calls.push(args),shareReady(){}},
@@ -135,6 +135,8 @@ test('local visual search uses a copy without an address, only after confirmatio
   ...ctx,startBrowser:r=>ctx.startBrowser(r),confirm:()=>ctx.confirm(),webPrompt:(t,h,actions)=>{ctx.actions=actions;}});
  origin.onclick();
  assert.equal(ctx.actions.length,4);
+ assert.equal(ctx.actions[0][0],'Envoyer l’image à Google Lens');
+ assert.equal(ctx.actions[1][0],'Envoyer l’image à TinEye');
  const internal=[];
  ctx.startBrowser=req=>internal.push(req);
  ctx.actions[0][1]();
@@ -196,16 +198,17 @@ test('Lens and TinEye receive the selected JPEG once without opening the provide
  for(const tineye of [true,false]){
   const calls=[];
   const file={accept:'image/jpeg,image/png',isConnected:true,dispatchEvent:event=>calls.push(event.type)};
-  const button={click(){this.visible=true;}};
+  const button={getClientRects:()=>[{}],click(){this.visible=true;}};
   const page={origin:tineye?'https://tineye.com':'https://www.google.com',pathname:tineye?'/':'/imghp'};
   const ctx={window:{},location:page,atob:src=>Buffer.from(src,'base64').toString('latin1'),
-   document:{querySelectorAll:()=>button.visible?[file]:[],querySelector:q=>q.includes('Rechercher par image')?button:null},
+   getComputedStyle:()=>({visibility:'visible'}),
+   document:{querySelectorAll:q=>q.startsWith('input')?(button.visible?[file]:[]):q.includes('Rechercher par image')?[button]:[]},
    File:class{constructor([bytes],name,{type}){Object.assign(this,{bytes,name,type,size:bytes.length});}},
    DataTransfer:class{files=[];items={add:f=>this.files.push(f)};},
    Event:class{constructor(type,options){assert.equal(options.bubbles,true);this.type=type;}}};
   ctx.window.top=ctx.window;
   const run=runInNewContext(code,ctx);
-  assert.equal(run(tineye,null),'wait');
+  assert.equal(run(tineye,null),tineye?'wait':'camera');
   assert.equal(!!button.visible,!tineye);
   button.visible=true;
   assert.equal(run(tineye,null),'ready');
@@ -223,30 +226,36 @@ test('Lens and TinEye receive the selected JPEG once without opening the provide
   assert.equal(calls.length,2);
  }
 });
-test('Lens camera retries when its click handler attaches late and stops once a dialog opens',()=>{
+test('Lens skips hidden controls and retries until its own panel opens',()=>{
  const js=readFileSync(dir+'visual-search.js','utf8');
  let calls=0,dialog=false;
+ const visible={getClientRects:()=>[{}],click(){calls++;}};
+ const hidden={getClientRects:()=>[],click:()=>assert.fail('hidden camera')};
  const ctx={window:{},location:{origin:'https://www.google.com',pathname:'/imghp'},
-  document:{querySelectorAll:()=>[],querySelector:q=>q.startsWith('[role=')?(dialog?{}:null):{click(){calls++;}}}};
+  getComputedStyle:()=>({visibility:'visible'}),document:{querySelectorAll:q=>
+   q.startsWith('input')?[]:q.startsWith('[role=')?(dialog?[visible]:[hidden]):[hidden,visible]}};
  ctx.window.top=ctx.window;
  const run=runInNewContext(js,ctx);
- for(let n=0;n<6;n++)assert.equal(run(false,null,n),'wait');
+ for(let n=0;n<6;n++)assert.equal(run(false,null,n),'camera');
  assert.equal(calls,2);
  dialog=true;
- for(let n=6;n<=28;n++)run(false,null,n);
+ for(let n=6;n<=28;n++)assert.equal(run(false,null,n),'dialog');
  assert.equal(calls,2);
 });
-test('album and Web preview prepare the same confirmation, without on-screen sampling arithmetic',()=>{
+test('both file routes start with the explicitly named service, without a second thumbnail',()=>{
  const pkg=readFileSync(__dirname+'/app/build.gradle','utf8').match(/namespace '([^']+)'/)[1];
  const src=readFileSync(__dirname+'/app/src/main/java/'+pkg.replaceAll('.','/')+'/WebImportActivity.java','utf8');
- const confirm=src.slice(src.indexOf('private void prepareSearch('),src.indexOf('private void beginSearch('));
- assert.match(src,/decodePreview\(copy,limit,null\)[\s\S]*prepareSearch\(copy,tineye,null,thumb\)/);
- assert.match(src,/prepareSearch\(file,n==1,preview,thumb\)/);
- assert.match(src,/setTargetSampleSize\(StoragePolicy.previewSample\(w,h,limit\)\)/);
- assert.doesNotMatch(confirm,/decodeFile|inSampleSize|BitmapFactory|ImageDecoder/);
- assert.match(confirm,/selected\.setImageBitmap\(thumb\)/);
- assert.match(confirm,/\.setPositiveButton\("Envoyer à "\+service,[\s\S]*beginSearch\(file,tineye\)/);
- assert.match(confirm,/if\(upload!=file\).*file\.delete\(\).*if\(preview==null\)finish\(\)/);
+ const album=src.slice(src.indexOf('String visual=getIntent()'),src.indexOf('private void imagesOnPage('));
+ assert.doesNotMatch(src,/copie JPEG de l’image|copie JPEG de l’aperçu|setTitle\("Recherche avec le fichier"\)/);
+ assert.match(album,/beginSearch\(copy,tineye\)/);
+ assert.match(src,/preview\.dismiss\(\);\s*beginSearch\(file,n==1\)/);
+ assert.doesNotMatch(album,/decodePreview|ImageView|inSampleSize|AlertDialog/);
+ assert.doesNotMatch(src,/private void prepareSearch\(/);
+ const js=readFileSync(dir+'web-import.js','utf8');
+ for(const name of ['Google Lens','TinEye']){
+  assert.ok(js.includes('Envoyer l’image à '+name));
+  assert.ok(src.includes('Envoyer l’image à '+name));
+ }
 });
 test('navigation callbacks never replace the query with the visited address',()=>{
  const pkg=readFileSync(__dirname+'/app/build.gradle','utf8').match(/namespace '([^']+)'/)[1];

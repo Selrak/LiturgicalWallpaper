@@ -218,24 +218,7 @@ public final class WebImportActivity extends Activity {
             if(!copy.isFile()){finish();return;}
             intro.setVisibility(View.GONE);
             boolean tineye=getIntent().getBooleanExtra("tineye",false);
-            int limit=Math.max(1,getResources().getDisplayMetrics().heightPixels/4);
-            hint.setText("Préparation de la copie…");
-            io.execute(()->{
-                try{
-                    Bitmap thumb=decodePreview(copy,limit,null);
-                    runOnUiThread(()->{
-                        if(isDestroyed()||isFinishing()){thumb.recycle();copy.delete();return;}
-                        prepareSearch(copy,tineye,null,thumb);
-                    });
-                }catch(Exception|OutOfMemoryError error){
-                    copy.delete();
-                    runOnUiThread(()->{
-                        if(isDestroyed()||isFinishing())return;
-                        Toast.makeText(this,"Copie de recherche illisible.",Toast.LENGTH_LONG).show();
-                        finish();
-                    });
-                }
-            });
+            beginSearch(copy,tineye);
         }else if(link!=null&&!link.isEmpty()){
             intro.setVisibility(View.GONE);
             if(address.length()==0)address.setText(link);
@@ -374,8 +357,8 @@ public final class WebImportActivity extends Activity {
     private void reverse(String url,Bitmap thumb,AlertDialog preview){
         boolean lens=LookupProvider.hasLens(this);
         java.util.ArrayList<String> actions=new java.util.ArrayList<>();
-        actions.add("Google Lens · avec le fichier");
-        actions.add("TinEye · avec le fichier");
+        actions.add("Envoyer l’image à Google Lens");
+        actions.add("Envoyer l’image à TinEye");
         if(!url.isEmpty()){
             actions.add("TinEye · par adresse");
             actions.add("Google Lens · par adresse");
@@ -390,7 +373,8 @@ public final class WebImportActivity extends Activity {
                             File file=LookupProvider.copy(this,thumb);
                             runOnUiThread(()->{
                                 if(isDestroyed()||isFinishing()||!preview.isShowing()){file.delete();return;}
-                                prepareSearch(file,n==1,preview,thumb);
+                                preview.dismiss();
+                                beginSearch(file,n==1);
                             });
                         }catch(Exception|OutOfMemoryError e){runOnUiThread(()->Toast.makeText(this,"Copie indisponible.",Toast.LENGTH_LONG).show());}
                     });
@@ -410,7 +394,7 @@ public final class WebImportActivity extends Activity {
                 boolean direct=lens&&n==actions.size()-2;
                 String receiver=direct?"Google Lens":"l’application choisie";
                 new AlertDialog.Builder(this).setTitle("Rechercher avec l’image")
-                    .setMessage("Envoyer à "+receiver+" une copie JPEG de l’aperçu sans métadonnées ? Le service pourra la traiter en ligne.")
+                    .setMessage("Envoyer cette image à "+receiver+" ?")
                     .setPositiveButton(direct?"Envoyer à Lens":"Choisir l’application",(confirm,which)->io.execute(()->{
                         try{LookupProvider.sendCopy(this,thumb,direct);}
                         catch(Exception|OutOfMemoryError ex){runOnUiThread(()->Toast.makeText(this,"Copie indisponible.",Toast.LENGTH_LONG).show());}
@@ -421,30 +405,10 @@ public final class WebImportActivity extends Activity {
     private static Bitmap decodePreview(File file,int limit,int[] dimensions)throws IOException{
         return ImageDecoder.decodeBitmap(ImageDecoder.createSource(file),(decoder,info,source)->{
             int w=info.getSize().getWidth(),h=info.getSize().getHeight();
-            if(dimensions!=null){dimensions[0]=w;dimensions[1]=h;}
+            dimensions[0]=w;dimensions[1]=h;
             decoder.setTargetSampleSize(StoragePolicy.previewSample(w,h,limit));
             decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
         });
-    }
-
-    private void prepareSearch(File file,boolean tineye,AlertDialog preview,Bitmap thumb){
-        String service=tineye?"TinEye":"Google Lens";
-        ImageView selected=new ImageView(this);
-        selected.setAdjustViewBounds(true);
-        selected.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        selected.setMaxHeight(Math.max(1,getResources().getDisplayMetrics().heightPixels/4));
-        selected.setImageBitmap(thumb);
-        String source=preview==null?"l’image de l’album avant cadrage":"l’aperçu Web";
-        AlertDialog confirm=new AlertDialog.Builder(this).setTitle("Recherche avec le fichier").setView(selected)
-            .setMessage("Envoyer à "+service+" une copie JPEG de "+source+" sans métadonnées ?")
-            .setPositiveButton("Envoyer à "+service,(dialog,which)->{
-                if(preview!=null)preview.dismiss();
-                beginSearch(file,tineye);
-            }).setNegativeButton("Annuler",null).create();
-        confirm.setOnDismissListener(dialog->{
-            if(upload!=file){file.delete();if(preview==null)finish();}
-        });
-        confirm.show();
     }
 
     private void beginSearch(File file,boolean tineye){
@@ -478,7 +442,9 @@ public final class WebImportActivity extends Activity {
                 // cannot queue another upload.
                 automaticSearch=false;sendingCopy=true;
                 sendToForm(file,turn,uploadTinEye);
-            }else if("\"wait\"".equals(result)&&n<28){
+            }else if(("\"wait\"".equals(result)||"\"camera\"".equals(result)||"\"dialog\"".equals(result))&&n<28){
+                if("\"camera\"".equals(result))hint.setText("Ouverture de Lens…");
+                if("\"dialog\"".equals(result))hint.setText("Préparation du formulaire…");
                 browser.postDelayed(()->tryForm(file,turn,n+1),350);
             }else manualHint();
         });
@@ -510,7 +476,7 @@ public final class WebImportActivity extends Activity {
     private void manualHint(){
         automaticSearch=false;sendingCopy=false;
         hint.setText(uploadTinEye?"Import automatique indisponible. Touchez Upload.":
-                     "Import automatique indisponible. Touchez l’appareil photo puis Importer un fichier.");
+                     "Touchez l’appareil photo de Google pour continuer.");
     }
 
     private void cancelUpload(){
@@ -529,7 +495,7 @@ public final class WebImportActivity extends Activity {
         File candidate=upload;
         int turn=navigation;
         AlertDialog confirm=new AlertDialog.Builder(this).setTitle("Rechercher avec cette image")
-            .setMessage("Envoyer à "+name+" une copie JPEG de l’image sans métadonnées ? Le site pourra la traiter en ligne.")
+            .setMessage("Envoyer cette image à "+name+" ?")
             .setPositiveButton("Envoyer",null).setNegativeButton("Annuler",null).create();
         uploadPrompt=confirm;
         confirm.setOnDismissListener(dialog->{

@@ -1,4 +1,4 @@
-// Evaluated only on the chosen service's entry page after native confirmation.
+// Evaluated only on the chosen service's entry page after the explicit send action.
 // A probe (no JPEG) waits for the site's own input. No Android bridge or file path.
 (function visualSearch(tineye, jpeg, attempt) {
  'use strict';
@@ -12,11 +12,18 @@
   const input=[...document.querySelectorAll('input[type="file"]')].find(el=>
    !el.disabled && (!el.accept || /image\/|\.jpe?g|\*\/\*/i.test(el.accept)));
   if(!input){
-   // The camera is sometimes rendered before Google attaches its listeners.
-   // Try again only while the file control and dialog are both absent.
-   if(!tineye && [0,4,10,20].includes(attempt||0)){
-    const lens=document.querySelector('[aria-label*="Rechercher par image" i],[aria-label*="Recherche par image" i],[aria-label*="Search by image" i],[aria-label*="Google Lens" i]:not(input),.nDcEnd');
-    if(lens&&!document.querySelector('[role="dialog"]:not([aria-hidden="true"])'))lens.click();
+   if(!tineye){
+    // Google also keeps hidden panels in the DOM. Only a visible dialog
+    // should block a retry while the camera handler is still loading.
+    const visible=el=>el.getClientRects().length>0 && getComputedStyle(el).visibility!=='hidden';
+    const modal=[...document.querySelectorAll('[role="dialog"]:not([aria-hidden="true"])')].some(visible);
+    if(modal)return 'dialog';
+    const camera='[aria-label*="Rechercher par image" i],[aria-label*="Recherche par image" i],[aria-label*="Search by image" i],[aria-label*="Search by photo" i],[aria-label*="Google Lens" i]:not(input),[title*="Rechercher par image" i],.nDcEnd';
+    const lens=[...document.querySelectorAll(camera)].find(visible);
+    if(lens){
+     if([0,4,10,20].includes(attempt||0))lens.click();
+     return 'camera';
+    }
    }
    return 'wait';
   }

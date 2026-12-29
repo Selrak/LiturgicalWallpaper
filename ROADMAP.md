@@ -61,7 +61,7 @@ Ajouter un bouton flottant avec échantillon et palette compacte. Réutiliser le
 - Corbeille après sélecteurs Galerie et Photos, annulation système et lot partiellement éligible. Contrôler le repli quand le sélecteur masque la référence.
 - Persistance et réouverture des deux liens après validation, restauration ZIP, optimisations et fusion avec déduplication sur un vrai album de recette.
 - Google Images après choix personnel des cookies, autres sites, fichiers très grands, formats rares, pages à authentification, retour exact à la position après abandon du cadrage et coupures réseau. Mesurer le taux d’obtention de grandes reproductions sur dix recherches. Tester la Vierge au voile et un tableau horizontal.
-- Recette finale confiée à Charles sur S25. Aujourd’hui → saint Thomas Becket → album de verrouillage → image unique → Source et recherche inversée. Essayer séparément Lens et TinEye « avec le fichier » et noter pour chacun si la confirmation s’ouvre et si les résultats suivent un seul accord. Relever tout écran de consentement ou message de repli du fournisseur. Avis sur l’utilité de la vignette de confirmation. Vérifier également l’annulation du dialogue en revenant à l’aperçu Web.
+- Recette finale confiée à Charles sur S25. Aujourd’hui → saint Thomas Becket → album de verrouillage → image unique → Source et recherche inversée. Vérifier que « Envoyer l’image à Google Lens » affiche les résultats dans le navigateur intégré en un geste depuis ce menu. En cas d’échec, relever le message de la barre du bas.
 - Évaluer la précision du rapport de ressemblances hors application sur une sélection autorisée. Un moteur classant les œuvres par style reste une évolution possible.
 
 ## Vigile pascale

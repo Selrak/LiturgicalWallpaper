@@ -182,6 +182,14 @@ V1.3.0-web.10 (56). Le chemin album décode la copie temporaire sur le worker. L
 Livraison du 29 décembre. Workflow local : 9 tests du transformateur, 63 Romcal, 144 JavaScript, 5 Python et tests JVM réussis dont 19 contrôles de StoragePolicy. Compilation, lint et signature réussis avec la clé et le certificat épinglés du projet. Mise à jour ADB du Galaxy S25 réussie. Android indique 1.3.0-web.10, code 56. Empreinte SHA-256 du paquet installé identique à l’APK signé. Contrôle du code d’affichage de l’APK avec la version lue via ADB : en-tête et À propos concordants. Téléphone verrouillé après la mise à jour : pas de vérification visuelle de ces deux mentions ni d’essai de recherche par fichier sur cette version. Délai de veille initial de 60 s rétabli et relu. Validation finale des moteurs confiée à Charles.
 
 
+### Lens depuis un fichier
+
+29 décembre 2026, Galaxy S25. Charles valide TinEye sur web.10 et signale une page vide avec Lens. Il juge la vignette redondante et le texte de confirmation obscur. Reproduction depuis l’aperçu Web avec le [logo public du W3C](https://www.w3.org/Icons/w3c_home.png). Google Images affiche l’appareil photo mais le formulaire reste fermé après dix secondes. Le code pouvait bloquer le clic en présence d’un dialogue masqué ou viser une commande invisible.
+
+V1.3.0-web.11 (57). La sonde ignore les panneaux masqués et attend la première commande visible. Depuis l’album et l’aperçu Web, le choix explicite du service déclenche l’envoi de la copie. Retrait du second aperçu et du dialogue de confirmation. Tests de régression sur les commandes masquées, les chargements tardifs, l’envoi unique et les deux points d’entrée.
+
+Workflow local réussi, dont 144 tests JavaScript, 9 tests du transformateur, 63 tests Romcal, tests JVM et Python, compilation et lint. Signature vérifiée avec le certificat épinglé du projet. Mise à jour ADB et comparaison des empreintes SHA-256 du paquet installé et signé réussies. Version vérifiée dans l’en-tête et dans À propos. Sur ce S25, depuis l’aperçu Web, un seul appui sur « Envoyer l’image à Google Lens » a produit des résultats correspondant au logo dans le navigateur intégré, avec le bouton Images. Seul le logo public a servi à la recherche. Validation finale depuis l’album confiée à Charles. Délai de veille restauré et relu à 60 s.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

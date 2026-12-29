@@ -140,7 +140,7 @@ $('webOrigin').onclick=()=>{
  const links=M.provenanceLinks(p).sources||[];
  const actions=[];
  const dest={slot:menu.slot,screen:menu.screen};
- for(const [name,tineye] of [['Google Lens · avec le fichier',false],['TinEye · avec le fichier',true]]){
+ for(const [name,tineye] of [['Envoyer l’image à Google Lens',false],['Envoyer l’image à TinEye',true]]){
   actions.push([name,()=>startBrowser({dest,lookup:{id:p.id,tineye}})]);
  }
  const labels={page:'Page de l’œuvre',image:'Fichier image',search:'Résultats de recherche'};
@@ -161,7 +161,7 @@ $('webOrigin').onclick=()=>{
   const label=lens?'Google Lens · application externe':'Envoyer une copie à une autre application…';
   actions.push([label,()=>{
    const to=lens?'Google Lens':'l’application choisie';
-   if(confirm('Envoyer à '+to+' une copie JPEG de la photo entière (1 600 px maximum, sans métadonnées) ? Le service pourra la traiter en ligne.'))Native.searchCopy(p.id,lens);
+   if(confirm('Envoyer cette image à '+to+' ?'))Native.searchCopy(p.id,lens);
   }]);
  }
  if(links.length)actions.push(['Retirer les liens de cette photo',()=>{
