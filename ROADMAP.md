@@ -53,6 +53,23 @@ Ajouter un bouton flottant avec échantillon et palette compacte. Réutiliser le
 - L'import de la collection historique (33 dossiers, 285 images) a été effectué ponctuellement par ADB ; un import général d'albums depuis la Galerie au sein de l'application reste une évolution possible. Ce n'est pas une fonctionnalité générale déjà disponible.
 - Maintenir les garanties de copies privées, prévention des orphelins et sauvegarde ; les fonctions existantes sont dans la spec, leurs campagnes de non-régression ci-dessus.
 
+## Images liturgiques préinstallées — suggestions
+
+**Objectif demandé.** Proposer par défaut, dès l’installation, des images issues des albums liturgiques du S25 de Charles. Actualiser la sélection à chaque release en reprenant les associations et les cadrages des deux écrans. Dans l’application, distinguer la suggestion d’une image que la personne a choisi de garder. Une suggestion acceptée doit rester acquise lors des mises à jour suivantes.
+
+**Préparation d’une release — proposition à valider.** Partir sur le Mac d’un export récent de la bibliothèque de référence. Extraire un catalogue distinct de la sauvegarde, avec les seules images dont la redistribution est autorisée, leurs associations, les cadrages de chaque écran et les crédits utiles. Produire une planche de contrôle et un relevé des ajouts, changements et retraits, du poids de la livraison et des droits de diffusion. Faire valider la sélection par Charles avant publication. Toute image livrée dans l’APK public est récupérable. Exclure de la diffusion le ZIP privé, les captures de repérage, les fonds personnels Android, les métadonnées privées, les liens bruts, les préférences et la progression des rotations.
+
+**Comportement à préciser avec Charles avant développement.**
+
+- Diffusion et périmètre : sélection explicite ou revue des nouveaux éléments à chaque release. Mesurer le poids réel pour choisir entre un catalogue intégré utilisable hors ligne et un paquet distinct. Définir le sort des images masquées, des albums liés, de l’ordre et des fréquences d’origine.
+- Première installation : appliquer les suggestions d’emblée selon les règles de protection des fonds personnels, ou attendre « Conserver la suggestion ». En mise à jour, arbitrer entre compléter les seuls albums vides, présenter les suggestions à part ou les inclure dans les rotations. Distinguer une célébration sans album propre d’une célébration qui hérite déjà d’un fond.
+- Présentation : étudier un bandeau « Suggestion » sur la vignette et les aperçus, y compris les aperçus hérités. Décider séparément de sa présence sur les fonds Android. Une indication sur le fond doit pouvoir disparaître après conservation, sans modifier la copie de l’image.
+- Action dans l’album : « Conserver la suggestion » enlève le bandeau et mémorise le choix. Préciser la portée (entrée, image ou album), le cas des écrans liés, les effets d’un recadrage, d’une suppression et d’un refus. Préciser aussi le comportement si l’auteur corrige un cadrage ou retire une image du catalogue.
+
+**Piste technique.** Distinguer l’identité stable de la proposition, sa révision, l’entrée locale et le fichier. Une empreinte permet de reconnaître les octets déjà présents, y compris sur le S25 de référence. Elle ne suffit pas à reconnaître une image réencodée ou utilisée pour deux fêtes. Charger les nouveautés à part, sans restaurer le ZIP de Charles qui remplacerait la bibliothèque de la personne. Prévoir une mise à jour rejouable, une copie autonome pour les choix conservés et la transmission des décisions par sauvegarde et restauration.
+
+**Cas à vérifier.** Installation neuve, mise à jour depuis la V1.4.0 avec des albums personnels, deuxième livraison identique, sélection conservée ou écartée, même image dans plusieurs fêtes, héritage, écrans liés ou indépendants, restauration sur un autre téléphone, espace insuffisant et mise à jour interrompue.
+
 ## Recette de l’import Web
 
 [Parcours implémentés](SPEC.MD#stockage-des-images-et-gestion-de-la-bibliothèque) et [premiers résultats S25](JOURNAL.md#prototype-dimport-web). Reste à vérifier :
