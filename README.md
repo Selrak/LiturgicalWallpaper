@@ -26,7 +26,7 @@
 | [AGENTS.md](AGENTS.md) | Règles de travail et de livraison. |
 | [romcal-extensions/README.md](romcal-extensions/README.md) | Sources, corrections liturgiques et contributions envisagées. |
 
-La branche principale contient la [V1.4.0 (60)](RELEASE-NOTES-v1.4.0.md).
+Version publique : [V1.4.0 (60)](https://github.com/Selrak/LiturgicalWallpaper/releases/tag/v1.4.0) · [Notes de version](RELEASE-NOTES-v1.4.0.md).
 
 ## Développement
 

@@ -214,6 +214,8 @@ Le workflow local de la V1.4.0 (60) a réussi, avec lint Android, 148 tests Java
 
 Mise à jour ADB du Galaxy S25 réussie. Android indique 1.4.0 (60). L’empreinte SHA-256 du paquet installé et celle de l’APK signé correspondent : fceb81f671ae2f2b2835ede9380eac14629320e24ec815248df3135dd5a548e8. Aucun lancement automatique après installation. Charles se charge des essais fonctionnels sur le téléphone. Notes préparées pour une release unique depuis la V1.0.0, incluant la nouvelle permission Internet pour les fonctions Web facultatives.
 
+Charles a validé la V1.4.0 sur le S25 et demandé sa publication, sans détailler les résultats par scénario. Le 29 décembre 2026 à 20 h 57 UTC, le [brouillon V1.4.0](https://github.com/Selrak/LiturgicalWallpaper/releases/tag/v1.4.0) a été publié comme dernière version stable. Le tag v1.4.0 désigne le commit 3e0d619. Le téléchargement public a renvoyé un APK identique à celui installé sur le S25 (SHA-256 ci-dessus). Le certificat de signature a été revérifié avant publication.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

@@ -1,6 +1,6 @@
 # Fond liturgique — spécification fonctionnelle et technique
 
-État de référence : **V1.4.0** (versionCode 60), au 29 décembre 2026. La dernière version publiée sur GitHub Releases est V1.0.0. Les résultats des essais sur S25 figurent dans le [journal](JOURNAL.md).
+État de référence : **V1.4.0** (versionCode 60), au 29 décembre 2026. La [V1.4.0](https://github.com/Selrak/LiturgicalWallpaper/releases/tag/v1.4.0) est la dernière version publique. Les résultats des essais sur S25 figurent dans le [journal](JOURNAL.md).
 
 Ce document décrit le comportement implémenté et ses limites connues, par domaine et non par version. « Implémenté » ne signifie pas « testé sur tous les téléphones ». Les travaux à venir, même décidés, sont dans [ROADMAP.md](ROADMAP.md), les versions dans [CHANGELOG.md](CHANGELOG.md), les essais, sources historiques et décisions successives dans [JOURNAL.md](JOURNAL.md). L'architecture détaillée, les contrats techniques et la couverture des tests sont dans [ARCHITECTURE.md](ARCHITECTURE.md). Les règles de contribution sont dans [AGENTS.md](AGENTS.md).
 
@@ -138,7 +138,7 @@ Copies privées choisies pour l'autonomie et la sauvegarde portables ; pas de UR
 
 ## Etat des validations
 
-- V1.4.0 — [compilation, signature et installation vérifiées](JOURNAL.md#29-décembre-2026--v140-essai-des-fonds-pendant-une-minute). Essais physiques réservés à Charles, voir la [feuille de route](ROADMAP.md#vérification-de-la-v140).
+- V1.4.0 — [compilation, signature et installation vérifiées](JOURNAL.md#29-décembre-2026--v140-essai-des-fonds-pendant-une-minute). Charles a validé cette version sur le Galaxy S25 et autorisé sa publication sur GitHub Releases.
 
 - V1.3.0 — compilation, signature et mise à jour ADB [vérifiées sur S25](JOURNAL.md#recherche-inversée-et-actions-de-lalbum). Visibilité et activation du bouton couvertes par test automatisé.
 - V1.3.0-web.11 — [recherche inversée sur S25](JOURNAL.md#recherche-inversée-et-actions-de-lalbum). Charles a validé tous les modes depuis « Plus grand… » et « Source et recherche inversée ».
