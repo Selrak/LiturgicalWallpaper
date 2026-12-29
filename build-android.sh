@@ -45,6 +45,7 @@ java -cp "$TIMING_TEST_DIR" fr.selrak.liturgicalwallpaper.FramingEdgesTest "$TIM
 npm ci --prefix "$HERE/android/calendar-vendor" --ignore-scripts --no-audit --no-fund
 node --check "$HERE/android/app/src/main/assets/app.js"
 node --check "$HERE/android/app/src/main/assets/web-import.js"
+node --check "$HERE/android/app/src/main/assets/visual-search.js"
 node --check "$HERE/android/app/src/main/assets/calendar-model.js"
 node --check "$HERE/android/app/src/main/assets/guide-model.js"
 node --check "$HERE/android/app/src/main/assets/framing-model.js"

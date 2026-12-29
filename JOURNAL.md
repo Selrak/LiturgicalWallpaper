@@ -161,6 +161,17 @@ V1.3.0-web.7 (53) sur S25. Même parcours et même vignette, éditeur de verroui
 Recette Web sur le S25 avec le logo public du W3C (72 × 48), depuis « Plus grand… ». TinEye a reçu le JPEG après confirmation et renvoyé 14 résultats. Google Lens dans la WebView a reçu le JPEG et proposé des correspondances. Le bouton Images a permis d’ouvrir l’aperçu du premier résultat de 425 × 425. Aucun enregistrement de test, aucune image privée envoyée.
 
 
+### Recherche par fichier et préchargement
+
+29 décembre 2026. Charles observe que sur la V1.3.0-web.7 « Avec le fichier » s’arrête à l’accueil du moteur. La recette précédente a inclus un appui sur Upload ou l’appareil photo du site, puis le bouton d’import. Ces gestes supplémentaires n’étaient pas attendus. La recette physique de la recherche par adresse reste positive. Conserver le consentement avant de remettre la copie.
+
+Sources des formulaires : [TinEye](https://help.tineye.com/article/265-how-does-tineye-work), [Google Images](https://support.google.com/websearch/answer/1325808?hl=fr) et [page de recherche française](https://www.google.com/imghp?hl=fr). Sur Chrome Mac, observation du bouton « Rechercher par image » puis du champ encoded_image. Vérification du déclenchement de la navigation vers Lens avec le profil de test hors connexion avant toute insertion. TinEye a affiché une page de contrôle du navigateur sur le Mac. La recette locale sur deux formulaires synthétiques dans Chrome vérifie que le JPEG sélectionné est transmis intact au champ FileList et que les événements sont reçus dans l’ordre.
+
+V1.3.0-web.8 de développement (54), essai intermédiaire sur le Galaxy S25 avec le logo public du W3C. TinEye a renvoyé 14 résultats directement après accord. Sur la page de Google, la commande de l’appareil photo était visible sans que le champ d’import apparaisse. Sur le Mac, le même bouton peut être rendu avant que l’action soit prête. Le développement web.9 prévoit des tentatives espacées et bornées tant que la fenêtre Lens et le champ d’image sont absents. Aucune répétition de l’envoi. Validation finale du S25 réservée à Charles.
+
+V1.3.0-web.9 (55), 29 décembre. Tests locaux réussis (9 transformations, 63 Romcal, 143 JavaScript, 5 Python et contrôles JVM dont WebSourceTest), contrôle du paquet et lint terminés. Vérification du certificat de signature unique selon l’empreinte du projet. Mise à jour locale sur le S25, empreinte SHA-256 du paquet installé identique à l’APK signé. En-tête et Préférences → À propos contrôlés. Les essais physiques de la recherche sur cette version reviennent à Charles. Les 14 réponses TinEye concernent uniquement l’essai intermédiaire de web.8. Les contrôles de formulaire locaux ne préjugent pas de la réponse des services sur le téléphone. Délai de veille initial de 60 secondes relu après fermeture de la session.
+
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

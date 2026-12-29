@@ -2,6 +2,15 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.3.0-web.9 — 29 décembre 2026 (prototype local)
+
+- Google Lens attend la mise en service de la commande de recherche par image si le bouton apparaît avant son gestionnaire de clic. L’aperçu de confirmation préserve la netteté des petites vignettes.
+
+## V1.3.0-web.8 — 29 décembre 2026 (prototype local)
+
+- Google Lens et TinEye « avec le fichier » présentent la copie choisie avant envoi. Après accord, le navigateur intégré remplit le formulaire et lance la recherche directement depuis l’aperçu Web ou une image de l’album, même sans lien d’origine.
+- Si le service tarde à proposer son formulaire, une indication de secours permet de reprendre l’import manuel.
+
 ## V1.3.0-web.7 — 29 décembre 2026 (prototype local)
 
 - Correction du retour de « Cadrer » en mode Aujourd’hui. La vérification des fonds pouvait écarter la sélection Web et rendre une page vide.

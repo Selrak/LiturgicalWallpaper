@@ -38,6 +38,10 @@ public final class WebImportActivity extends Activity {
     private boolean uploadTinEye;
     private AlertDialog uploadPrompt;
     private String mobileAgent;
+    private String visualHelper;
+    private boolean automaticSearch;
+    private boolean sendingCopy;
+
 
 
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -135,7 +139,7 @@ public final class WebImportActivity extends Activity {
         browser.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> cb,FileChooserParams params){
                 // Deny the system picker, including for unexpected requests from other sites.
-                if(upload==null||uploadPrompt!=null||params.getMode()!=FileChooserParams.MODE_OPEN||
+                if(upload==null||automaticSearch||sendingCopy||uploadPrompt!=null||params.getMode()!=FileChooserParams.MODE_OPEN||
                     !WebSource.acceptsCopy(w.getUrl(),uploadTinEye)){
                     cb.onReceiveValue(null);
                     return true;
@@ -156,14 +160,23 @@ public final class WebImportActivity extends Activity {
             @Override public void onPageStarted(WebView w,String url,Bitmap icon){
                 intro.setVisibility(View.GONE);browser.setVisibility(View.VISIBLE);
                 if(uploadPrompt!=null)uploadPrompt.dismiss();
+                if(upload!=null&&(sendingCopy||!WebSource.acceptsCopy(url,uploadTinEye))){
+                    cancelUpload();
+                    Toast.makeText(WebImportActivity.this,"Changement de site. Copie retirée, relancez la recherche si nécessaire.",Toast.LENGTH_LONG).show();
+                }
                 navigation++;select.setEnabled(false);hint.setText("Chargement…");
             }
             @Override public void onPageFinished(WebView w,String url){
                 if(!url.equals(w.getUrl()))return;
                 select.setEnabled(!loading);
-                hint.setText(upload!=null&&WebSource.acceptsCopy(url,uploadTinEye)?
-                    uploadTinEye?"Touchez Upload pour utiliser la copie.":"Touchez l’appareil photo puis Importer un fichier.":
-                    "Appui long sur une image pour la choisir.");
+                if(sendingCopy)return;
+                if(upload!=null&&WebSource.isUploadForm(url,uploadTinEye)&&automaticSearch){
+                    hint.setText("Préparation de la recherche…");
+                    tryForm(upload,navigation,0);
+                    return;
+                }
+                if(upload!=null&&WebSource.acceptsCopy(url,uploadTinEye))manualHint();
+                else hint.setText("Appui long sur une image pour la choisir.");
                 int turn=navigation;
                 // Standalone image documents have a single image with the document URL.
                 w.evaluateJavascript("document.images.length===1 && document.images[0].src===location.href",result->{
@@ -204,7 +217,7 @@ public final class WebImportActivity extends Activity {
             File copy=new File(LookupProvider.folder(this),visual);
             if(!copy.isFile()){finish();return;}
             intro.setVisibility(View.GONE);
-            prepareSearch(copy,getIntent().getBooleanExtra("tineye",false));
+            prepareSearch(copy,getIntent().getBooleanExtra("tineye",false),null);
         }else if(link!=null&&!link.isEmpty()){
             intro.setVisibility(View.GONE);
             if(address.length()==0)address.setText(link);
@@ -364,8 +377,7 @@ public final class WebImportActivity extends Activity {
                             File file=LookupProvider.copy(this,thumb);
                             runOnUiThread(()->{
                                 if(isDestroyed()||isFinishing()||!preview.isShowing()){file.delete();return;}
-                                preview.dismiss();
-                                prepareSearch(file,n==1);
+                                prepareSearch(file,n==1,preview);
                             });
                         }catch(Exception|OutOfMemoryError e){runOnUiThread(()->Toast.makeText(this,"Copie indisponible.",Toast.LENGTH_LONG).show());}
                     });
@@ -393,19 +405,106 @@ public final class WebImportActivity extends Activity {
             }).setNegativeButton("Annuler",null).show();
     }
 
-    private void prepareSearch(File file,boolean tineye){
+    private void prepareSearch(File file,boolean tineye,AlertDialog preview){
+        String service=tineye?"TinEye":"Google Lens";
+        ImageView selected=new ImageView(this);
+        selected.setAdjustViewBounds(true);
+        selected.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        selected.setMaxHeight(getResources().getDisplayMetrics().heightPixels/4);
+        android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
+        options.inJustDecodeBounds=true;
+        android.graphics.BitmapFactory.decodeFile(file.getPath(),options);
+        options.inJustDecodeBounds=false;
+        int target=getResources().getDisplayMetrics().heightPixels/4;
+        while(Math.max(options.outWidth,options.outHeight)/options.inSampleSize>target*2)options.inSampleSize*=2;
+        selected.setImageBitmap(android.graphics.BitmapFactory.decodeFile(file.getPath(),options));
+        AlertDialog confirm=new AlertDialog.Builder(this).setTitle("Recherche avec le fichier").setView(selected)
+            .setMessage("Envoyer à "+service+" une copie JPEG de "+(preview==null?"l’image":"l’aperçu")+
+                        " sans métadonnées ? La recherche se fera dans le navigateur intégré.")
+            .setPositiveButton("Envoyer à "+service,(dialog,which)->{
+                if(preview!=null)preview.dismiss();
+                beginSearch(file,tineye);
+            }).setNegativeButton("Annuler",null).create();
+        confirm.setOnDismissListener(dialog->{
+            if(upload!=file){file.delete();if(preview==null)finish();}
+        });
+        confirm.show();
+    }
+
+    private void beginSearch(File file,boolean tineye){
         clearSearch();
-        upload=file;uploadTinEye=tineye;
+        upload=file;uploadTinEye=tineye;automaticSearch=true;
         if(!tineye){
             // Google Images presents the file upload control on its desktop page.
             browser.getSettings().setUserAgentString(mobileAgent.replace(" Mobile "," ").replace("Android","Linux"));
         }
         navigate(WebSource.uploadPage(tineye));
     }
-    private void clearSearch(){
+
+    private boolean currentForm(File file,int turn){
+        return !isFinishing()&&!isDestroyed()&&turn==navigation&&upload==file&&automaticSearch&&
+            WebSource.isUploadForm(browser.getUrl(),uploadTinEye);
+    }
+    private void tryForm(File file,int turn,int n){
+        if(!currentForm(file,turn))return;
+        if(visualHelper==null){
+            try(InputStream in=getAssets().open("visual-search.js")){
+                ByteArrayOutputStream js=new ByteArrayOutputStream();
+                byte[] buf=new byte[4096];
+                for(int len;(len=in.read(buf))!=-1;)js.write(buf,0,len);
+                visualHelper=js.toString("UTF-8");
+            }catch(IOException unavailable){manualHint();return;}
+        }
+        browser.evaluateJavascript(visualHelper+"("+uploadTinEye+",null,"+n+")",result->{
+            if(!currentForm(file,turn))return;
+            if("\"ready\"".equals(result)){
+                // Reserve the one send before decoding. A duplicate page-finished callback
+                // cannot queue another upload.
+                automaticSearch=false;sendingCopy=true;
+                sendToForm(file,turn,uploadTinEye);
+            }else if("\"wait\"".equals(result)&&n<28){
+                browser.postDelayed(()->tryForm(file,turn,n+1),350);
+            }else manualHint();
+        });
+    }
+
+    private void sendToForm(File file,int turn,boolean tineye){
+        hint.setText("Envoi de la copie…");
+        io.execute(()->{
+            try{
+                if(file.length()<=0||file.length()>6L*1024*1024)throw new IOException();
+                String jpeg=android.util.Base64.encodeToString(java.nio.file.Files.readAllBytes(file.toPath()),android.util.Base64.NO_WRAP);
+                runOnUiThread(()->{
+                    if(isDestroyed()||isFinishing()||turn!=navigation||upload!=file||
+                       !WebSource.isUploadForm(browser.getUrl(),tineye))return;
+                    upload=null;sendingCopy=false;
+                    file.delete();
+                    // Only Base64 (no quotes or line breaks) from this one confirmed JPEG.
+                    browser.evaluateJavascript(visualHelper+"("+tineye+",'"+jpeg+"')",status->{
+                        if(turn!=navigation||isFinishing()||isDestroyed())return;
+                        hint.setText("\"sent\"".equals(status)?"Recherche en cours…":"Envoi impossible. Relancez la recherche.");
+                    });
+                });
+            }catch(IOException|OutOfMemoryError error){
+                runOnUiThread(()->{if(upload==file&&turn==navigation)manualHint();});
+            }
+        });
+    }
+
+    private void manualHint(){
+        automaticSearch=false;sendingCopy=false;
+        hint.setText(uploadTinEye?"Import automatique indisponible. Touchez Upload.":
+                     "Import automatique indisponible. Touchez l’appareil photo puis Importer un fichier.");
+    }
+
+    private void cancelUpload(){
+        automaticSearch=false;sendingCopy=false;
         if(uploadPrompt!=null)uploadPrompt.dismiss();
         if(upload!=null){upload.delete();upload=null;}
-        if(browser!=null&&mobileAgent!=null&&!mobileAgent.equals(browser.getSettings().getUserAgentString()))
+    }
+    private void clearSearch(){
+        cancelUpload();
+        if(browser!=null&&!isDestroyed()&&mobileAgent!=null&&!mobileAgent.equals(browser.getSettings().getUserAgentString()))
             browser.getSettings().setUserAgentString(mobileAgent);
     }
 

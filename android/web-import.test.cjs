@@ -191,6 +191,51 @@ test('both screens can be framed before saving once, without mutating state on c
  assert.equal(M.album(single,'home',slot),null);
  assert.throws(()=>save(single,dest,photo,{}),/destination/);
 });
+test('Lens and TinEye receive the selected JPEG once without opening the provider picker',()=>{
+ const code=readFileSync(dir+'visual-search.js','utf8');
+ for(const tineye of [true,false]){
+  const calls=[];
+  const file={accept:'image/jpeg,image/png',isConnected:true,dispatchEvent:event=>calls.push(event.type)};
+  const button={click(){this.visible=true;}};
+  const page={origin:tineye?'https://tineye.com':'https://www.google.com',pathname:tineye?'/':'/imghp'};
+  const ctx={window:{},location:page,atob:src=>Buffer.from(src,'base64').toString('latin1'),
+   document:{querySelectorAll:()=>button.visible?[file]:[],querySelector:q=>q.includes('Rechercher par image')?button:null},
+   File:class{constructor([bytes],name,{type}){Object.assign(this,{bytes,name,type,size:bytes.length});}},
+   DataTransfer:class{files=[];items={add:f=>this.files.push(f)};},
+   Event:class{constructor(type,options){assert.equal(options.bubbles,true);this.type=type;}}};
+  ctx.window.top=ctx.window;
+  const run=runInNewContext(code,ctx);
+  assert.equal(run(tineye,null),'wait');
+  assert.equal(!!button.visible,!tineye);
+  button.visible=true;
+  assert.equal(run(tineye,null),'ready');
+  assert.equal(file.files,undefined);
+  assert.equal(run(!tineye,'/9j/2Q=='),'stop');
+  assert.equal(run(tineye,'/9j/2Q=='),'sent');
+  assert.equal(file.files[0].name,'recherche.jpg');
+  assert.equal(file.files[0].type,'image/jpeg');
+  assert.deepEqual([...file.files[0].bytes],[255,216,255,217]);
+  assert.deepEqual(calls,['input','change']);
+  page.pathname='/search';
+  assert.equal(run(tineye,'/9j/2Q=='),'stop');
+  page.origin='https://unrelated.example';page.pathname=tineye?'/':'/imghp';
+  assert.equal(run(tineye,'/9j/2Q=='),'stop');
+  assert.equal(calls.length,2);
+ }
+});
+test('Lens camera retries when its click handler attaches late and stops once a dialog opens',()=>{
+ const js=readFileSync(dir+'visual-search.js','utf8');
+ let calls=0,dialog=false;
+ const ctx={window:{},location:{origin:'https://www.google.com',pathname:'/imghp'},
+  document:{querySelectorAll:()=>[],querySelector:q=>q.startsWith('[role=')?(dialog?{}:null):{click(){calls++;}}}};
+ ctx.window.top=ctx.window;
+ const run=runInNewContext(js,ctx);
+ for(let n=0;n<6;n++)assert.equal(run(false,null,n),'wait');
+ assert.equal(calls,2);
+ dialog=true;
+ for(let n=6;n<=28;n++)run(false,null,n);
+ assert.equal(calls,2);
+});
 test('navigation callbacks never replace the query with the visited address',()=>{
  const pkg=readFileSync(__dirname+'/app/build.gradle','utf8').match(/namespace '([^']+)'/)[1];
  const src=readFileSync(__dirname+'/app/src/main/java/'+pkg.replaceAll('.','/')+'/WebImportActivity.java','utf8');

@@ -27,6 +27,15 @@ final class WebSource {
         return tineye?"https://tineye.com/":"https://www.google.com/imghp?hl=fr";
     }
 
+    // Auto-fill is confined to the engine's exact landing page, never its results.
+    static boolean isUploadForm(String page,boolean tineye){
+        if(!acceptsCopy(page,tineye))return false;
+        URI uri=URI.create(url(page));
+        String path=uri.getRawPath();
+        if(tineye)return path.isEmpty()||"/".equals(path);
+        return "www.google.com".equals(uri.getHost())&&("/imghp".equals(path)||"/imghp/".equals(path));
+    }
+
     static boolean acceptsCopy(String page,boolean tineye){
         String safe=url(page);
         if(safe.isEmpty())return false;

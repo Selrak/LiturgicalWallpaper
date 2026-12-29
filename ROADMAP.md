@@ -61,7 +61,8 @@ Ajouter un bouton flottant avec échantillon et palette compacte. Réutiliser le
 - Corbeille après sélecteurs Galerie et Photos, annulation système et lot partiellement éligible. Contrôler le repli quand le sélecteur masque la référence.
 - Persistance et réouverture des deux liens après validation, restauration ZIP, optimisations et fusion avec déduplication sur un vrai album de recette.
 - Google Images après choix personnel des cookies, autres sites, fichiers très grands, formats rares, pages à authentification, retour exact à la position après abandon du cadrage et coupures réseau. Mesurer le taux d’obtention de grandes reproductions sur dix recherches. Tester la Vierge au voile et un tableau horizontal.
-- Recette complémentaire de TinEye et Google Lens sur plusieurs œuvres depuis l’album, puis retour au cadrage. Vérifier le comportement après redirection et expiration de session. Évaluer la précision du rapport de ressemblances hors application sur une sélection autorisée. Un moteur classant les œuvres par style reste une évolution possible.
+- Recette finale confiée à Charles sur S25. Depuis un album sans lien ou l’aperçu Web, choisir « avec le fichier », vérifier le destinataire et la vignette, puis confirmer une fois. Vérifier séparément que Lens et TinEye affichent les résultats sans appui supplémentaire sur le formulaire. En cas d’arrêt, relever le message en bas de l’écran, la présence d’une demande de consentement ou d’une vérification du navigateur. Vérifier le retour au cadrage depuis les résultats.
+- Évaluer la précision du rapport de ressemblances hors application sur une sélection autorisée. Un moteur classant les œuvres par style reste une évolution possible.
 
 ## Vigile pascale
 
