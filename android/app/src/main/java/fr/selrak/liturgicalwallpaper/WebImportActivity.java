@@ -34,6 +34,11 @@ public final class WebImportActivity extends Activity {
     private static boolean directoryReady;
     private int navigation;
     private volatile File temporary;
+    private File upload;
+    private boolean uploadTinEye;
+    private AlertDialog uploadPrompt;
+    private String mobileAgent;
+
 
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private Button action(LinearLayout row,String title,Runnable run){
@@ -126,7 +131,18 @@ public final class WebImportActivity extends Activity {
         settings.setSupportZoom(true);settings.setBuiltInZoomControls(true);settings.setDisplayZoomControls(false);
         settings.setUseWideViewPort(true);settings.setLoadWithOverviewMode(true);
         android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(browser,false);
+        mobileAgent=settings.getUserAgentString();
         browser.setWebChromeClient(new WebChromeClient(){
+            @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> cb,FileChooserParams params){
+                // Deny the system picker, including for unexpected requests from other sites.
+                if(upload==null||uploadPrompt!=null||params.getMode()!=FileChooserParams.MODE_OPEN||
+                    !WebSource.acceptsCopy(w.getUrl(),uploadTinEye)){
+                    cb.onReceiveValue(null);
+                    return true;
+                }
+                offerUpload(w,cb);
+                return true;
+            }
             @Override public void onProgressChanged(WebView v,int percent){progress.setProgress(percent);progress.setVisibility(percent==100?View.INVISIBLE:View.VISIBLE);}
         });
         browser.setWebViewClient(new WebViewClient(){
@@ -139,12 +155,15 @@ public final class WebImportActivity extends Activity {
             }
             @Override public void onPageStarted(WebView w,String url,Bitmap icon){
                 intro.setVisibility(View.GONE);browser.setVisibility(View.VISIBLE);
+                if(uploadPrompt!=null)uploadPrompt.dismiss();
                 navigation++;select.setEnabled(false);hint.setText("Chargement…");
             }
             @Override public void onPageFinished(WebView w,String url){
                 if(!url.equals(w.getUrl()))return;
                 select.setEnabled(!loading);
-                hint.setText("Appui long sur une image pour la choisir.");
+                hint.setText(upload!=null&&WebSource.acceptsCopy(url,uploadTinEye)?
+                    uploadTinEye?"Touchez Upload pour utiliser la copie.":"Touchez l’appareil photo puis Importer un fichier.":
+                    "Appui long sur une image pour la choisir.");
                 int turn=navigation;
                 // Standalone image documents have a single image with the document URL.
                 w.evaluateJavascript("document.images.length===1 && document.images[0].src===location.href",result->{
@@ -180,7 +199,13 @@ public final class WebImportActivity extends Activity {
             android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::back);
         String link=getIntent().getStringExtra("link");
         address.setText(getIntent().getStringExtra("query"));address.selectAll();
-        if(link!=null&&!link.isEmpty()){
+        String visual=getIntent().getStringExtra("visual");
+        if(visual!=null&&visual.matches("photo-[A-Za-z0-9_-]+\\.jpg")){
+            File copy=new File(LookupProvider.folder(this),visual);
+            if(!copy.isFile()){finish();return;}
+            intro.setVisibility(View.GONE);
+            prepareSearch(copy,getIntent().getBooleanExtra("tineye",false));
+        }else if(link!=null&&!link.isEmpty()){
             intro.setVisibility(View.GONE);
             if(address.length()==0)address.setText(link);
             navigate(link);
@@ -323,21 +348,37 @@ public final class WebImportActivity extends Activity {
     private void reverse(String url,Bitmap thumb,AlertDialog preview){
         boolean lens=LookupProvider.hasLens(this);
         java.util.ArrayList<String> actions=new java.util.ArrayList<>();
+        actions.add("Google Lens · avec le fichier");
+        actions.add("TinEye · avec le fichier");
         if(!url.isEmpty()){
             actions.add("TinEye · par adresse");
             actions.add("Google Lens · par adresse");
         }
-        if(lens)actions.add("Google Lens · avec l’image");
-        actions.add("Envoyer une copie à une autre application…");
+        if(lens)actions.add("Google Lens · application externe");
+        actions.add("Autre application…");
         new AlertDialog.Builder(this).setTitle("Recherche inversée")
             .setItems(actions.toArray(new String[0]),(dialog,n)->{
-                if(!url.isEmpty()&&n<2){
-                    String name=n==0?"TinEye":"Google Lens";
+                if(n<2){
+                    io.execute(()->{
+                        try{
+                            File file=LookupProvider.copy(this,thumb);
+                            runOnUiThread(()->{
+                                if(isDestroyed()||isFinishing()||!preview.isShowing()){file.delete();return;}
+                                preview.dismiss();
+                                prepareSearch(file,n==1);
+                            });
+                        }catch(Exception|OutOfMemoryError e){runOnUiThread(()->Toast.makeText(this,"Copie indisponible.",Toast.LENGTH_LONG).show());}
+                    });
+                    return;
+                }
+                if(!url.isEmpty()&&n<4){
+                    String name=n==2?"TinEye":"Google Lens";
                     new AlertDialog.Builder(this).setTitle(name)
                         .setMessage("Transmettre cette adresse à "+name+" pour retrouver l’image ?\n"+url)
                         .setPositiveButton("Rechercher",(confirm,which)->{
                             preview.dismiss();
-                            navigate(WebSource.reverse(url,n==0));
+                            clearSearch();
+                            navigate(WebSource.reverse(url,n==2));
                         }).setNegativeButton("Annuler",null).show();
                     return;
                 }
@@ -351,7 +392,48 @@ public final class WebImportActivity extends Activity {
                     })).setNegativeButton("Annuler",null).show();
             }).setNegativeButton("Annuler",null).show();
     }
+
+    private void prepareSearch(File file,boolean tineye){
+        clearSearch();
+        upload=file;uploadTinEye=tineye;
+        if(!tineye){
+            // Google Images presents the file upload control on its desktop page.
+            browser.getSettings().setUserAgentString(mobileAgent.replace(" Mobile "," ").replace("Android","Linux"));
+        }
+        navigate(WebSource.uploadPage(tineye));
+    }
+    private void clearSearch(){
+        if(uploadPrompt!=null)uploadPrompt.dismiss();
+        if(upload!=null){upload.delete();upload=null;}
+        if(browser!=null&&mobileAgent!=null&&!mobileAgent.equals(browser.getSettings().getUserAgentString()))
+            browser.getSettings().setUserAgentString(mobileAgent);
+    }
+
+    private void offerUpload(WebView w,ValueCallback<Uri[]> callback){
+        String name=uploadTinEye?"TinEye":"Google Lens";
+        File candidate=upload;
+        int turn=navigation;
+        AlertDialog confirm=new AlertDialog.Builder(this).setTitle("Rechercher avec cette image")
+            .setMessage("Envoyer à "+name+" une copie JPEG de l’image sans métadonnées ? Le site pourra la traiter en ligne.")
+            .setPositiveButton("Envoyer",null).setNegativeButton("Annuler",null).create();
+        uploadPrompt=confirm;
+        confirm.setOnDismissListener(dialog->{
+            if(uploadPrompt==confirm){uploadPrompt=null;callback.onReceiveValue(null);}
+        });
+        confirm.show();
+        confirm.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            if(turn!=navigation||upload!=candidate||!candidate.isFile()||!WebSource.acceptsCopy(w.getUrl(),uploadTinEye)){
+                confirm.dismiss();hint.setText("La page a changé. Relancez la recherche.");return;
+            }
+            uploadPrompt=null;
+            confirm.dismiss();
+            upload=null;
+            callback.onReceiveValue(new Uri[]{LookupProvider.copyUri(this,candidate)});
+        });
+    }
+
     @Override protected void onDestroy(){
+        clearSearch();
         io.shutdownNow();
         if(temporary!=null)temporary.delete();
         if(browser!=null){((android.view.ViewGroup)browser.getParent()).removeView(browser);browser.destroy();}

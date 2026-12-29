@@ -33,6 +33,44 @@ test('a shared binary across albums retains independent page references',()=>{
  assert.deepEqual(M.album(next,'lock',slot).photos[0].sources,[b]);
  assert.deepEqual(M.album(M.link(next,slot,'home'),'home',slot).photos[0].sources,[a,b]);
 });
+test('Today, Thomas Becket, empty lock preview, Google Images: both orders of the Android resume transaction open the editor once',()=>{
+ const js=readFileSync(dir+'app.js','utf8');
+ const web=readFileSync(dir+'web-import.js','utf8');
+ const key='day:thomas_becket_bishop_martyr';
+ for(const race of [true,false]){
+  const nodes={},opened=[],discarded=[],queued=[];
+  const $=id=>nodes[id]??={hidden:true,addEventListener(){},classList:{toggle(){}}};
+  const ctx={window:{},$,busy:false,state:M.migrate({}),M,ready:true,draft:null,picker:null,
+   slotName:()=> 'Saint Thomas Becket',slotKey:()=>key,
+   Native:{shareReady(){},hasLens(){return false;},browse(link,q){assert.match(q,/Becket/);},discardImage:id=>discarded.push(id)},
+   openAlbum(){throw Error('empty destination');},openEditor:(dest,r)=>opened.push({dest,r}),
+   queueMicrotask:fn=>queued.push(fn),previewAvailability(){},document:{querySelectorAll:()=>[]}};
+  const pickerCode=js.slice(js.indexOf('function openFor('),js.indexOf("$('cancelPicker').addEventListener"));
+  const busyCode=js.slice(js.indexOf('function setBusy('),js.indexOf('function openFor('));
+  runInNewContext(busyCode+pickerCode+web,ctx);
+  ctx.openFor('lock');
+  assert.equal(ctx.picker.many,true);
+  $('webPick').onclick();
+  assert.ok(ctx.window.webImportPending());
+  assert.equal(ctx.picker,null);
+  if(race)ctx.setBusy(true);
+  ctx.window.onWebImage(JSON.stringify({id:photo.id,page:'https://www.google.com/search?udm=2&q=Becket',image:b.url}));
+  if(race){
+   assert.equal(opened.length,0);
+   assert.ok(ctx.window.webImportPending());
+   ctx.setBusy(false);
+   for(const run of queued)run();
+  }
+  ctx.window.resumeWebImage();
+  assert.equal(opened.length,1);
+  assert.equal(opened[0].dest.screen,'lock');
+  assert.equal(opened[0].dest.slot,key);
+  assert.equal(opened[0].r.id,photo.id);
+  assert.equal(opened[0].r.sources[0].kind,'search');
+  assert.deepEqual(discarded,[]);
+  assert.equal(ctx.window.webImportPending(),false);
+ }
+});
 test('a share opens immediately over the active album, preselects it and respects the source checkbox',()=>{
  const nodes={};
  const $=id=>id==='webBoth'?nodes[id]:nodes[id]??={dataset:{},
@@ -94,9 +132,19 @@ test('local visual search uses a copy without an address, only after confirmatio
   menu:{screen:'lock',slot},albumSelection:new Set(['entry']),state:{},busy:false,confirm:()=>false,
   M:{album:()=>({photos:[{pid:'entry',id:photo.id}]}),provenanceLinks:()=>({})}};
  runInNewContext(code.slice(code.indexOf("$('webOrigin').onclick="),code.indexOf('Native.shareReady();')),{
-  ...ctx,confirm:()=>ctx.confirm(),webPrompt:(t,h,actions)=>{ctx.actions=actions;}});
+  ...ctx,startBrowser:r=>ctx.startBrowser(r),confirm:()=>ctx.confirm(),webPrompt:(t,h,actions)=>{ctx.actions=actions;}});
  origin.onclick();
- assert.equal(ctx.actions.length,2);
+ assert.equal(ctx.actions.length,4);
+ const internal=[];
+ ctx.startBrowser=req=>internal.push(req);
+ ctx.actions[0][1]();
+ ctx.actions[1][1]();
+ assert.equal(internal[0].lookup.tineye,false);
+ assert.equal(internal[1].lookup.tineye,true);
+ assert.equal(internal[1].lookup.id,photo.id);
+ assert.equal(internal[1].dest.slot,slot);
+ assert.equal(internal[1].dest.screen,'lock');
+ ctx.actions.splice(0,2);
  ctx.actions[0][1]();
  assert.equal(calls.length,0);
  ctx.confirm=()=>true;

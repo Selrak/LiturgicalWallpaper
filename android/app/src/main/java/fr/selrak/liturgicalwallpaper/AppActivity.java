@@ -335,6 +335,25 @@ public class AppActivity extends Activity {
                 }catch(Exception e){emit("onWebError","Navigateur indisponible.");}
             });
         }
+        @JavascriptInterface public void browsePhoto(String id,boolean tineye,String title){
+            if(id==null||!id.matches(BackupFormat.UUID)){emit("onWebError","Photo invalide.");return;}
+            worker.execute(()->{
+                try{
+                    Bitmap copy;
+                    synchronized(WallpaperStore.LOCK){copy=store.decode(store.imageFile(id),1600);}
+                    File file;
+                    try{file=LookupProvider.copy(AppActivity.this,copy);}
+                    finally{copy.recycle();}
+                    runOnUiThread(()->{
+                        if(isDestroyed()||isFinishing()){file.delete();return;}
+                        try{
+                            startActivityForResult(new Intent(AppActivity.this,WebImportActivity.class)
+                                .putExtra("visual",file.getName()).putExtra("tineye",tineye).putExtra("query",title),WEB_PICK);
+                        }catch(RuntimeException e){file.delete();emit("onWebError","Recherche indisponible.");}
+                    });
+                }catch(Exception|OutOfMemoryError ex){emit("onWebError","Copie de recherche inaccessible.");}
+            });
+        }
         @JavascriptInterface public boolean hasLens(){return LookupProvider.hasLens(AppActivity.this);}
         @JavascriptInterface public void searchCopy(String id,boolean lens){
             if(id==null||!id.matches(BackupFormat.UUID))return;
@@ -343,14 +362,6 @@ public class AppActivity extends Activity {
                 catch(Exception|OutOfMemoryError e){runOnUiThread(()->android.widget.Toast.makeText(AppActivity.this,
                     "Préparation de la copie impossible.",android.widget.Toast.LENGTH_LONG).show());}
             });
-        }
-        @JavascriptInterface public void reverseImage(String image,boolean tineye){
-            String url=WebSource.reverse(image,tineye);
-            if(url.isEmpty()){
-                runOnUiThread(()->android.widget.Toast.makeText(AppActivity.this,"Lien invalide ou trop long.",android.widget.Toast.LENGTH_LONG).show());
-                return;
-            }
-            sourceLink(url,false);
         }
         @JavascriptInterface public void sourceLink(String link,boolean copy){
             String url=WebSource.url(link);if(url.isEmpty())return;

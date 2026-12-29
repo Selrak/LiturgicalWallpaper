@@ -1,7 +1,8 @@
 'use strict';
 // Imported images enter the same staging transaction as the file picker. An incoming
 // share never navigates, commits or replaces an existing draft on its own.
-let webRequest=null,shareWaiting=false;
+let webRequest=null,webImage=null,shareWaiting=false;
+window.webImportPending=()=>!!webRequest;
 const webDialog=$('webDialog');
 function webPrompt(title,hint,actions=[],destination=false){
  $('webTitle').textContent=title;
@@ -21,6 +22,7 @@ function startBrowser(request,link=''){
  webRequest=request;
  if(draft)Native.fullscreen(false);
  const title=request.dest.slot?slotName(request.dest.slot):'';
+ if(request.lookup){Native.browsePhoto(request.lookup.id,request.lookup.tineye,title);return;}
  Native.browse(link,title==='Célébration inconnue'?'':title);
 }
 $('webPick').onclick=()=>{
@@ -29,7 +31,8 @@ $('webPick').onclick=()=>{
  closePicker();startBrowser(request);
 };
 window.onWebCancelled=()=>{
- webRequest=null;
+ if(webImage)Native.discardImage(webImage.id);
+ webImage=null;webRequest=null;
  if(draft)Native.fullscreen(true);
 };
 window.onWebError=e=>{
@@ -37,9 +40,21 @@ window.onWebError=e=>{
  webPrompt('Import interrompu',String(e));
 };
 window.onWebImage=payload=>{
- const req=webRequest;webRequest=null;
  const p=JSON.parse(payload);
- if(!req||busy){Native.discardImage(p.id);if(draft)Native.fullscreen(true);return;}
+ if(!webRequest||webImage){
+  Native.discardImage(p.id);
+  if(!webRequest)window.onWebError('Destination perdue. Rouvrez l’import depuis la célébration.');
+  return;
+ }
+ webImage=p;
+ window.resumeWebImage();
+};
+// Android can return the result before or after onResume applies the real-day plan.
+// Retain the staged file and its original destination until that operation finishes.
+window.resumeWebImage=()=>{
+ if(!webImage||busy)return;
+ const req=webRequest,p=webImage;
+ webImage=null;webRequest=null;
  const sources=[];
  if(p.page){
   const search=/^https:\/\/(www\.)?(google\.[^/]+\/(search|imgres)|commons\.wikimedia\.org\/wiki\/Special:MediaSearch)/i.test(p.page);
@@ -124,6 +139,10 @@ $('webOrigin').onclick=()=>{
  if(!p)return;
  const links=M.provenanceLinks(p).sources||[];
  const actions=[];
+ const dest={slot:menu.slot,screen:menu.screen};
+ for(const [name,tineye] of [['Google Lens · avec le fichier',false],['TinEye · avec le fichier',true]]){
+  actions.push([name,()=>startBrowser({dest,lookup:{id:p.id,tineye}})]);
+ }
  const labels={page:'Page de l’œuvre',image:'Fichier image',search:'Résultats de recherche'};
  for(const {url,kind} of links){
   actions.push([labels[kind]+' · '+new URL(url).hostname,()=>Native.sourceLink(url,false)]);
@@ -131,15 +150,15 @@ $('webOrigin').onclick=()=>{
  }
  const url=links.find(l=>l.kind==='image')?.url;
  if(url){
-  for(const [name,tineye] of [['Retrouver en plus grand · TinEye',true],['Images similaires · Google Lens',false]]){
+  for(const [name,tineye] of [['TinEye · par adresse',true],['Google Lens · par adresse',false]]){
    actions.push([name,()=>{
     if(confirm('Transmettre cette adresse à '+(tineye?'TinEye':'Google Lens')+' pour retrouver l’image ?\n'+url))
-     Native.reverseImage(url,tineye);
+     startBrowser({dest},(tineye?'https://tineye.com/search?url=':'https://lens.google.com/uploadbyurl?url=')+encodeURIComponent(url));
    }]);
   }
  }
  for(const lens of Native.hasLens()?[true,false]:[false]){
-  const label=lens?'Google Lens · avec l’image':'Envoyer une copie à une autre application…';
+  const label=lens?'Google Lens · application externe':'Envoyer une copie à une autre application…';
   actions.push([label,()=>{
    const to=lens?'Google Lens':'l’application choisie';
    if(confirm('Envoyer à '+to+' une copie JPEG de la photo entière (1 600 px maximum, sans métadonnées) ? Le service pourra la traiter en ligne.'))Native.searchCopy(p.id,lens);
@@ -149,6 +168,6 @@ $('webOrigin').onclick=()=>{
   if(!confirm('Oublier les sources de cette entrée ?'))return;
   albumCommit(M.updatePhoto(state,menu.screen,menu.slot,p.pid,{...p,sources:[]}),'Liens retirés.');
  }]);
- webPrompt('Source de la photo',links.map(s=>s.url).join('\n')+(url?'':'\nSans adresse du fichier, partagez une copie avec une application de recherche visuelle.'),actions);
+ webPrompt('Source de la photo',links.map(s=>s.url).join('\n')+(url?'':'\nRecherche par fichier depuis la copie de l’album.'),actions);
 };
 Native.shareReady();

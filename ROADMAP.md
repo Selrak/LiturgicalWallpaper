@@ -1,8 +1,13 @@
 # Fond liturgique — feuille de route
 
-État au 28 décembre 2026. Cette feuille de route contient **les travaux non achevés** : décisions approuvées mais non réalisées, questions à trancher, investigations et recettes restant à effectuer. Elle ne modifie pas le comportement décrit par [SPEC.MD](SPEC.MD). L'ordre de présentation n'impose ni priorité, ni version, ni autorisation de publier une contribution externe.
+État au 29 décembre 2026. Cette feuille de route contient **les travaux non achevés** : décisions approuvées mais non réalisées, questions à trancher, investigations et recettes restant à effectuer. Elle ne modifie pas le comportement décrit par [SPEC.MD](SPEC.MD). L'ordre de présentation n'impose ni priorité, ni version, ni autorisation de publier une contribution externe.
 
 L'ancienne spécification et l'ancienne feuille de route sont conservées à l'identique, indexées par [JOURNAL.md](JOURNAL.md). Dans les blocs repris ci-dessous, les numéros historiques §27, §32, §33, §34–35, §45 et §48 renvoient à [l'ancienne spec](docs/archive/SPEC-2026-12-28.md), et non à la numérotation de la spec active. Les propositions non validées y restent identifiées comme telles.
+
+## Terminologie et interface
+
+- **Généraliser « image » en français.** Remplacer « photo » et « photos » par « image » et « images » dans les documents Markdown, les libellés HTML, les ressources et messages Android, les noms français du code et les commentaires rédigés en français. Revoir articles, accords et tournures en contexte. Pour le code anglais, examiner le sens de « picture » au cas par cas. Préserver les noms officiels des applications tierces et la compatibilité des données, sauvegardes et interfaces existantes.
+- **Soigner les fenêtres de dialogue.** Remplacer en priorité les alertes et confirmations WebView dont le titre affiche « La page … indique ». Utiliser des titres qui décrivent l’action, des choix explicites et la présentation de l’application. Vérifier le bouton Retour, l’annulation par défaut et la protection des modifications en cours. Ce chantier est réalisable avec l’interface actuelle.
 
 ## Recettes à terminer
 
@@ -54,9 +59,9 @@ Ajouter un bouton flottant avec échantillon et palette compacte. Réutiliser le
 [Parcours implémentés](SPEC.MD#stockage-des-images-et-gestion-de-la-bibliothèque) et [premiers résultats S25](JOURNAL.md#prototype-dimport-web). Reste à vérifier :
 
 - Corbeille après sélecteurs Galerie et Photos, annulation système et lot partiellement éligible. Contrôler le repli quand le sélecteur masque la référence.
-- Persistance et réouverture des deux liens après validation, restauration ZIP, optimisations et fusion avec déduplication sur un vrai album de recette. Vérifier sur téléphone le partage au-dessus des réglages et des repères puis le refus de quitter le cadrage. Essayer Google Lens sur une image publique depuis l’album et l’aperçu Web, puis revenir à l’import.
+- Persistance et réouverture des deux liens après validation, restauration ZIP, optimisations et fusion avec déduplication sur un vrai album de recette.
 - Google Images après choix personnel des cookies, autres sites, fichiers très grands, formats rares, pages à authentification, retour exact à la position après abandon du cadrage et coupures réseau. Mesurer le taux d’obtention de grandes reproductions sur dix recherches. Tester la Vierge au voile et un tableau horizontal.
-- Réimportation depuis les résultats TinEye et Google Lens. Évaluer la précision du rapport de ressemblances hors application sur une sélection autorisée. Un moteur classant les œuvres par style reste une évolution possible.
+- Recette complémentaire de TinEye et Google Lens sur plusieurs œuvres depuis l’album, puis retour au cadrage. Vérifier le comportement après redirection et expiration de session. Évaluer la précision du rapport de ressemblances hors application sur une sélection autorisée. Un moteur classant les œuvres par style reste une évolution possible.
 
 ## Vigile pascale
 
@@ -81,6 +86,8 @@ Compléter la troisième contribution amont déjà prévue (« Impediments/trans
 
 
 ## Chantiers suspendus ou facultatifs
+
+- **Remplacement de l’interface HTML/WebView locale — facultatif, priorité minimale.** Évaluer un jour le bénéfice, le coût de migration et le maintien des interactions de cadrage avant de choisir une technologie. Aucune cible arrêtée. Le nettoyage des dialogues peut avancer indépendamment. Le navigateur intégré reste nécessaire à la recherche d’images.
 
 - Widget LockStar sous l'horloge : A/B maintenus en test, pas de réintroduction généralisée sans décision ; l'intitulé incrusté est la solution actuelle.
 - Now Bar / notification promue : essai sans intérêt retenu, retiré ; aucun développement prévu.

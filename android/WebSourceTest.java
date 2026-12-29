@@ -7,6 +7,11 @@ public final class WebSourceTest {
     public static void main(String[] args)throws Exception{
         String file="https://museum.example/peinture%20bleue.jpg?a=1&b=2+3#detail";
         for(boolean tineye:new boolean[]{true,false}){
+            String service=WebSource.uploadPage(tineye);
+            if(!WebSource.acceptsCopy(service,tineye)||WebSource.acceptsCopy(service,!tineye))throw new AssertionError(service);
+            for(String rejected:new String[]{"http://tineye.com/","https://tineye.com.other.org/","https://www.google.com.evil.org/",
+                  "https://tineye.com@other.org/","https://www.google.com:444/","content://secret/image",null})
+                if(WebSource.acceptsCopy(rejected,tineye))throw new AssertionError(rejected);
             URI search=URI.create(WebSource.reverse(file,tineye));
             String expected=tineye?"tineye.com/search":"lens.google.com/uploadbyurl";
             if(!expected.equals(search.getHost()+search.getPath()))throw new AssertionError(search);

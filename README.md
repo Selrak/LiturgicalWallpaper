@@ -26,7 +26,7 @@
 | [AGENTS.md](AGENTS.md) | Règles de travail et de livraison. |
 | [romcal-extensions/README.md](romcal-extensions/README.md) | Sources, corrections liturgiques et contributions envisagées. |
 
-La dernière release publique est V1.0.0. La branche locale `proto/import-web` contient le prototype V1.3.0-web.6 (52) pour Galaxy S25.
+La dernière release publique est V1.0.0. La branche locale `proto/import-web` contient le prototype V1.3.0-web.7 (53) pour Galaxy S25.
 
 ## Développement
 
@@ -61,7 +61,7 @@ Le résultat `out/internal-build.apk` est interne, non destiné à être install
 1. **Fichier local** : choisissez une image par Fichiers ou Galerie et validez l’import. Pour les sources locales qu’Android permet d’identifier et de revérifier, choisissez Conserver ou Corbeille Android. En cas de doute, gardez le fichier. La bibliothèque peut contenir une copie réduite et sa désinstallation l’efface.
 2. **Découverte imprévue** : partagez une image ou un lien HTTPS via Android vers Fond liturgique. La fenêtre apparaît au-dessus de l’écran actif. Annuler conserve le travail en cours. L’album ouvert est proposé en premier. Pour une célébration sans album, « Les deux » permet de cadrer le verrouillage et l’accueil dès le premier import. Validez une fois pour créer l’album lié. Décochez « Conserver la provenance » pour omettre les liens.
 3. **Recherche dans l’album** : Ajouter des photos → Rechercher sur le Web ou coller un lien. Saisissez les mots ou une adresse HTTPS. Choisissez un site. Ouvrez la grande reproduction, faites un appui long ou utilisez Images. Vérifiez les dimensions, puis choisissez Cadrer. Les liens source sont facultatifs. Si un site bloque le navigateur intégré, essayez Partager l’image depuis le navigateur habituel.
-4. **Recherche inversée** : dans l’aperçu, Plus grand… ; ou sélectionnez une photo dans l’album et ouvrez Source et recherche inversée. Après confirmation, TinEye ou Google Lens reçoit directement l’adresse du fichier image. « Google Lens · avec l’image » permet de lancer la recherche à partir d’une copie JPEG même sans lien. Disponible si Lens accepte le partage sur le téléphone. Confirmez l’envoi à Google ou choisissez une autre application. Le résultat peut être réimporté par le parcours 2 ou 3.
+4. **Recherche inversée** : dans l’aperçu, Plus grand… ; ou dans un album, sélectionnez une image puis Source et recherche inversée. Pour un lien direct, choisissez « par adresse ». Pour utiliser l’image, choisissez TinEye ou Google Lens « avec le fichier ». Sur TinEye, touchez Upload. Sur Google Images, touchez l’appareil photo puis Importer un fichier. Confirmez l’envoi de la copie JPEG. Utilisez Images ou l’appui long pour choisir une reproduction dans les résultats. « Google Lens · application externe » ouvre l’application Google.
 5. **Archives de téléchargements** : [outil indépendant de revue des originaux](scripts/README.md). Rapport local, validation visuelle et sélection manuelle.
 
 ### Contrôler le cadrage

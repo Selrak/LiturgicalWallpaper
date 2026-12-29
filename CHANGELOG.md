@@ -2,6 +2,11 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.3.0-web.7 — 29 décembre 2026 (prototype local)
+
+- Correction du retour de « Cadrer » en mode Aujourd’hui. La vérification des fonds pouvait écarter la sélection Web et rendre une page vide.
+- TinEye et Google Lens par fichier depuis l’album et « Plus grand… », avec confirmation de la copie et résultats dans le navigateur intégré. Les recherches par adresse depuis l’album s’y ouvrent également.
+
 ## V1.3.0-web.6 — 29 décembre 2026 (prototype local)
 
 - Recherche visuelle avec une copie de la photo depuis l’album ou l’aperçu Web, y compris quand aucune adresse n’existe. Envoi à Google Lens après confirmation sur les appareils compatibles.

@@ -562,7 +562,10 @@ function placeChain(id,show,anchor,label){
  const box=chainEl.parentElement.getBoundingClientRect(),r=$(anchor).getBoundingClientRect();
  chainEl.style.top=(r.top-box.top+r.height/2)+'px';
 }
-function setBusy(v){busy=v;$('mainView').classList.toggle('busy',v);for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','openCalendar','search','preferences','notificationOpen','prefMissing','prefTraditional','prefSubdivisions','prefGold','prefThemeSelection','prefVespers','captionOpen','vespersTime','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;$('vespersTime').disabled=v||!M.pref(state,'vespers');}
+function setBusy(v){
+ busy=v;
+ if(!v&&window.resumeWebImage)queueMicrotask(window.resumeWebImage);
+ $('mainView').classList.toggle('busy',v);for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','openCalendar','search','preferences','notificationOpen','prefMissing','prefTraditional','prefSubdivisions','prefGold','prefThemeSelection','prefVespers','captionOpen','vespersTime','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;$('vespersTime').disabled=v||!M.pref(state,'vespers');}
 function openFor(screen,slot=slotKey()){
  if(busy||!slot)return;
  const dest={screen,slot,personal:false};
@@ -1555,7 +1558,7 @@ window.iconRestartScreen=()=>{
  if(!ready||draft||pending||busy||storageBusy||!$('storageScreen').hidden||menu||picker||guideDraft||calendarOpen())return '';
  return !$('notificationScreen').hidden?'notification':!$('captionScreen').hidden?'caption':!$('preferencesDialog').hidden?'preferences':'main';
 };
-window.refreshReal=()=>{if(!ready)return;showNotificationStatus();if(mode!=='real')syncNotification();Native.syncPersonal();if(!calendarOpen()&&$('storageScreen').hidden&&!draft&&!pending&&!busy&&!menu&&!picker){if(mode==='real')update(true);else{try{refreshTheme();}catch(e){status(e.message);}if(mode==='direct'&&dateDetails)setNextDate();else if(mode==='date')applyEffective();}}};
+window.refreshReal=()=>{if(!ready||window.webImportPending?.())return;showNotificationStatus();if(mode!=='real')syncNotification();Native.syncPersonal();if(!calendarOpen()&&$('storageScreen').hidden&&!draft&&!pending&&!busy&&!menu&&!picker){if(mode==='real')update(true);else{try{refreshTheme();}catch(e){status(e.message);}if(mode==='direct'&&dateDetails)setNextDate();else if(mode==='date')applyEffective();}}};
 async function init(){try{
  if(libraryLoadError){$('mainView').inert=true;throw Error('Migration ou lecture de la bibliothèque impossible. Données conservées ; ne pas réinitialiser.');}
  const definitions=await Liturgical.definitions();
@@ -1568,4 +1571,4 @@ async function init(){try{
 }catch(e){$('today').textContent='Moteur non chargé : '+e.message;status(e.message);}}
 init();
 // Foreground refresh complements the durable Android scheduler; do not touch simulations.
-setInterval(()=>{if(!ready||calendarOpen()||document.hidden||mode!=='real'||busy||draft||pending||menu||picker||!$('preferencesDialog').hidden||!$('storageScreen').hidden||listDrag)return;try{const now=instant(dateNow(),timeNow());if(datedContext?.date!==now.contextKey||datedContext?.phase!==now.phase||(rotationDue&&dateNow()+'T'+timeNow()>=rotationDue))update(true);}catch(e){status(e.message);}},15000);
+setInterval(()=>{if(!ready||window.webImportPending?.()||calendarOpen()||document.hidden||mode!=='real'||busy||draft||pending||menu||picker||!$('preferencesDialog').hidden||!$('storageScreen').hidden||listDrag)return;try{const now=instant(dateNow(),timeNow());if(datedContext?.date!==now.contextKey||datedContext?.phase!==now.phase||(rotationDue&&dateNow()+'T'+timeNow()>=rotationDue))update(true);}catch(e){status(e.message);}},15000);

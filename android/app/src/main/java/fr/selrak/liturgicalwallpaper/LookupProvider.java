@@ -32,15 +32,8 @@ public final class LookupProvider extends ContentProvider {
 
     /** The caller owns the preview. Only a re-encoded JPEG receives a temporary read grant. */
     static void sendCopy(android.app.Activity owner,android.graphics.Bitmap thumb,boolean lens)throws Exception{
-        File dir=folder(owner);
-        if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException();
-        File[] old=dir.listFiles();
-        if(old!=null)for(File f:old)if(f.lastModified()<System.currentTimeMillis()-3600000L)f.delete();
-        File temp=File.createTempFile("photo-",".jpg",dir);
-        try(FileOutputStream stream=new FileOutputStream(temp)){
-            if(!thumb.compress(android.graphics.Bitmap.CompressFormat.JPEG,93,stream))throw new IOException();
-        }catch(Exception|OutOfMemoryError ex){temp.delete();throw ex;}
-        Uri uri=new Uri.Builder().scheme("content").authority(owner.getPackageName()+".visualsearch").appendPath(temp.getName()).build();
+        File temp=copy(owner,thumb);
+        Uri uri=copyUri(owner,temp);
         Intent share=new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM,uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         share.setClipData(android.content.ClipData.newRawUri("Aperçu",uri));
@@ -56,6 +49,22 @@ public final class LookupProvider extends ContentProvider {
                 android.widget.Toast.makeText(owner,"Application indisponible. Essayez le partage d’une copie.",android.widget.Toast.LENGTH_LONG).show();
             }
         });
+    }
+
+    static File copy(android.content.Context owner,android.graphics.Bitmap thumb)throws IOException{
+        File dir=folder(owner);
+        if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException();
+        File[] old=dir.listFiles();
+        if(old!=null)for(File f:old)if(f.lastModified()<System.currentTimeMillis()-3600000L)f.delete();
+        File temp=File.createTempFile("photo-",".jpg",dir);
+        try(FileOutputStream stream=new FileOutputStream(temp)){
+            if(!thumb.compress(android.graphics.Bitmap.CompressFormat.JPEG,93,stream))throw new IOException();
+        }catch(Exception|OutOfMemoryError ex){temp.delete();throw ex;}
+        return temp;
+    }
+
+    static Uri copyUri(android.content.Context owner,File temp){
+        return new Uri.Builder().scheme("content").authority(owner.getPackageName()+".visualsearch").appendPath(temp.getName()).build();
     }
 
     private File resolve(Uri uri){

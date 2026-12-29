@@ -23,6 +23,18 @@ final class WebSource {
         } catch(Exception e){return "";}
     }
 
+    static String uploadPage(boolean tineye){
+        return tineye?"https://tineye.com/":"https://www.google.com/imghp?hl=fr";
+    }
+
+    static boolean acceptsCopy(String page,boolean tineye){
+        String safe=url(page);
+        if(safe.isEmpty())return false;
+        String host=URI.create(safe).getHost();
+        return tineye?("tineye.com".equals(host)||"www.tineye.com".equals(host)):
+            ("www.google.com".equals(host)||"lens.google.com".equals(host));
+    }
+
     static String reverse(String image,boolean tineye){
         String source=url(image);
         if(source.isEmpty())return "";
