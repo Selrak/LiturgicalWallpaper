@@ -38,6 +38,28 @@ test('album messages use image and serialized libraries keep the photos key',()=
  assert.throws(()=>M.migrate(library),/Identifiant d’image invalide/);
 });
 
+test('a trial follows both inherited albums without changing usage or advancing rotation',()=>{
+ let library=albumOf(advent,3,{mode:'daily'});
+ library=M.put(library,'lock',advent,photo(4,.25));
+ let rotation=M.rotate(library,{},[wed,advent],ctx('2026-12-02'));
+ rotation=M.rotate(library,rotation,[wed,advent],ctx('2026-12-03'));
+ for(const home of [true,false])for(const lock of [true,false]){
+  const state=M.usage(M.usage(library,'home',home),'lock',lock);
+  const original=JSON.stringify({state,rotation});
+  const trial=M.trialState(state);
+  const plans=M.plan(trial,[wed,advent],rotation);
+  assert.equal(plans.home.record.id,id(2));
+  assert.equal(plans.lock.record.x,.25);
+  assert.equal(M.fallbackSource(trial,'home',[wed,advent],wed,rotation).record.id,id(2));
+  assert.equal(JSON.stringify({state,rotation}),original);
+  const real=M.plan(state,[wed,advent],rotation);
+  assert.equal(real.home.rule==='personal',!home);
+  assert.equal(real.lock.rule==='personal',!lock);
+  assert.equal(M.plan(trial,[feast],rotation).lock.rule,'pip:v1');
+  assert.equal(M.plan(M.preference(trial,'missing',false),[feast],rotation).home.rule,'personal');
+ }
+});
+
 test('empty album equals no association; last photo removed deletes it',()=>{
  let s=albumOf(advent,2);const pids=s.associations['home|season:ADVENT'].photos.map(p=>p.pid);
  s=M.removePhotos(s,'home',advent,pids);

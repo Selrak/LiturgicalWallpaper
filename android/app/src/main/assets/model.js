@@ -480,6 +480,10 @@
   if(!drag.dragging&&Math.abs(y-drag.startY)<6)return {drag,delta:0};
   return {drag:{...drag,lastY:y,dragging:true},delta:drag.lastY-y};
  }
+ // Shared by the two previews and the explicit one-minute trial. Never save this view.
+ function trialState(state){
+  return {...state,ui:{...state.ui,use:{lock:true,home:true}}};
+ }
  function effectiveImage(state,screen,slots,rotation){
   return enabled(state,screen)?find(state,screen,eligible(state,slots),rotation):null;
  }
@@ -611,5 +615,5 @@
   const id=norm(d.sourceCalendar);
   return id==='franceparis'?'Paris':id==='france'?'France':'';
  }
- return {provenanceLinks,screens,valid,validCrop,fullCrop,cropRect,fillColor,frameData,isFullCrop,imageRule,key,migrate,linked,link,isNew,create,unlink,rotationKey,rotationOf,linkRotation,unlinkRotation,otherCrop,put,remove,find,album,addPhotos,updatePhoto,removePhotos,movePhoto,configure,setSkip,broken,fallbackSource,blockSeasons,lockCaption,setLockCaption,withCaption,captionStyle,setCaptionStyle,currentPhoto,rotates,rotateAlbum,rotate,nextDue,liturgicalYear,defaultMode,MODES,ORDERS,HOURS,MAX_PHOTOS,newPid,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor,isTemporal,fallbackSlots,listScrollTarget,beginDrag,moveDrag,effectiveImage,inheritedImage,vespersTime,setVespersTime,contextKeys,realPlan,datedEntries,isCommemoration,notificationDetails};
+ return {provenanceLinks,screens,valid,validCrop,fullCrop,cropRect,fillColor,frameData,isFullCrop,imageRule,key,migrate,linked,link,isNew,create,unlink,rotationKey,rotationOf,linkRotation,unlinkRotation,otherCrop,put,remove,find,album,addPhotos,updatePhoto,removePhotos,movePhoto,configure,setSkip,broken,fallbackSource,blockSeasons,lockCaption,setLockCaption,withCaption,captionStyle,setCaptionStyle,currentPhoto,rotates,rotateAlbum,rotate,nextDue,liturgicalYear,defaultMode,MODES,ORDERS,HOURS,MAX_PHOTOS,newPid,orderedSlots,search,genericDate,MIN_ZOOM,enabled,usage,trialState,plan,framing,decoration,provenance,category,pref,preference,available,eligible,contextChoice,realCelebration,todayChoice,isGreatSolemnity,colorFor,themeColor,isTemporal,fallbackSlots,listScrollTarget,beginDrag,moveDrag,effectiveImage,inheritedImage,vespersTime,setVespersTime,contextKeys,realPlan,datedEntries,isCommemoration,notificationDetails};
 });

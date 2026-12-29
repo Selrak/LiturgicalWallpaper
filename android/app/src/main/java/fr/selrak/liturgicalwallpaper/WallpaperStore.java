@@ -272,6 +272,9 @@ final class WallpaperStore {
     }
     // All callers hold the same process-wide lock, including the Activity.
     int apply(String json,Runnable onWrite) throws Exception {
+        return apply(json,onWrite,false);
+    }
+    int apply(String json,Runnable onWrite,boolean trial) throws Exception {
                 JSONObject plan=new JSONObject(json);
                 WallpaperManager wm=WallpaperManager.getInstance(context);
                 if(!wm.isWallpaperSupported()||!wm.isSetWallpaperAllowed())throw new IOException("Android interdit le changement du fond d’écran.");
@@ -309,7 +312,7 @@ final class WallpaperStore {
                     if(restoring&&!e.optBoolean("managed")){
                         e.put("rule",rule);storePersonal(s);continue;
                     }
-                    if(!restoring&&rule.equals(e.optString("rule"))){
+                    if(!restoring&&rule.equals(e.optString("rule"))&&(!trial||e.optBoolean("managed"))){
                         // Same effective rule: preserve both an already applied image and a later manual override.
                         continue;
                     }
@@ -319,6 +322,9 @@ final class WallpaperStore {
                     }
                     JSONObject r=pip?null:checkedRecord(restoring?e.getJSONObject("record"):requested);if(!restoring&&!pip)r.put("raw",false);
                     if(caption!=null&&!pip)r.put("caption",caption);
+                    // The personal references and the first image have passed validation.
+                    // Refuse the first temporary write if Android cannot schedule the return.
+                    if(trial&&writes==0)AutomationSchedule.startTrial(context);
                     s.put("pending",true);storePersonal(s);
                     if(writes==0)onWrite.run();
                     int which=screen.equals("home")?WallpaperManager.FLAG_SYSTEM:WallpaperManager.FLAG_LOCK;

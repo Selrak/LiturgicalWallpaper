@@ -2,6 +2,12 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.4.0 — 29 décembre 2026
+
+- « Autre date » et « Rechercher » permettent de consulter les images sans remplacer les fonds. « Essayer pendant 1 min » applique la sélection aux deux écrans et propose un arrêt immédiat.
+- À la fin de l’essai, recalcul du jour, des premières vêpres et des rotations. Chaque écran retrouve son réglage « Utiliser ». La notification et les widgets suivent Aujourd’hui.
+- [Notes de mise à jour depuis la V1.0.0](RELEASE-NOTES-v1.4.0.md).
+
 ## V1.3.1 — 29 décembre 2026 (développement)
 
 - « Ajouter des images », « Source de l’image » et vocabulaire harmonisé dans les albums, les confirmations, les indications d’accessibilité, les erreurs Android et la documentation.

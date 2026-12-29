@@ -53,11 +53,15 @@ Ajouter un bouton flottant avec échantillon et palette compacte. Réutiliser le
 - L'import de la collection historique (33 dossiers, 285 images) a été effectué ponctuellement par ADB ; un import général d'albums depuis la Galerie au sein de l'application reste une évolution possible. Ce n'est pas une fonctionnalité générale déjà disponible.
 - Maintenir les garanties de copies privées, prévention des orphelins et sauvegarde ; les fonctions existantes sont dans la spec, leurs campagnes de non-régression ci-dessus.
 
+## Vérification de la V1.4.0
+
+Essais sur le S25 réservés à Charles.
+
+- « Autre date » et « Rechercher » : parcourir plusieurs choix, modifier un cadrage et vérifier que les fonds du téléphone attendent la commande d’essai.
+- Vérifier les deux écrans avec un fond hérité et au moins un réglage « Utiliser » décoché. Contrôler le retour automatique après passage à l’accueil ou au verrouillage, puis l’arrêt anticipé.
+- Vérifier à l’usage les libellés « Ajouter des images » et « Source de l’image ».
+
 ## Recette de l’import Web
-
-- V1.3.1 sur S25, vérifier à l’usage « Ajouter des images », la sélection et « Source de l’image » dans un album.
-
-- Dans l’album, observer à l’usage le bouton « Source et recherche inversée » de la V1.3.0, toujours visible et grisé quand la sélection est vide ou multiple.
 
 [Parcours implémentés](SPEC.MD#stockage-des-images-et-gestion-de-la-bibliothèque) et [premiers résultats S25](JOURNAL.md#prototype-dimport-web). Reste à vérifier :
 

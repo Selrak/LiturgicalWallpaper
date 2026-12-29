@@ -15,12 +15,12 @@ public final class AutomationJob extends JobService {
     private final java.util.Map<Integer,Run> runs=new java.util.HashMap<>();
     private static final String ORIGIN="https://liturgical.local";
     final class Run {
-        final JobParameters p; final long due; final String kind,date; final boolean test;
+        final JobParameters p; final long due; final String kind,date; final boolean test,restore;
         final String snapshot,rotation,nowDate,nowTime; final Runnable timeout;
         WebView web; volatile boolean stopped=false; boolean submitted=false;
         Run(JobParameters p){
             this.p=p;due=p.getExtras().getLong("due");kind=p.getExtras().getString("kind","réel");date=p.getExtras().getString("date","");
-            test=p.getJobId()==AutomationSchedule.TEST;
+            test=p.getJobId()==AutomationSchedule.TEST;restore=p.getJobId()==AutomationSchedule.RESTORE;
             try{snapshot=FramingData.migrateStored(AutomationJob.this);}catch(Exception e){throw new IllegalStateException("Migration des cadrages refusée",e);}
             rotation=AutomationSchedule.rotation(AutomationJob.this);
             LocalDateTime now=LocalDateTime.now();
@@ -32,11 +32,12 @@ public final class AutomationJob extends JobService {
     }
     @Override public boolean onStartJob(JobParameters p){
         if(p.getJobId()==LiturgicalNotification.REMINDER){try{LiturgicalNotification.remind(this);}catch(Exception e){AutomationSchedule.log(this,System.currentTimeMillis(),"notification","Rappel : "+e);}return false;}
+        if(p.getJobId()==AutomationSchedule.RESTORE&&AutomationSchedule.trialRemaining(this)==0)return false;
         if(p.getJobId()==AutomationSchedule.REAL)AutomationSchedule.realRunning=true;
-        Run r;try{r=new Run(p);}catch(Exception e){AutomationSchedule.realRunning=false;AutomationSchedule.log(this,System.currentTimeMillis(),"migration",e.toString());if(p.getJobId()==AutomationSchedule.REAL)AutomationSchedule.nextAfterRun(this);return false;}runs.put(p.getJobId(),r);
+        Run r;try{r=new Run(p);}catch(Exception e){if(p.getJobId()==AutomationSchedule.REAL)AutomationSchedule.realRunning=false;AutomationSchedule.log(this,System.currentTimeMillis(),"migration",e.toString());if(p.getJobId()==AutomationSchedule.REAL)AutomationSchedule.nextAfterRun(this);return p.getJobId()==AutomationSchedule.RESTORE;}runs.put(p.getJobId(),r);
         AutomationSchedule.log(this,r.due,r.test?"test "+r.kind:"réel "+r.kind,"Démarrage du job Android ; "+r.nowDate+" "+r.nowTime);
-        if(!r.test&&AutomationSchedule.foreground){
-            // The foreground Activity already owns the real refresh or an explicit simulation.
+        if(!r.test&&!r.restore&&AutomationSchedule.foreground){
+            // The UI refreshes the actual day. Trial expiry must also work over an open editor.
             handler.post(()->finish(r,"Interface active ; actualisation laissée à l’interface",false));return true;
         }
         try{
@@ -72,7 +73,10 @@ public final class AutomationJob extends JobService {
                     String message;boolean retry=false;
                     try{synchronized(WallpaperStore.LOCK){
                         if(r.stopped)return;
-                        if(!r.test&&AutomationSchedule.foreground){message="Interface redevenue active ; aucun écrasement";}
+                        long left=AutomationSchedule.trialRemaining(AutomationJob.this);
+                        if(r.restore&&left==0){message="Retour déjà effectué";}
+                        else if(r.restore&&left>0){message="Essai encore actif";retry=true;}
+                        else if(!r.test&&!r.restore&&AutomationSchedule.foreground){message="Interface redevenue active ; aucun écrasement";}
                         else if(!r.snapshot.equals(AutomationSchedule.library(AutomationJob.this))||!r.rotation.equals(AutomationSchedule.rotation(AutomationJob.this))){message="Bibliothèque modifiée pendant le calcul ; nouvelle tentative";retry=true;}
                         else{
                             // Real runs only: a test simulates a date and must not move the real rotation.
@@ -84,8 +88,12 @@ public final class AutomationJob extends JobService {
                                 boolean notified=LiturgicalNotification.publish(AutomationJob.this,notification,"real");
                                 AutomationSchedule.log(AutomationJob.this,r.due,r.test?"notification test":"notification réelle",notified?"Présentation traitée":"Publication non autorisée ou échouée");
                             }
-                            int count=WallpaperStore.forBackground(AutomationJob.this).apply(json,()->{});
-                            message=detail+" ; "+count+" écran(s) actualisé(s)";
+                            if(left>0||(r.test&&left<0)){message="Essai en cours, fonds préservés";}
+                            else{
+                                int count=WallpaperStore.forBackground(AutomationJob.this).apply(json,()->{});
+                                if(left<0)AutomationSchedule.clearTrial(AutomationJob.this);
+                                message=detail+" ; "+count+" écran(s) actualisé(s)";
+                            }
                         }
                     }}catch(Exception|OutOfMemoryError e){message="Application refusée ou échouée : "+e;}
                     final String result=message;final boolean again=retry;handler.post(()->finish(r,result,again));
@@ -97,7 +105,8 @@ public final class AutomationJob extends JobService {
         if(runs.get(r.p.getJobId())!=r||r.stopped)return;
         runs.remove(r.p.getJobId());r.close();
         AutomationSchedule.log(this,r.due,r.test?"test "+r.kind:"réel "+r.kind,message);
-        if(!r.test)AutomationSchedule.realRunning=false;
+        if(!r.test&&!r.restore)AutomationSchedule.realRunning=false;
+        if(r.restore&&AutomationSchedule.trialRemaining(this)<0)retry=true;
         jobFinished(r.p,retry);
         if(!r.test&&!retry)handler.post(()->AutomationSchedule.nextAfterRun(this));
     }

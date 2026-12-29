@@ -544,20 +544,39 @@ public class AppActivity extends Activity {
             }catch(Exception e){return false;}
         }
         @JavascriptInterface public void pick(String method){pickImages(method,false);}
-        @JavascriptInterface public void applyPlan(String json){
+        @JavascriptInterface public long trialRemaining(){return AutomationSchedule.trialRemaining(AppActivity.this);}
+        @JavascriptInterface public void tryPlan(String json){submitPlan(json,true,false);}
+        @JavascriptInterface public void stopTrial(String json){submitPlan(json,false,true);}
+        @JavascriptInterface public void applyPlan(String json){submitPlan(json,false,false);}
+
+        private void submitPlan(String json,boolean trial,boolean stop){
             runOnUiThread(() -> {
                 if (web == null || isDestroyed() || isFinishing() || applyPending) return;
                 applyPending=true;
-                worker.execute(() -> applyWallpapers(json));
+                worker.execute(() -> applyWallpapers(json,trial,stop));
             });
         }
 
-        private void applyWallpapers(String json) {
+        private void applyWallpapers(String json,boolean trial,boolean stop) {
             try { synchronized(personalLock) {
-                int writes=store.apply(json,()->runOnUiThread(()->{if(web!=null&&!isFinishing()&&!isDestroyed()&&applyPending)setApplying(true);}));
+                long left=AutomationSchedule.trialRemaining(AppActivity.this);
+                if(!trial&&!stop&&left>0){
+                    finishApply("onNativeApplied","Essai en cours.");
+                    return;
+                }
+                int writes=store.apply(json,()->runOnUiThread(()->{
+                    if(web!=null&&!isFinishing()&&!isDestroyed()&&applyPending)setApplying(true);
+                }),trial);
+                if(trial&&writes==0)AutomationSchedule.startTrial(AppActivity.this);
+                if(!trial&&left!=0)AutomationSchedule.clearTrial(AppActivity.this);
                 emit("onPersonal",personalState().toString());
-                finishApply("onNativeApplied",writes==0?"Fonds déjà à jour ; aucun écrasement.":"Fonds actualisés ("+writes+" écran"+(writes>1?"s":"")+").");
-            }}catch(Exception|OutOfMemoryError e){emit("onPersonal",personalState().toString());finishApply("onNativeError",e.toString());}
+                String text=trial?"Essai en cours sur les deux écrans.":left!=0?"Fonds du jour rétablis.":
+                        writes==0?"Fonds déjà à jour ; aucun écrasement.":"Fonds actualisés ("+writes+" écran"+(writes>1?"s":"")+").";
+                finishApply("onNativeApplied",text);
+            }}catch(Exception|OutOfMemoryError e){
+                emit("onPersonal",personalState().toString());
+                finishApply("onNativeError",e.toString());
+            }
         }
         @JavascriptInterface public String notificationStatus(){return LiturgicalNotification.status(AppActivity.this);}
         @JavascriptInterface public boolean notificationConfigure(String json){return json!=null&&json.length()<1024&&LiturgicalNotification.configure(AppActivity.this,json);}

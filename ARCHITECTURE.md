@@ -1,6 +1,6 @@
 # Fond liturgique — architecture et choix techniques
 
-Ce document décrit l'architecture **effectivement implémentée** de Fond liturgique et les invariants à conserver lorsqu'on la fait évoluer. État de référence : développement V1.3.1 (versionCode 59). Il n'est ni un catalogue d'API ni un historique des versions.
+Ce document décrit l'architecture **effectivement implémentée** de Fond liturgique et les invariants à conserver lorsqu'on la fait évoluer. État de référence : développement V1.4.0 (versionCode 60). Il n'est ni un catalogue d'API ni un historique des versions.
 
 - [SPEC.MD](SPEC.MD) : comportement attendu, règles liturgiques et fonctionnalités actuelles.
 - [ROADMAP.md](ROADMAP.md) : décisions non réalisées, questions et recettes ouvertes.
@@ -85,7 +85,7 @@ Romcal est épinglé à une révision exacte. `build.sh` prépare cette source e
 
 Le contexte réel mémorise son choix admissible par clé de contexte (jour/phase), indépendamment des choix simulés. Le calendrier de navigation est un brouillon jusqu'à validation ; le consulter, le fermer ou l'annuler ne sélectionne pas une nouvelle célébration réelle. `CalendarModel` manipule les dates locales et construit les marqueurs à partir du même moteur et des mêmes préférences.
 
-`decoration` / `colorFor` codent la représentation (palette, lettre, rang affiché, commémoration, Triduum, défunts, option or) ; ces exceptions d'affichage ne réécrivent pas les données canoniques ni le moteur de vêpres. `notificationDetails` fournit la présentation à la notification, aux widgets et au titre du verrouillage. Tous doivent résoudre la même célébration, même en simulation explicite ; ils ne doivent pas déduire le titre de l’image utilisée par héritage. La notification possède son propre opt-in, indépendamment de celui des fonds.
+`decoration` / `colorFor` codent la représentation (palette, lettre, rang affiché, commémoration, Triduum, défunts, option or) ; ces exceptions d'affichage ne réécrivent pas les données canoniques ni le moteur de vêpres. `notificationDetails` fournit la présentation à la notification, aux widgets et au titre du verrouillage. La notification et les widgets suivent Aujourd’hui. Lors d’un essai, le titre incrusté suit la sélection. Aucun de ces textes ne se déduit de l’image héritée.
 
 ## 3. Données persistées et identités
 
@@ -173,13 +173,15 @@ La règle n'est pas un hash du bitmap : les tests d'idempotence portent sur le d
 
 ## 7. Temps réel, simulation et planification Android
 
-L'activité est responsable de l'actualisation tant qu'elle est au premier plan. La navigation réelle ou une simulation explicite choisit le contexte affiché ; la simulation peut appliquer le fond/notification/widgets simulés sans écraser le choix ni la rotation réels. Une simple consultation du calendrier ne doit pas produire cet effet. L'activité n'avance la rotation qu'en mode réel avec `syncRotation`.
+L’activité distingue le contexte consulté du plan des fonds réels. Seul le mode réel applique automatiquement la sélection courante. Pendant la consultation, le moteur résout le vrai jour indépendamment pour les échéances, la notification et les widgets. L’essai explicite utilise la chaîne de repli de la sélection, la rotation en lecture seule et un état temporaire qui active les deux écrans. Cet état ne passe jamais dans le JSON enregistré. L’intitulé incrusté prend la célébration essayée.
+
+L’essai est borné par une échéance monotone Android (elapsedRealtime et compteur de démarrages dans les préférences locales automation). Un redémarrage invalide le délai restant. Les sauvegardes excluent cet état transitoire. Avant toute écriture temporaire, Android doit accepter la programmation persistante du retour (job 904). Les plans passent sous le verrou commun des fonds. Une actualisation ordinaire ne peut pas écraser un essai en cours. Au terme, le job de retour utilise le calcul réel d’automation.js, même si l’interface est ouverte. L’interface dispose aussi de son propre rappel et vérifie le temps restant à la reprise. La restauration résout les règles courantes, sans réutiliser un ancien bitmap ni les coordonnées de la date simulée. La fin de l’essai est idempotente et les tâches périmées ne doivent pas interrompre un nouvel essai.
 
 En arrière-plan :
 
-- `AutomationSchedule` programme via JobScheduler le job réel (901) et distingue le job de test (902). La prochaine échéance est le minimum entre prochain minuit local, heure des premières vêpres si activées et prochaine rotation horaire. Les jobs sont persistés ; les récepteurs de changement d'heure, redémarrage ou mise à jour réévaluent les échéances. Conserver un job réel déjà dû évite de repousser indéfiniment son exécution.
+- `AutomationSchedule` programme via JobScheduler le job réel (901) et distingue le job de test (902) et le retour d’essai (904). La prochaine échéance est le minimum entre prochain minuit local, heure des premières vêpres si activées et prochaine rotation horaire. Les jobs sont persistés ; les récepteurs de changement d'heure, redémarrage ou mise à jour réévaluent les échéances. Conserver un job réel déjà dû évite de repousser indéfiniment son exécution.
 - `AutomationJob` prend un instantané de la bibliothèque, rotation et date/heure, démarre la WebView restreinte et appelle `automation.js`. Le résultat comprend plan, présentation, rotation et échéance ; le job de test simule la date/heure prévue sans enregistrer la rotation réelle ni réutiliser le choix réel de cette date.
-- Avant les écritures, l'instantané est revalidé sous `WallpaperStore.LOCK` : si bibliothèque/rotation ont changé, nouvelle tentative ; si le premier plan a repris (job réel), pas d'écrasement. Le job libère sa WebView et reprogramme la suite, avec journal local. Les calculs ont un délai de 30 secondes ; ce n'est pas un service WebView permanent.
+- Avant les écritures, l'instantané est revalidé sous `WallpaperStore.LOCK` : si bibliothèque/rotation ont changé, nouvelle tentative ; si le premier plan a repris (job 901), pas d'écrasement. Le job libère sa WebView et reprogramme la suite, avec journal local. Les calculs ont un délai de 30 secondes ; ce n'est pas un service WebView permanent.
 - La publication du widget et de la notification opt-in utilise la même célébration ; elle reste indépendante de la réussite de la modification du fond (un refus de sécurité des images ne doit pas empêcher l'information liturgique).
 
 `AutomationTiming` donne les marges de planification (15 minutes réel, 5 secondes test). Ce sont des paramètres passés à JobScheduler, non une garantie de délai en présence de Doze, restrictions de batterie, arrêt forcé ou politique OEM. Les échéances et déduplications peuvent être testées sans appareil ; la fiabilité en veille nécessite une observation réelle. Le diagnostic de job et les recettes historiques restent dans le journal.

@@ -40,7 +40,7 @@ test('Today, Thomas Becket, empty lock preview, Google Images: both orders of th
  for(const race of [true,false]){
   const nodes={},opened=[],discarded=[],queued=[];
   const $=id=>nodes[id]??={hidden:true,addEventListener(){},classList:{toggle(){}}};
-  const ctx={window:{},$,busy:false,state:M.migrate({}),M,ready:true,draft:null,picker:null,
+  const ctx={window:{},$,busy:false,showTrial(){},state:M.migrate({}),M,ready:true,draft:null,picker:null,
    slotName:()=> 'Saint Thomas Becket',slotKey:()=>key,
    Native:{shareReady(){},hasLens(){return false;},browse(link,q){assert.match(q,/Becket/);},discardImage:id=>discarded.push(id)},
    openAlbum(){throw Error('empty destination');},openEditor:(dest,r)=>opened.push({dest,r}),

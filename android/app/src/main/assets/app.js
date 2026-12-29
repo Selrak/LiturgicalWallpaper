@@ -29,8 +29,13 @@ function timeNow(){const d=new Date();return String(d.getHours()).padStart(2,'0'
 $('date').value=state.ui.date||dateNow();$('time').value=state.ui.time||timeNow();$('search').value=state.ui.query||'';
 function commit(next){if(libraryLoadError)return false;try{if(!Native.save(JSON.stringify(next)))throw Error('Écriture refusée');state=next;return true;}catch(e){status('Erreur de sauvegarde : '+e.message);return false;}}
 function remember(){if(!ready)return;commit({...state,ui:{...state.ui,mode,date:$('date').value,time:$('time').value,query:$('search').value,direct:confirmedDirect,slot:slotKey(),optional:selected?.id||null,context:slotKey()}});}
-function setMode(m){mode=m;document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));$('dateBox').hidden=m!=='date';$('directBox').hidden=m!=='direct';$('today').hidden=m==='direct';++dateRequest;update(true);}
-document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{if(!busy)setMode(b.dataset.mode)}));
+function setMode(m){
+ if(m==='real'&&trialActive)restoreToday(true);
+ mode=m;
+ document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));
+ $('dateBox').hidden=m!=='date';$('directBox').hidden=m!=='direct';$('today').hidden=m==='direct';++dateRequest;update(true);
+}
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{if(!busy)setMode(b.dataset.mode);}));
 function displayName(d){const p=M.provenance(d);return CalendarModel.displayName(d)+(p?' ('+p+')':'');}
 function writeDisplayName(el,d){
  el.textContent=d.name;
@@ -178,6 +183,7 @@ function instant(date,time){
 }
 function refreshTheme(apply=true){
  const now=instant(dateNow(),timeNow());
+ todayKey=now.contextKey+'|'+now.phase;
  realDay=M.todayChoice(M.blockSeasons(contextualEntries(now.days),Liturgical.impeded(now.date),now.days),state.ui,now.contextKey);
  if(apply)applyTheme();
 }
@@ -230,7 +236,8 @@ function present(d,apply=false){
  }
  if(d)writeDisplayName($('imageTarget'),d);else $('imageTarget').textContent='Choisir un élément dans la liste.';
  if(mode!=='direct')renderDated();
- syncRotation();renderPreviews();remember();syncNotification();if(apply)applyEffective();
+ syncRotation();renderPreviews();remember();
+ if(mode==='real'){syncNotification();if(apply)applyEffective();}
 }
 function chooseDated(key){
  if(busy||!datedContext)return;
@@ -251,8 +258,8 @@ async function update(apply=false){
    if(!d)confirmedDirect=null;
    setDirect();present(d||null,apply);revealDirect();return;
   }
-  const date=mode==='real'?dateNow():$('date').value;if(!date)return;
-  const time=mode==='real'?timeNow():$('time').value;
+  const date=mode==='real'?dateNow():$('date').value;if(!date){datedContext=null;present(null);return;}
+  const time=mode==='real'?timeNow():$('time').value;if(!time){datedContext=null;present(null);return;}
   // Impeded celebrations are listed in Aujourd’hui too (user decision of 18/12/2026), greyed and inactive.
   const context=buildDatedContext(date,time,true);if(turn!==epoch)return;
   datedContext=context;
@@ -488,7 +495,8 @@ function paint(c,image,r){
  g.save();if(!M.isFullCrop(cr)){const q=F.cropRect(cr,i);g.beginPath();g.rect(q.left,q.top,q.w,q.h);g.clip();}
  g.drawImage(image,i.left,i.top,i.w,i.h);g.restore();
 }
-function inheritedFor(screen){return M.fallbackSource(state,screen,chain(),slotKey(),rotation);}
+function previewState(){return mode==='real'?state:M.trialState(state);}
+function inheritedFor(screen){return M.fallbackSource(previewState(),screen,chain(),slotKey(),rotation);}
 // Real deadlines only: the key of each deadline makes repeated calls harmless.
 function rotationContext(){
  if(mode!=='real'||!datedContext)return null;
@@ -496,7 +504,10 @@ function rotationContext(){
 }
 function syncRotation(){
  const ctx=rotationContext();if(!ctx||!selected||!choices.length)return;
- const next=M.rotate(state,rotation,chain(),ctx),due=M.nextDue(state,chain(),ctx)||'';
+ saveTodayRotation(chain(),ctx);
+}
+function saveTodayRotation(keys,ctx){
+ const next=M.rotate(state,rotation,keys,ctx),due=M.nextDue(state,keys,ctx)||'';
  if(JSON.stringify(next)===JSON.stringify(rotation)&&due===rotationDue)return;
  try{if(Native.saveRotation(JSON.stringify(next),due)){rotation=next;rotationDue=due;}else status('État de rotation non enregistré.');}catch(e){status('Rotation : '+e.message);}
 }
@@ -524,6 +535,7 @@ function previewAvailability(screen,cap){
  $('removeFallback'+cap).disabled=busy||!inherited;
 }
 function renderPreviews(){
+ showTrial();
  const turn=++renderEpoch,slot=slotKey();
  for(const screen of M.screens){
   const cap=screen==='home'?'Home':'Lock',c=$(screen+'Canvas'),ownAlbum=slot?M.album(state,screen,slot):null,broken=M.broken(ownAlbum);
@@ -534,8 +546,8 @@ function renderPreviews(){
   previewAvailability(screen,cap);
   $(screen+'Empty').hidden=!!r;
   if(r){const i=new Image();i.onload=()=>{if(turn===renderEpoch)paint(c,i,r)};i.onerror=()=>{if(turn===renderEpoch){$(screen+'Empty').hidden=false;$(screen+'Empty').textContent='Image indisponible';}};i.src='/image/'+r.id;}else $(screen+'Empty').textContent='Aucun';
-  const effective=M.effectiveImage(state,screen,chain());
-  $(screen+'Effective').textContent=(broken?'⚠ Album inactif (toutes les images masquées) · ':'')+(inheritedFor(screen)?.broken?'⚠ Repli « '+slotName(inheritedFor(screen).slot)+' » inactif (toutes les images masquées) · ':'')+(!M.enabled(state,screen)?'Désactivé · fond personnel':effective?(effective.slot===slot?'Image propre':'Fond de repli : '+slotName(effective.slot)):M.pref(state,'missing')&&slot?'Fond manquant · PIP':'Fond personnel');
+  const effective=M.effectiveImage(previewState(),screen,chain(),rotation);
+  $(screen+'Effective').textContent=(broken?'⚠ Album inactif (toutes les images masquées) · ':'')+(inheritedFor(screen)?.broken?'⚠ Repli « '+slotName(inheritedFor(screen).slot)+' » inactif (toutes les images masquées) · ':'')+(!M.enabled(previewState(),screen)?'Désactivé · fond personnel':effective?(effective.slot===slot?'Image propre':'Fond de repli : '+slotName(effective.slot)):M.pref(state,'missing')&&slot?'Fond manquant · PIP':'Fond personnel');
   const fallback=inheritedFor(screen),fc=$('fallback'+cap+'Canvas'),empty=$('fallback'+cap+'Empty');
   $('fallback'+cap).hidden=!fallback;showBadges($('fallback'+cap+'Badges'),fallback?.album);$('fallback'+cap+'Warning').hidden=!fallback?.broken;
   empty.hidden=true;fc.width=240;fc.height=Math.round(240*sh/sw);paint(fc,null,null);
@@ -563,7 +575,7 @@ function placeChain(id,show,anchor,label){
  chainEl.style.top=(r.top-box.top+r.height/2)+'px';
 }
 function setBusy(v){
- busy=v;
+ busy=v;showTrial();
  if(!v&&window.resumeWebImage)queueMicrotask(window.resumeWebImage);
  $('mainView').classList.toggle('busy',v);for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','openCalendar','search','preferences','notificationOpen','prefMissing','prefTraditional','prefSubdivisions','prefGold','prefThemeSelection','prefVespers','captionOpen','vespersTime','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;$('vespersTime').disabled=v||!M.pref(state,'vespers');}
 function openFor(screen,slot=slotKey()){
@@ -1153,22 +1165,90 @@ window.onNativePicked=payload=>{
  }catch(e){for(const id of ids)Native.discardImage(id);status(e.message);}
 };
 window.onNativeCancelled=()=>{pending=null;setBusy(false);if(draft)Native.fullscreen(true);};
-window.onNativeError=e=>{pending=null;applying=false;queuedPlan=false;setBusy(false);if(draft){$('editorMessage').textContent='Erreur : '+e;Native.fullscreen(true);}else status('Erreur : '+e);Native.syncPersonal();};
-window.onNativeApplied=s=>{applying=false;setBusy(false);status(s);Native.syncPersonal();if(queuedPlan){queuedPlan=false;applyEffective(!!menu);}};
+window.onNativeError=e=>{
+ pending=null;applying=false;queuedPlan=false;
+ if(applyingTrial){clearTimeout(trialTimer);trialTimer=setTimeout(refreshTrial,5000);}
+ applyingTrial=false;setBusy(false);
+ if(draft){$('editorMessage').textContent='Erreur : '+e;Native.fullscreen(true);}else status('Erreur : '+e);Native.syncPersonal();
+};
+window.onNativeApplied=s=>{applying=false;applyingTrial=false;setBusy(false);status(s);refreshTrial();Native.syncPersonal();if(queuedPlan){queuedPlan=false;applyEffective(!!menu);}};
 function remove(screen,slot=slotKey()){
  const a=busy?null:M.album(state,screen,slot);if(!a)return;
  const n=a.photos.length,what=n>1?'cet album ('+n+' images)':'cette image',both=M.linked(state,slot)?' des deux écrans':'';
  const prompt=(slot===slotKey()?'Supprimer '+what+both+' ? Le fond de repli, le PIP ou le fond personnel sera utilisé.':'Supprimer l’album source « '+slotName(slot)+' »'+both+' ? Les autres célébrations utilisant ce fond de repli seront aussi affectées.')+' Les fichiers d’origine dans la Galerie, s’ils existent, sont conservés.';
  if(confirm(prompt)&&commit(M.remove(state,screen,slot))){renderPreviews();status('Album supprimé. Fichiers d’origine conservés.');applyEffective();}
 }
+// Browsing never sends the displayed selection to Android without an explicit trial.
+let trialActive=false,applyingTrial=false,trialTimer=0,todayKey='';
+const trialNote=$('trialNote').textContent;
+function showTrial(){
+ const browsing=mode!=='real';
+ $('usageRow').hidden=browsing;
+ $('usageNote').hidden=browsing;
+ $('trialControls').hidden=!browsing&&!trialActive;
+ $('tryWallpaper').disabled=busy||!ready||(!trialActive&&(!browsing||!selected||!choices.length));
+ $('tryWallpaper').textContent=trialActive?'Arrêter l’essai':'Essayer pendant 1 min';
+ if(!trialActive)$('trialNote').textContent=trialNote;
+}
+function todaySnapshot(){
+ const date=dateNow(),time=timeNow(),view=instant(date,time);
+ const real=M.realPlan(state,view,Liturgical);
+ let notice=null;try{notice=M.notificationDetails(state,view,CalendarModel,null,real.selected);}catch{}
+ return {notice,keys:real.keys,context:{litDate:view.date,civilDate:date,time}};
+}
+function sendPlan(plan,action){
+ applyingTrial=action==='tryPlan'||action==='stopTrial';applying=true;setBusy(true);
+ status(action==='tryPlan'?'Application de l’essai…':'Vérification des fonds…');
+ try{Native[action](JSON.stringify(plan));}
+ catch(e){applying=false;applyingTrial=false;setBusy(false);status(e.message);}
+}
+function restoreToday(stop=false){
+ if(!ready||busy||applying)return;
+ try{
+  const {notice,keys,context}=todaySnapshot();
+  rotation=JSON.parse(Native.loadRotation()||'{}');
+  saveTodayRotation(keys,context);
+  syncNotification();
+  sendPlan(M.withCaption(state,M.plan(state,keys,rotation),notice),stop?'stopTrial':'applyPlan');
+ }catch(e){status('Retour aux fonds du jour : '+e.message);}
+}
+function refreshTrial(){
+ clearTimeout(trialTimer);
+ const left=Number(Native.trialRemaining());
+ const wasActive=trialActive;
+ trialActive=left>0;
+ showTrial();
+ if(trialActive){
+  $('trialNote').textContent='Essai sur les deux écrans · '+Math.ceil(left/1000)+' s restantes';
+  trialTimer=setTimeout(refreshTrial,Math.min(left,1000));
+ }else if(left<0){
+  $('tryWallpaper').disabled=true;
+  $('trialNote').textContent='Retour aux fonds du jour…';
+  if(!busy&&!applying)restoreToday();
+  trialTimer=setTimeout(refreshTrial,5000);
+ }else if(wasActive){
+  rotation=JSON.parse(Native.loadRotation()||'{}');
+  Native.syncPersonal();
+  status('Essai terminé.');
+ }
+}
+$('tryWallpaper').addEventListener('click',()=>{
+ if(busy||applying||!ready)return;
+ if(trialActive){restoreToday(true);return;}
+ if(mode==='real'||!selected||!choices.length)return;
+ const view=M.trialState(state);
+ let notice=null;try{notice=selectionNotice();}catch{}
+ sendPlan(M.withCaption(view,M.plan(view,chain(),rotation),notice),'tryPlan');
+});
 // inAlbum: apply right away from the album screen (a framing or album change), not only on leaving it.
 function applyEffective(inAlbum=false){
+ if(mode!=='real'||trialActive)return;
  if(!ready||!selected||!choices.length||draft||pending||(menu&&!inAlbum)||picker)return;
  if(applying){queuedPlan=true;return;}if(busy)return;
  syncRotation();
  let notice=null;try{notice=notificationPayload();}catch{}
  const plan=M.withCaption(state,M.plan(state,chain(),rotation),notice);
- applying=true;setBusy(true);status('Vérification des fonds…');Native.applyPlan(JSON.stringify(plan));
+ sendPlan(plan,'applyPlan');
 }
 for(const screen of M.screens){const c=screen==='home'?'Home':'Lock';$('edit'+c).addEventListener('click',()=>openFor(screen));$('remove'+c).addEventListener('click',()=>remove(screen));$('use'+c).addEventListener('change',e=>{if(commit(M.usage(state,screen,e.target.checked))){renderPreviews();applyEffective();}else renderPreviews();});
  $('editFallback'+c).addEventListener('click',()=>{const source=inheritedFor(screen);if(source)openFor(screen,source.slot);});
@@ -1312,6 +1392,9 @@ window.onSystemBack=()=>{if($('webDialog').open){$('webDialog').close();return t
 // Stateful native settings are independent of the wallpaper library and its Use switches.
 let notificationConfig={enabled:false,importance:2,reminder:0,iconMode:"disc",emptyCross:false};
 function notificationPayload(){
+ return mode==='real'?selectionNotice():todaySnapshot().notice;
+}
+function selectionNotice(){
  if(!selected)return null;
  const date=mode==='direct'?dateNow():(datedContext?.effectiveDate||dateNow());
  return M.notificationDetails(state,{date,days:datedContext?.days||[],contextKey:datedContext?.date||date},CalendarModel,selected);
@@ -1559,17 +1642,31 @@ window.iconRestartScreen=()=>{
  if(!ready||draft||pending||busy||storageBusy||!$('storageScreen').hidden||menu||picker||guideDraft||calendarOpen())return '';
  return !$('notificationScreen').hidden?'notification':!$('captionScreen').hidden?'caption':!$('preferencesDialog').hidden?'preferences':'main';
 };
-window.refreshReal=()=>{if(!ready||window.webImportPending?.())return;showNotificationStatus();if(mode!=='real')syncNotification();Native.syncPersonal();if(!calendarOpen()&&$('storageScreen').hidden&&!draft&&!pending&&!busy&&!menu&&!picker){if(mode==='real')update(true);else{try{refreshTheme();}catch(e){status(e.message);}if(mode==='direct'&&dateDetails)setNextDate();else if(mode==='date')applyEffective();}}};
+window.refreshReal=()=>{
+ if(!ready||window.webImportPending?.())return;
+ showNotificationStatus();refreshTrial();Native.syncPersonal();
+ if(calendarOpen()||!$('storageScreen').hidden||draft||pending||busy||menu||picker)return;
+ if(mode==='real')update(true);
+ else{
+  try{refreshTheme();}catch(e){status(e.message);}
+  if(mode==='direct'&&dateDetails)setNextDate();
+  if(!trialActive)restoreToday();
+ }
+};
 async function init(){try{
  if(libraryLoadError){$('mainView').inert=true;throw Error('Migration ou lecture de la bibliothèque impossible. Données conservées ; ne pas réinitialiser.');}
  const definitions=await Liturgical.definitions();
  all=[...Liturgical.seasons.map(id=>({id,key:'season:'+id,kind:'season',name:label(id,seasonLabels)})),...Liturgical.periods.map(id=>({id,key:'period:'+id,kind:'period',name:label(id,periodLabels)})),...definitions.map(d=>({...d,key:'day:'+d.id})).sort((a,b)=>a.name.localeCompare(b.name,'fr'))];
  const seasonColors={ADVENT:'PURPLE',CHRISTMAS_TIME:'WHITE',LENT:'PURPLE',PASCHAL_TRIDUUM:'RED',EASTER_TIME:'WHITE',ORDINARY_TIME:'GREEN'};
  all.forEach(entry=>{entry.genericDate=M.genericDate(entry);if(entry.kind)entry.colors=[seasonColors[entry.kind==='season'?entry.id:parents[entry.id]]||'WHITE'];});
- confirmedDirect=all.some(a=>a.key===state.ui.direct&&M.available(state,a.key))?state.ui.direct:null;ready=true;showNotificationStatus();showPrefs();showPersonal();setMode(mode);
+ confirmedDirect=all.some(a=>a.key===state.ui.direct&&M.available(state,a.key))?state.ui.direct:null;ready=true;refreshTrial();showNotificationStatus();showPrefs();showPersonal();setMode(mode);
+ if(mode!=='real'&&!trialActive&&!busy)restoreToday();
  const reopen=Native.reopenScreen?Native.reopenScreen():'';
  if(reopen==='notification')openNotification();else if(reopen==='caption')openCaption();else if(reopen==='preferences'){showPrefs();$('preferencesDialog').hidden=false;}
 }catch(e){$('today').textContent='Moteur non chargé : '+e.message;status(e.message);}}
 init();
 // Foreground refresh complements the durable Android scheduler; do not touch simulations.
-setInterval(()=>{if(!ready||window.webImportPending?.()||calendarOpen()||document.hidden||mode!=='real'||busy||draft||pending||menu||picker||!$('preferencesDialog').hidden||!$('storageScreen').hidden||listDrag)return;try{const now=instant(dateNow(),timeNow());if(datedContext?.date!==now.contextKey||datedContext?.phase!==now.phase||(rotationDue&&dateNow()+'T'+timeNow()>=rotationDue))update(true);}catch(e){status(e.message);}},15000);
+setInterval(()=>{if(!ready||window.webImportPending?.()||calendarOpen()||document.hidden||busy||draft||pending||menu||picker||!$('preferencesDialog').hidden||!$('storageScreen').hidden||listDrag)return;try{const now=instant(dateNow(),timeNow());const stamp=now.contextKey+'|'+now.phase,due=rotationDue&&dateNow()+'T'+timeNow()>=rotationDue;
+ if(mode==='real'){if(datedContext?.date!==now.contextKey||datedContext?.phase!==now.phase||due)update(true);}
+ else if((todayKey&&todayKey!==stamp)||due){refreshTheme();if(!trialActive)restoreToday();else syncNotification();}
+ todayKey=stamp;}catch(e){status(e.message);}},15000);

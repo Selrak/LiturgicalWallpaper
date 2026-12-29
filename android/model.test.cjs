@@ -260,6 +260,58 @@ test('V0.8.1 presentation separates rank, empty Triduum discs and precedence',()
  assert.equal(badge({id:'unknown'}),null);
 });
 
+test('time and search navigation only change previews, the trial expires on the current real day',()=>{
+ const js=require('node:fs').readFileSync(__dirname+'/app/src/main/assets/app.js','utf8');
+ const code=js.slice(js.indexOf('let trialActive='),js.indexOf('for(const screen of M.screens){const c=',js.indexOf('function applyEffective(')));
+ const date='2026-12-24',day={id:'advent_day',sourceCalendar:'ProperOfTime',seasons:['ADVENT'],periods:[]};
+ const christmas={...day,id:'nativity_of_the_lord',seasons:['CHRISTMAS_TIME']};
+ const view={days:[christmas],contextKey:date+'T18:00',date:'2026-12-25',phase:'first-vespers'};
+ const s=M.usage(M.put(M.put(M.migrate({}),'lock',advent,a),'lock','day:nativity_of_the_lord',b),'home',false);
+ const before=JSON.stringify(s);
+ const calls=[],nodes={},$=id=>nodes[id]??={textContent:'',addEventListener(k,f){this[k]=f;}};
+ const write=name=>json=>calls.push([name,JSON.parse(json)]);
+ let left=60000;
+ const ctx={M,$,state:s,mode:'date',selected:day,choices:[day],rotation:{},applying:false,ready:true,busy:false,
+  Native:{tryPlan:write('try'),applyPlan:write('real'),stopTrial:write('stop'),loadRotation:()=>'{}',trialRemaining:()=>left},
+  clearTimeout(){},setTimeout(){},status(){},setBusy(v){ctx.busy=v;},saveTodayRotation(keys){assert.equal(keys[0],'day:nativity_of_the_lord');},
+  syncNotification(){},selectionNotice(){return null;},instant:()=>view,dateNow:()=>date,timeNow:()=> '18:00',
+  CalendarModel:{displayName:d=>d.id},Liturgical:{seasons:['ADVENT','CHRISTMAS_TIME'],periods:[]},chain:()=>[wed,advent]};
+ require('node:vm').runInNewContext(code,ctx);
+ for(const mode of ['date','direct']){
+  ctx.mode=mode;ctx.showTrial();ctx.applyEffective();ctx.applyEffective(true);
+  assert.equal($('usageRow').hidden,true);
+  assert.equal($('tryWallpaper').disabled,false);
+ }
+ assert.equal(calls.length,0);
+ ctx.selected=null;ctx.showTrial();$('tryWallpaper').click();
+ assert.equal($('tryWallpaper').disabled,true);
+ assert.equal(calls.length,0);
+ ctx.selected=day;ctx.showTrial();$('tryWallpaper').click();
+ assert.equal(calls.length,1);
+ assert.equal(calls[0][0],'try');
+ assert.equal(calls[0][1].home.record.pip,true);
+ assert.equal(calls[0][1].lock.record.id,a.id);
+ ctx.busy=ctx.applying=false;ctx.refreshTrial();
+ ctx.mode='date';ctx.applyEffective();assert.equal(calls.length,1);
+ assert.equal($('tryWallpaper').textContent,'Arrêter l’essai');
+ assert.match($('trialNote').textContent,/60 s/);
+ left=17000;ctx.refreshTrial();
+ assert.match($('trialNote').textContent,/17 s/);
+ assert.equal(calls.length,1);
+ left=-1;ctx.refreshTrial();
+ assert.equal(calls.length,2);
+ assert.equal(calls[1][0],'real');
+ assert.equal(calls[1][1].lock.record.id,b.id);
+ assert.equal(calls[1][1].home.rule,'personal');
+ assert.equal(ctx.mode,'date');
+ ctx.busy=ctx.applying=false;left=32000;ctx.refreshTrial();
+ $('tryWallpaper').click();
+ assert.equal(calls[2][0],'stop');
+ assert.equal(calls[2][1].home.rule,'personal');
+ assert.equal(calls[2][1].lock.record.id,b.id);
+ assert.equal(JSON.stringify(s),before);
+});
+
 test('background real plan uses the same optional choice, temporal fallback and preferences',()=>{
  const d={id:'advent_day',sourceCalendar:'ProperOfTime',seasons:['ADVENT'],periods:[]};
  const saint={id:'saint',sourceCalendar:'general_roman',seasons:['ADVENT'],periods:[],optional:true};

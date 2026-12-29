@@ -26,7 +26,7 @@
 | [AGENTS.md](AGENTS.md) | Règles de travail et de livraison. |
 | [romcal-extensions/README.md](romcal-extensions/README.md) | Sources, corrections liturgiques et contributions envisagées. |
 
-La dernière release publique est V1.0.0. La branche `main` contient la V1.3.1 (59).
+La branche principale contient la [V1.4.0 (60)](RELEASE-NOTES-v1.4.0.md).
 
 ## Développement
 
@@ -55,6 +55,12 @@ Pour une compilation/lint interne uniquement, sans livraison :
     bash build-android.sh --compile-only
 
 Le résultat `out/internal-build.apk` est interne, non destiné à être installé.
+
+### Essayer une célébration pendant une minute
+
+Dans **Autre date** ou **Rechercher**, choisissez une célébration. Vous pouvez parcourir les résultats et préparer les cadrages sans changer les fonds du téléphone. Touchez **Essayer pendant 1 min** sous les aperçus pour voir les deux écrans, même si vous avez décoché « Utiliser ». Les fonds hérités et les cadrages propres à chaque écran sont pris en compte.
+
+**Arrêter l’essai** rétablit les fonds sans quitter la liste. **Aujourd’hui** termine également l’essai. À la fin de la minute, l’application recalcule le jour liturgique et applique le réglage de chaque écran. Un écran désactivé retrouve son fond personnel. Android peut différer le retour en veille profonde. La notification et les widgets continuent de suivre Aujourd’hui.
 
 ### Importer une image et retrouver sa source
 

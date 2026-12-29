@@ -6,10 +6,42 @@ import java.time.*;
 import org.json.*;
 
 public final class AutomationSchedule {
-    static final int REAL=901, TEST=902;
+    static final int REAL=901, TEST=902, RESTORE=904;
     static volatile boolean foreground=false;
     static volatile boolean realRunning=false;
     private static final Object SCHEDULE_LOCK=new Object();
+    private static int boot(Context c){
+        return android.provider.Settings.Global.getInt(c.getContentResolver(),android.provider.Settings.Global.BOOT_COUNT,-1);
+    }
+    static long trialRemaining(Context c){
+        SharedPreferences p=c.getSharedPreferences("automation",Context.MODE_PRIVATE);
+        long until=p.getLong("trialUntil",0);
+        if(until==0)return 0;
+        return AutomationTiming.trialRemaining(until,p.getInt("trialBoot",-1),boot(c),android.os.SystemClock.elapsedRealtime());
+    }
+    // Under WallpaperStore.LOCK. Establish a durable return before writing either screen.
+    static void startTrial(Context c) throws java.io.IOException {
+        if(trialRemaining(c)!=0)throw new java.io.IOException("Un essai est déjà en cours.");
+        long duration=AutomationTiming.TRIAL_MS;
+        SharedPreferences p=c.getSharedPreferences("automation",Context.MODE_PRIVATE);
+        try{
+            if(!p.edit().putLong("trialUntil",android.os.SystemClock.elapsedRealtime()+duration)
+                .putInt("trialBoot",boot(c)).commit())throw new java.io.IOException("Échéance non enregistrée.");
+            PersistableBundle b=new PersistableBundle();
+            b.putLong("due",System.currentTimeMillis()+duration);
+            b.putString("kind","fin d’essai");
+            JobInfo job=new JobInfo.Builder(RESTORE,new ComponentName(c,AutomationJob.class))
+                    .setPersisted(true).setMinimumLatency(duration).setOverrideDeadline(duration).setExtras(b).build();
+            if(scheduler(c).schedule(job)!=JobScheduler.RESULT_SUCCESS)throw new java.io.IOException("Retour automatique refusé.");
+        }catch(Exception e){
+            clearTrial(c);
+            throw new java.io.IOException("Essai impossible : retour automatique indisponible.",e);
+        }
+    }
+    static void clearTrial(Context c){
+        c.getSharedPreferences("automation",Context.MODE_PRIVATE).edit().remove("trialUntil").remove("trialBoot").apply();
+    }
+
     static String library(Context c){
         android.content.SharedPreferences p=c.getSharedPreferences("library",Context.MODE_PRIVATE);
         return p.getString("v2",p.getString("v1","{}"));

@@ -206,6 +206,14 @@ Compilation locale, lint et tests réussis, dont 145 tests JavaScript Android, 9
 
 Compilation locale, lint et signature vérifiée avec le certificat épinglé, 146 tests JavaScript Android, 63 tests Romcal et contrôles JVM et Python réussis. APK intermédiaire conservé sur le Mac. Charles souhaite intégrer l’essai d’une minute dans la même livraison publique et effectuer lui-même tous les essais sur le téléphone. La V1.3.1 reste une étape de développement.
 
+## 29 décembre 2026 — V1.4.0, essai des fonds pendant une minute
+
+Charles souhaite pouvoir consulter une autre date ou rechercher sans appliquer automatiquement le fond. Le bouton d’essai remplace les cases dans ces deux vues. Le retour recalcule le jour à l’échéance et lit les préférences persistantes des deux écrans. La notification et les widgets restent sur le vrai jour, tandis que le titre incrusté fait partie du rendu essayé. Charles effectue lui-même tous les essais sur le téléphone. La V1.3.1 et cette fonctionnalité font l’objet d’une seule préparation de release GitHub.
+
+Le workflow local de la V1.4.0 (60) a réussi, avec lint Android, 148 tests JavaScript Android, 9 tests du transformateur, 63 tests Romcal, tests Python et contrôles JVM dont 13 sur la planification. Cas automatisés ajoutés : consultation par date ou recherche, deux écrans et quatre combinaisons d’usage, cadrage et héritage, rotation, fin à la minute, arrêt manuel, premières vêpres, reprise tardive et redémarrage simulé. Le certificat unique de l’APK signé correspond à l’empreinte du projet. Les ressources embarquées ont été comparées aux sources. Exécution du JavaScript extrait de l’APK avec son nom de version, en-tête V1.4.0 et À propos Version 1.4.0 vérifiés sur le Mac.
+
+Mise à jour ADB du Galaxy S25 réussie. Android indique 1.4.0 (60). L’empreinte SHA-256 du paquet installé et celle de l’APK signé correspondent : fceb81f671ae2f2b2835ede9380eac14629320e24ec815248df3135dd5a548e8. Aucun lancement automatique après installation. Charles se charge des essais fonctionnels sur le téléphone. Notes préparées pour une release unique depuis la V1.0.0, incluant la nouvelle permission Internet pour les fonctions Web facultatives.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.
