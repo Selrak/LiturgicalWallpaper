@@ -55,7 +55,7 @@ Ajouter un bouton flottant avec échantillon et palette compacte. Réutiliser le
 
 ## Images liturgiques préinstallées — suggestions
 
-**Décisions de Charles, à implémenter.** Fournir par défaut avec chaque release publique la collection liturgique du S25 de référence, avec ses associations, les cadrages de chaque écran et les règles de rotation des albums. Partir d’un instantané pris pour la livraison. Le contenu des téléphones des destinataires ne remonte jamais vers le dépôt.
+**Décisions de Charles, à implémenter.** Fournir par défaut avec chaque version publique la collection liturgique du S25 de référence, avec ses associations, les cadrages de chaque écran et les règles de rotation des albums. Partir d’un instantané pris pour la livraison. Le contenu des téléphones des destinataires ne remonte jamais vers le dépôt.
 
 ### Préparer une release
 
@@ -65,20 +65,25 @@ Ajouter un bouton flottant avec échantillon et palette compacte. Réutiliser le
 
 ### Du point de vue de la personne qui installe
 
-- **« Appliquer les suggestions »**, préférence activée par défaut. Les suggestions sont utilisables dès l’installation, avant toute conservation. Respecter les cases « Utiliser », l’héritage liturgique, les albums liés ou séparés et la protection des fonds personnels. Les suggestions ne sont proposées que pour un album vide. Une image choisie mais masquée compte comme une entrée de l’album.
+- **« Appliquer les suggestions »** est coché par défaut. Les suggestions prennent part à l’affichage et à la rotation dès l’installation lorsque l’album est vide. En mise à jour, les albums qui contiennent déjà des images choisies par l’utilisateur ne reçoivent pas de nouvelles suggestions. Décocher cette case suspend leur application automatique. Les choix déjà conservés continuent de fonctionner comme les autres images de l’utilisateur. Respecter les cases « Utiliser », l’héritage liturgique et la protection des fonds personnels.
+- **« Montrer les suggestions dans les albums »** règle leur visibilité dans l’album. On peut ainsi les consulter et les conserver même lorsque l’application automatique est désactivée.
+- **Ajout d’une image personnelle.** Dès la validation de l’ajout, donner le statut « Masquée » aux suggestions de cet album. Elles restent dans l’album et sortent de la rotation. Si l’image fixe était une suggestion, afficher l’image personnelle. L’annulation d’un import ne change rien. Distinguer ce masquage d’un refus explicite.
 - **« Suggestion »** sur les vignettes dans l’album, les aperçus et les fonds Android effectivement issus du catalogue, y compris par héritage. Prévoir une option distincte pour masquer le bandeau sur les fonds Android. Masquer le bandeau ne vaut ni acceptation ni refus. Composer le bandeau au rendu, sans modifier l’image source. Éviter les zones de l’horloge et de l’intitulé.
 - **« Conserver la suggestion »** dans la vue Album : intégrer définitivement l’image à cet album avec son cadrage et enlever le bandeau. Si les écrans sont liés, le choix vaut pour les deux avec leurs cadrages respectifs. Sinon ils sont indépendants. La même œuvre proposée pour une autre fête reste une suggestion. Actualiser le fond affiché si nécessaire, sans avancer la rotation.
 - **Écarter et revoir** : mémoriser le refus dans le même périmètre. Une mise à jour ne réintroduit pas une suggestion écartée. Prévoir une liste permettant de la réexaminer et de revenir sur ce choix. Une suggestion conservée devient autonome et survit au retrait de la collection publique. Les cadrages personnels priment toujours, y compris après correction de la proposition par Charles.
 
-### Arbitrages complémentaires
+### Cas à préciser
 
-Préciser la priorité entre un fond hérité choisi et une suggestion propre à la fête, le sort des autres suggestions dès la première conservation ou le premier ajout personnel et la visibilité lorsque « Appliquer les suggestions » est désactivé.
+- L’utilisateur a choisi une image pour tout l’Avent. Le troisième dimanche de l’Avent n’a pas d’album propre. Une suggestion spécifique à ce dimanche doit-elle remplacer ce jour-là le fond de l’Avent ?
+- Si l’utilisateur conserve l’une des trois suggestions d’un album, faut-il masquer les deux autres comme lors de l’ajout d’une image personnelle ?
+- Quelle valeur par défaut et quelle interaction prévoir pour « Montrer les suggestions dans les albums » et « Appliquer les suggestions » ?
 
 ### Données et mises à jour
 
 - Séparer le catalogue livré, en lecture seule, des choix de chaque personne. La restauration actuelle du ZIP remplace la bibliothèque. Elle ne convient pas à l’installation des suggestions. Réutiliser les mécanismes de cadrage, d’héritage et de rotation de l’application.
 - Donner à chaque proposition un identifiant stable par association et par image, distinct de sa révision, du fichier et de l’ordre dans la liste. Une empreinte détecte les copies déjà présentes, en particulier sur le S25 de référence. Une réoptimisation ne doit pas à elle seule réinitialiser une décision. Exemple : conserver un tableau pour l’Annonciation et l’écarter pour l’Avent doit rester possible même si les deux rendus lisent le même fichier.
-- Rendre les mises à jour rejouables, sans doublons ni écrasement des choix existants. Avant de promouvoir une suggestion, vérifier que l’image est lisible et disponible dans le stockage privé. Protéger toute copie encore référencée. Retrouver dans la sauvegarde la préférence d’application, le réglage de visibilité du bandeau et les décisions. Inclure les images conservées pour les restituer même sur un autre appareil sans le catalogue. Prévoir le cas des sauvegardes antérieures au catalogue.
+- Rendre les mises à jour rejouables, sans doublons ni écrasement des choix existants. Avant de promouvoir une suggestion, vérifier que l’image est lisible et disponible dans le stockage privé. Protéger toute copie encore référencée. Retrouver dans la sauvegarde les préférences d’application et de visibilité, les décisions et les masquages. Inclure les images conservées pour les restituer même sur un autre appareil sans le catalogue. Prévoir le cas des sauvegardes antérieures au catalogue.
+- Dans le modèle actuel, le champ `skip` exclut une image des rotations. Il faut aussi contrôler le choix fixe et le passage à une seule image active : une suggestion masquée automatiquement ne doit pas revenir par le choix fixe mémorisé. Vérifier la résolution identique dans l’aperçu, l’essai d’une minute et la tâche Android.
 
 ### Vérifications à prévoir
 
