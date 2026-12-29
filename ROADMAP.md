@@ -55,20 +55,36 @@ Ajouter un bouton flottant avec échantillon et palette compacte. Réutiliser le
 
 ## Images liturgiques préinstallées — suggestions
 
-**Objectif demandé.** Proposer par défaut, dès l’installation, des images issues des albums liturgiques du S25 de Charles. Actualiser la sélection à chaque release en reprenant les associations et les cadrages des deux écrans. Dans l’application, distinguer la suggestion d’une image que la personne a choisi de garder. Une suggestion acceptée doit rester acquise lors des mises à jour suivantes.
+**Décisions de Charles, à implémenter.** Fournir par défaut avec chaque release publique la collection liturgique du S25 de référence, avec ses associations, les cadrages de chaque écran et les règles de rotation des albums. Partir d’un instantané pris pour la livraison. Le contenu des téléphones des destinataires ne remonte jamais vers le dépôt.
 
-**Préparation d’une release — proposition à valider.** Partir sur le Mac d’un export récent de la bibliothèque de référence. Extraire un catalogue distinct de la sauvegarde, avec les seules images dont la redistribution est autorisée, leurs associations, les cadrages de chaque écran et les crédits utiles. Produire une planche de contrôle et un relevé des ajouts, changements et retraits, du poids de la livraison et des droits de diffusion. Faire valider la sélection par Charles avant publication. Toute image livrée dans l’APK public est récupérable. Exclure de la diffusion le ZIP privé, les captures de repérage, les fonds personnels Android, les métadonnées privées, les liens bruts, les préférences et la progression des rotations.
+### Préparer une release
 
-**Comportement à préciser avec Charles avant développement.**
+- Dans l’application de Charles, utiliser Préférences → Exporter une sauvegarde avant de préparer la release sur le Mac. La sélection de départ comprend toutes les images de ses albums liturgiques, sous réserve de la revue de diffusion. La première fois, examiner l’ensemble. Ensuite, montrer à Charles ce qui a changé depuis le catalogue publié : ajouts, retraits, remplacements, nouvelles associations, recadrages et changements de rotation. La livraison reste complète même si le relevé ne montre que les différences. Exemple : un nouveau cadrage à Noël modifie les paramètres de l’entrée sans créer une seconde image.
+- Générer un catalogue public à part. Faire valider les droits de redistribution, les crédits et les exceptions éventuelles avant publication. Une image livrée dans l’APK est récupérable. Exclure l’archive de travail, les fonds personnels Android, les captures de repérage, les métadonnées privées, les liens bruts, les préférences et la progression des rotations. Conserver les attributions et mentions de licence nécessaires.
+- Viser une installation autonome hors ligne. Mesurer sur le premier export le poids réel de l’APK, la place occupée après installation et le volume d’une mise à jour. Signaler les limites éventuelles avant de décider d’une livraison séparée.
 
-- Diffusion et périmètre : sélection explicite ou revue des nouveaux éléments à chaque release. Mesurer le poids réel pour choisir entre un catalogue intégré utilisable hors ligne et un paquet distinct. Définir le sort des images masquées, des albums liés, de l’ordre et des fréquences d’origine.
-- Première installation : appliquer les suggestions d’emblée selon les règles de protection des fonds personnels, ou attendre « Conserver la suggestion ». En mise à jour, arbitrer entre compléter les seuls albums vides, présenter les suggestions à part ou les inclure dans les rotations. Distinguer une célébration sans album propre d’une célébration qui hérite déjà d’un fond.
-- Présentation : étudier un bandeau « Suggestion » sur la vignette et les aperçus, y compris les aperçus hérités. Décider séparément de sa présence sur les fonds Android. Une indication sur le fond doit pouvoir disparaître après conservation, sans modifier la copie de l’image.
-- Action dans l’album : « Conserver la suggestion » enlève le bandeau et mémorise le choix. Préciser la portée (entrée, image ou album), le cas des écrans liés, les effets d’un recadrage, d’une suppression et d’un refus. Préciser aussi le comportement si l’auteur corrige un cadrage ou retire une image du catalogue.
+### Du point de vue de la personne qui installe
 
-**Piste technique.** Distinguer l’identité stable de la proposition, sa révision, l’entrée locale et le fichier. Une empreinte permet de reconnaître les octets déjà présents, y compris sur le S25 de référence. Elle ne suffit pas à reconnaître une image réencodée ou utilisée pour deux fêtes. Charger les nouveautés à part, sans restaurer le ZIP de Charles qui remplacerait la bibliothèque de la personne. Prévoir une mise à jour rejouable, une copie autonome pour les choix conservés et la transmission des décisions par sauvegarde et restauration.
+- **« Appliquer les suggestions »**, préférence activée par défaut. Les suggestions sont utilisables dès l’installation, avant toute conservation. Respecter les cases « Utiliser », l’héritage liturgique, les albums liés ou séparés et la protection des fonds personnels. Les suggestions ne sont proposées que pour un album vide. Une image choisie mais masquée compte comme une entrée de l’album.
+- **« Suggestion »** sur les vignettes dans l’album, les aperçus et les fonds Android effectivement issus du catalogue, y compris par héritage. Prévoir une option distincte pour masquer le bandeau sur les fonds Android. Masquer le bandeau ne vaut ni acceptation ni refus. Composer le bandeau au rendu, sans modifier l’image source. Éviter les zones de l’horloge et de l’intitulé.
+- **« Conserver la suggestion »** dans la vue Album : intégrer définitivement l’image à cet album avec son cadrage et enlever le bandeau. Si les écrans sont liés, le choix vaut pour les deux avec leurs cadrages respectifs. Sinon ils sont indépendants. La même œuvre proposée pour une autre fête reste une suggestion. Actualiser le fond affiché si nécessaire, sans avancer la rotation.
+- **Écarter et revoir** : mémoriser le refus dans le même périmètre. Une mise à jour ne réintroduit pas une suggestion écartée. Prévoir une liste permettant de la réexaminer et de revenir sur ce choix. Une suggestion conservée devient autonome et survit au retrait de la collection publique. Les cadrages personnels priment toujours, y compris après correction de la proposition par Charles.
 
-**Cas à vérifier.** Installation neuve, mise à jour depuis la V1.4.0 avec des albums personnels, deuxième livraison identique, sélection conservée ou écartée, même image dans plusieurs fêtes, héritage, écrans liés ou indépendants, restauration sur un autre téléphone, espace insuffisant et mise à jour interrompue.
+### Arbitrages complémentaires
+
+Préciser la priorité entre un fond hérité choisi et une suggestion propre à la fête, le sort des autres suggestions dès la première conservation ou le premier ajout personnel et la visibilité lorsque « Appliquer les suggestions » est désactivé.
+
+### Données et mises à jour
+
+- Séparer le catalogue livré, en lecture seule, des choix de chaque personne. La restauration actuelle du ZIP remplace la bibliothèque. Elle ne convient pas à l’installation des suggestions. Réutiliser les mécanismes de cadrage, d’héritage et de rotation de l’application.
+- Donner à chaque proposition un identifiant stable par association et par image, distinct de sa révision, du fichier et de l’ordre dans la liste. Une empreinte détecte les copies déjà présentes, en particulier sur le S25 de référence. Une réoptimisation ne doit pas à elle seule réinitialiser une décision. Exemple : conserver un tableau pour l’Annonciation et l’écarter pour l’Avent doit rester possible même si les deux rendus lisent le même fichier.
+- Rendre les mises à jour rejouables, sans doublons ni écrasement des choix existants. Avant de promouvoir une suggestion, vérifier que l’image est lisible et disponible dans le stockage privé. Protéger toute copie encore référencée. Retrouver dans la sauvegarde la préférence d’application, le réglage de visibilité du bandeau et les décisions. Inclure les images conservées pour les restituer même sur un autre appareil sans le catalogue. Prévoir le cas des sauvegardes antérieures au catalogue.
+
+### Vérifications à prévoir
+
+- Installation neuve hors ligne, mise à niveau depuis la V1.4.0, S25 avec les mêmes images déjà présentes. Deux mises à jour identiques, puis catalogue enrichi, corrigé et réduit. Interruption et espace insuffisant.
+- Écrans liés et indépendants, album hérité, rotation, même image dans deux fêtes, refus puis réexamen, modification de cadrage et restauration sur un autre téléphone.
+- Distinguer à l’écran une suggestion, une image conservée et un fond personnel. Vérifier la lisibilité et la disparition du bandeau sur les deux écrans. Comparer les jours où une image personnelle doit primer et ceux où une suggestion peut être appliquée.
 
 ## Recette de l’import Web
 
