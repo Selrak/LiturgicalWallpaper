@@ -1394,6 +1394,10 @@ function openFill(){
  finishRollback();closeEditorMenus(null);
  const original=M.fillColor(draft.record);
  fillSession={owner:draft,color:original,mode:'',point:null,drag:null,pixels:null};
+ $('fillPanel').classList.remove('inspecting');
+ $('fillBar').classList.remove('adjusting');
+ $('fillAdjust').setAttribute('aria-expanded','false');
+ $('fillPeek').setAttribute('aria-pressed','false');$('fillPeek').textContent='Aperçu';
  $('editor').classList.add('fillMode');
  $('fillPanel').hidden=false;$('fillOpen').setAttribute('aria-expanded','true');
  $('fillPick').focus({preventScroll:true});
@@ -1422,6 +1426,7 @@ function previewFill(color,hint){
  const t=fillSession;
  t.color=color;
  $('fillHint').textContent=hint;
+ $('fillPeek').disabled=$('fillAdjust').disabled=!color;
  $('fillHex').textContent=color||'—';
  $('fillChip').style.backgroundColor=color||'transparent';
  $('fillApply').disabled=!color||color===draft.record.fillColor;
@@ -1444,13 +1449,111 @@ async function readFillPixels(id){
   return g.getImageData(0,0,c.width,c.height);
  }finally{c.width=c.height=0;}
 }
-async function fillAction(mode){
+function setFillInspection(on){
  const t=fillSession;
- if(!t||t.drag)return;
+ if(!t||t.drag||!t.color)return;
+ t.inspect=on;
+ $('fillPanel').classList.toggle('inspecting',on);
+ $('fillPeek').textContent=on?'Reprendre':'Aperçu';
+ $('fillPeek').setAttribute('aria-pressed',String(on));
+ $('fillPeek').focus({preventScroll:true});
+ if(!on&&t.resizePending)resizeFillPicker();
+}
+$('fillPeek').onclick=()=>setFillInspection(!fillSession?.inspect);
+
+// The colour wheel edits the current preview. Only closeFill(true) changes the draft.
+function resetFillTools(t,mode){
  t.mode=mode;t.point=null;t.sampled=false;fillStage.classList.remove('overview');
  $('fillOverview').width=0;
  $('fillLens').hidden=$('fillTarget').hidden=$('fillView').hidden=$('fillOverview').hidden=true;
  $('fillChoices').hidden=true;$('fillChoices').replaceChildren();
+}
+function toggleFillAdjust(){
+ const t=fillSession;
+ if(!t?.color||t.drag||t.inspect)return;
+ const on=t.mode!=='adjust';
+ resetFillTools(t,on?'adjust':'');
+ $('fillBar').classList.toggle('adjusting',on);
+ $('fillAdjust').setAttribute('aria-expanded',String(on));
+ if(on){
+  t.before=t.color;
+  $('fillBeforeChip').style.backgroundColor=t.before;
+  $('fillBeforeHex').textContent=t.before;
+  previewFill(t.before,'');
+  resetFillAdjust();
+  $('fillWheel').focus({preventScroll:true});
+ }else{
+  previewFill(t.color,'Couleur de remplissage');
+  $('fillAdjust').focus({preventScroll:true});
+ }
+}
+function resetFillAdjust(){
+ const t=fillSession;
+ if(t?.mode!=='adjust'||t.inspect||t.drag)return;
+ t.hsv=FillModel.fromHex(t.before);
+ updateFillAdjust();
+}
+function updateFillAdjust(){
+ const hsv=fillSession.hsv,point=FillModel.wheelPoint(hsv);
+ const color=FillModel.toHex(hsv),percent=Math.round(100*hsv.v/255)+' %';
+ $('fillMarker').style.left=50*(1+point.x)+'%';
+ $('fillMarker').style.top=50*(1+point.y)+'%';
+ $('fillWheel').setAttribute('aria-valuenow',String(Math.round(hsv.h)%360));
+ $('fillWheel').setAttribute('aria-valuetext','Teinte '+(Math.round(hsv.h)%360)+'°, saturation '+Math.round(hsv.s*100)+' %');
+ $('fillLight').value=String(hsv.v);
+ $('fillLight').style.setProperty('--selected',color);
+ $('fillLight').setAttribute('aria-valuetext',percent);
+ $('fillPercent').textContent=percent;
+ $('fillLight').style.setProperty('--bright',FillModel.toHex({...hsv,v:255}));
+ $('fillAfterChip').style.backgroundColor=color;
+ $('fillAfterHex').textContent=color;
+ if(color!==fillSession.color)previewFill(color,'');
+}
+function sampleWheel(e){
+ const t=fillSession,box=$('fillWheel').getBoundingClientRect();
+ const x=2*(e.clientX-box.left)/box.width-1,y=2*(e.clientY-box.top)/box.height-1;
+ t.hsv=FillModel.wheelColor(t.hsv,x,y);updateFillAdjust();
+}
+const fillWheel=$('fillWheel');
+fillWheel.addEventListener('pointerdown',e=>{
+ const t=fillSession;
+ if(t?.mode!=='adjust'||t.inspect||t.drag||e.button!==0)return;
+ fillWheel.setPointerCapture(e.pointerId);
+ t.drag={id:e.pointerId,start:t.hsv};sampleWheel(e);
+});
+fillWheel.addEventListener('pointermove',e=>{
+ if(fillSession?.mode==='adjust'&&fillSession.drag?.id===e.pointerId)sampleWheel(e);
+});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])fillWheel.addEventListener(event,e=>{
+ const t=fillSession;
+ if(t?.mode!=='adjust'||t.drag?.id!==e.pointerId)return;
+ if(event==='pointerup')sampleWheel(e);
+ else{t.hsv=t.drag.start;updateFillAdjust();}
+ t.drag=null;
+});
+fillWheel.addEventListener('keydown',e=>{
+ const t=fillSession;
+ if(t?.mode!=='adjust'||t.inspect||t.drag)return;
+ const {h,s,v}=t.hsv,step=e.shiftKey?10:1;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight')t.hsv={h:(360+h+(e.key==='ArrowRight'?step:-step))%360,s,v};
+ else if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+  const saturation=Math.min(1,Math.max(0,s+(e.key==='ArrowUp'?step:-step)/100));
+  t.hsv={h,s:saturation,v:v||255};
+ }else return;
+ e.preventDefault();updateFillAdjust();
+});
+$('fillLight').oninput=e=>{
+ const t=fillSession;
+ if(t?.mode!=='adjust'||t.inspect||t.drag)return;
+ t.hsv={...t.hsv,v:e.target.valueAsNumber};updateFillAdjust();
+};
+$('fillAdjust').onclick=$('fillToolsBack').onclick=toggleFillAdjust;
+$('fillBefore').onclick=resetFillAdjust;
+
+async function fillAction(mode){
+ const t=fillSession;
+ if(!t||t.drag)return;
+ resetFillTools(t,mode);
  if(mode==='black'){previewFill('#000000','Noir');return;}
  previewFill(null,'Lecture de l’image…');
  try{
@@ -1496,21 +1599,22 @@ function fillProjection(){
  return {image:project(image),rect:{left:Math.max(box.left,r.left),top:Math.max(box.top,r.top),
   right:Math.min(box.right,r.left+r.w),bottom:Math.min(box.bottom,r.top+r.h)}};
 }
+function layoutFillOverview(view){
+ const {left,top,right,bottom}=M.cropRect(draft.record);
+ const w=editorImage.naturalWidth*(right-left),h=editorImage.naturalHeight*(bottom-top);
+ const area=$('fillStage').getBoundingClientRect();
+ const y=$('fillView').getBoundingClientRect().bottom+10,height=$('fillBar').getBoundingClientRect().top-y-12;
+ const scale=Math.min((area.width-22)/w,Math.max(1,height)/h);
+ view.style.width=w*scale+'px';view.style.height=h*scale+'px';view.style.top=y+(height-h*scale)/2+'px';
+ view.width=Math.max(1,Math.round(w*scale*devicePixelRatio));view.height=Math.max(1,Math.round(h*scale*devicePixelRatio));
+ view.getContext('2d').drawImage(editorImage,left*editorImage.naturalWidth,top*editorImage.naturalHeight,w,h,0,0,view.width,view.height);
+}
 function toggleFillView(){
  const t=fillSession,view=$('fillOverview');
  if(!t?.pixels||t.mode!=='pick'||t.drag)return;
  view.hidden=!view.hidden;$('fillStage').classList.toggle('overview',!view.hidden);
  $('fillView').textContent=view.hidden?'Voir tout':'Voir le cadrage';
- if(!view.hidden){
-  const {left,top,right,bottom}=M.cropRect(draft.record);
-  const w=editorImage.naturalWidth*(right-left),h=editorImage.naturalHeight*(bottom-top);
-  const area=$('fillStage').getBoundingClientRect();
-  const y=$('fillView').getBoundingClientRect().bottom+10,height=$('fillBar').getBoundingClientRect().top-y-12;
-  const scale=Math.min((area.width-22)/w,Math.max(1,height)/h);
-  view.style.width=w*scale+'px';view.style.height=h*scale+'px';view.style.top=y+(height-h*scale)/2+'px';
-  view.width=Math.max(1,Math.round(w*scale*devicePixelRatio));view.height=Math.max(1,Math.round(h*scale*devicePixelRatio));
-  view.getContext('2d').drawImage(editorImage,left*editorImage.naturalWidth,top*editorImage.naturalHeight,w,h,0,0,view.width,view.height);
- }
+ if(!view.hidden)layoutFillOverview(view);
  t.point=null;t.sampled=false;$('fillLens').hidden=$('fillTarget').hidden=true;
  previewFill(t.color,'Touchez l’image puis glissez pour affiner.');
 }
@@ -1543,11 +1647,13 @@ function positionLens(finger,point){
  lens.style.left=clamp(finger.x,62,innerWidth-62)+'px';
  lens.style.top=clamp(finger.y>145?finger.y-90:finger.y+90,62,Math.max(62,limit))+'px';
 }
-window.addEventListener('resize',()=>{
+function resizeFillPicker(){
  const t=fillSession;
  if(t?.mode!=='pick'||!t.pixels)return;
  t.drag=null;
- if(!$('fillOverview').hidden){toggleFillView();toggleFillView();return;}
+ if(t.inspect){t.resizePending=true;return;}
+ t.resizePending=false;
+ if(!$('fillOverview').hidden)layoutFillOverview($('fillOverview'));
  if(!t.point)return;
  const {image,rect}=fillProjection();
  const point={x:image.left+(t.x+.5)*image.w/t.pixels.width,y:image.top+(t.y+.5)*image.h/t.pixels.height};
@@ -1555,11 +1661,16 @@ window.addEventListener('resize',()=>{
   t.point=null;$('fillLens').hidden=$('fillTarget').hidden=true;return;
  }
  t.point=point;positionLens(t.finger,point);
-});
+}
+window.addEventListener('resize',resizeFillPicker);
 const fillStage=$('fillStage');
 fillStage.addEventListener('pointerdown',e=>{
  const t=fillSession;
  if(!t)return;
+ if(t.inspect||t.mode==='adjust'){
+  if(e.isPrimary&&e.button===0)setFillInspection(!t.inspect);
+  return;
+ }
  if(t.mode!=='pick'){closeFill();return;}
  if(!t.pixels||t.drag||e.button!==0)return;
  const {image,rect}=fillProjection(),down={x:e.clientX,y:e.clientY};
@@ -1650,7 +1761,10 @@ async function leaveEditor(){
  if(await askAction(title,text,'Abandonner','Continuer le cadrage')&&draft===owner)closeEditor();
 }
 function backInEditor(){
- if(draft&&!$('fillPanel').hidden){closeFill();return true;}
+ if(draft&&!$('fillPanel').hidden){
+  if(fillSession?.inspect)setFillInspection(false);else closeFill();
+  return true;
+ }
  if(draft&&document.querySelector('#editor .menuToggle[aria-expanded=true]')){closeEditorMenus(null);return true;}
  if(guideDraft){closeGuides();return true;}
  if(draft&&cropMode){if(!pointers.size)setCropMode(false);return true;}

@@ -250,7 +250,6 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #editor #fillBar #fillApply:disabled{opacity:.42}
 #fillPick{display:flex;gap:4px;justify-content:center;align-items:center}
 #fillPick svg{width:17px;flex-shrink:0}
-#fillSample{display:flex;align-items:center;gap:6px;margin-right:auto;font:600 13px ui-monospace,monospace}
 #fillChip,#fillChoices span{display:block;width:26px;height:26px;border-radius:50%;border:1px solid #fff;box-shadow:0 0 0 1px #0009}
 #fillActions button{flex:0 1 29%}
 #fillChoices{justify-content:center}
@@ -266,3 +265,41 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #editor #fillView{background:var(--surface)!important;color:var(--fg)}
 #fillStage.overview{background:#121416ee}
 #fillOverview{position:absolute;left:50%;transform:translateX(-50%);pointer-events:none;box-shadow:0 0 0 1px #fff9}
+
+/* Manual fill: a full-value HSV disc and a separate black-to-hue ramp. */
+#fillPeek{position:absolute;top:max(18px,env(safe-area-inset-top));right:12px;padding:8px 14px;min-height:44px;font-size:14px}
+#editor #fillPeek{background:var(--surface)!important;color:var(--fg)}
+#fillPanel.inspecting :is(#fillBar,#fillLens,#fillTarget,#fillView,#fillOverview){display:none}
+#fillPanel.inspecting #fillStage{background:transparent;cursor:pointer}
+#fillManual,#fillToolsBack,#fillBar.adjusting :is(#fillTools,#fillHint){display:none}
+#fillBar.adjusting #fillManual{display:block}
+#fillBar.adjusting #fillToolsBack{display:block;margin-right:auto}
+#editor #fillBar #fillAdjust{display:flex;align-items:center;gap:8px;justify-content:center;flex:1}
+#editor #fillBar.adjusting #fillAdjust{display:none}
+#fillSample{display:grid;gap:2px;text-align:left}
+#fillHex,#fillCompare code{font:500 12px ui-monospace,monospace}
+#fillHex{opacity:.85}
+#fillPalette{display:grid;grid-template-columns:1fr minmax(88px,29%);gap:10px;align-items:center}
+#fillWheel{
+ position:relative;justify-self:center;width:min(93%,27vh,222px);aspect-ratio:1;border-radius:50%;
+ background:radial-gradient(circle closest-side,#fff,#fff0),conic-gradient(from 90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);
+ box-shadow:0 0 0 1px #0006,0 0 0 2px #fff8;touch-action:none;cursor:crosshair;margin:10px 0
+}
+#fillWheel:focus-visible{outline:2px solid var(--accent);outline-offset:6px}
+#fillMarker{position:absolute;width:18px;height:18px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 2px #141414,0 2px 6px #0009;transform:translate(-50%,-50%);pointer-events:none}
+#fillCompare{display:grid;gap:8px;text-align:center;align-content:center}
+#editor #fillBar #fillBefore,#fillAfter{display:grid;justify-items:center;gap:3px;padding:6px 4px;font-size:13px;font-weight:600;line-height:1.2}
+#fillBeforeChip,#fillAfterChip{display:block;width:100%;height:clamp(23px,5vh,42px);border:1px solid #fff9;border-radius:8px;box-shadow:0 0 0 1px #0006}
+#fillLightLabel{display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin:6px 3px 0}
+#fillPercent{font-variant-numeric:tabular-nums}
+#editor #fillLight{appearance:none;display:block;width:100%;height:44px;background:transparent;border:0;margin:0;padding:0;touch-action:none}
+#fillLight::-webkit-slider-runnable-track{height:16px;border:1px solid #fff8;box-shadow:0 0 0 1px #0007;border-radius:12px;background:linear-gradient(to right,#000,var(--bright))}
+#fillLight::-webkit-slider-thumb{appearance:none;width:24px;height:24px;border:3px solid white;box-shadow:0 0 0 2px #111,0 2px 6px #0008;border-radius:50%;background:var(--selected);margin-top:-5px}
+@media(max-width:355px){#editor #fillBar #fillAdjust{gap:5px;padding:4px}#fillHex,#fillCompare code{font-size:11px}}
+@media(max-height:460px){
+ #fillBar.adjusting{width:min(550px,calc(100% - 20px))}
+ #fillBar.adjusting #fillManual{display:grid;grid-template-columns:1.2fr 1fr;grid-template-rows:auto auto;gap:6px;align-content:center;align-items:end}
+ #fillPalette{grid-column:1;grid-row:1/3;grid-template-columns:1fr 84px}
+ #fillWheel{width:min(88%,44vh)}
+ #fillLightLabel{align-self:end}#editor #fillLight{align-self:start}
+}

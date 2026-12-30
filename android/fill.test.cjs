@@ -87,7 +87,8 @@ function editor(){
   assert.ok(i!==-1&&j>i,start);return js.slice(i,j);
  }
  const nodes={};
- const $=id=>nodes[id]??={hidden:true,style:{},children:[],classList:{add(){},remove(){},toggle(){}},
+ const $=id=>nodes[id]??={hidden:true,style:{setProperty(name,value){this[name]=value;}},children:[],
+  setPointerCapture(){},getBoundingClientRect:()=>({left:0,top:0,width:200,height:200}),classList:{add(){},remove(){},toggle(){}},
   setAttribute(){},addEventListener(type,fn){this[type]=fn;},replaceChildren(){},focus(){}};
  const draft={record:{id:'local',x:0,y:0,z:.24,fillColor:'#102030',crop:full},
   dest:{screen:'lock',both:true},alt:{},undo:[],redo:[]};
@@ -145,4 +146,76 @@ test('a late decode never previews on a re-opened panel, failures still allow Bl
  assert.ok(c.$('fillApply').disabled);
  await c.fillAction('black');c.closeFill(true);
  assert.equal(c.draft.record.fillColor,'#000000');
+});
+
+test('the wheel round-trips existing RGB values exactly, including greys and near-black tints',()=>{
+ for(let r=0;r<256;r+=17)for(let g=0;g<256;g+=17)for(let b=0;b<256;b+=17){
+  const hex='#'+[r,g,b].map(n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();
+  assert.equal(C.toHex(C.fromHex(hex)),hex);
+ }
+ for(const color of ['#000001','#030202','#797A79','#FFFDFE','#FE01AE','#FF0203','#7F5312']){
+  assert.equal(C.toHex(C.fromHex(color)),color);
+ }
+});
+test('wheel and brightness agree at the six hues, rim, centre and both lightness extremes',()=>{
+ const black=C.fromHex('#000000');
+ for(const [n,hex] of ['#FF0000','#FFFF00','#00FF00','#00FFFF','#0000FF','#FF00FF'].entries()){
+  const p=C.wheelPoint({h:n*60,s:1});
+  assert.equal(C.toHex(C.wheelColor(black,p.x*2,p.y*2)),hex);
+ }
+ const blue=C.fromHex('#326496');
+ assert.equal(C.toHex({...blue,v:75}),'#19324B');
+ assert.equal(C.toHex(C.wheelColor(blue,0,0)),'#969696');
+ assert.equal(C.toHex({...blue,s:0,v:255}),'#FFFFFF');
+ assert.equal(C.toHex({...blue,v:0}),'#000000');
+});
+test('adjustments start at the selected colour, survive inspection, and commit as one framing action',async()=>{
+ const c=editor(),d=c.draft,$=c.$;
+ c.readFillPixels=async()=>source(80,40,()=>green);
+ c.openFill();await c.fillAction('contour');
+ $('fillAdjust').onclick();
+ assert.equal($('fillBeforeHex').textContent,'#00FF00');
+ assert.equal($('fillAfterHex').textContent,'#00FF00');
+ const light=v=>$('fillLight').oninput({target:{valueAsNumber:v}});
+ light(100);light(80);
+ assert.equal(c.preview,'#005000');
+ $('fillPeek').onclick();
+ assert.equal($('fillPeek').textContent,'Reprendre');
+ assert.ok(c.backInEditor());
+ assert.equal($('fillPeek').textContent,'Aperçu');
+ assert.equal($('fillLight').value,'80');
+ assert.equal(c.preview,'#005000');
+ $('fillBefore').onclick();assert.equal(c.preview,'#00FF00');
+ const wheel=$('fillWheel');
+ const ev=(x,y)=>({isPrimary:true,pointerId:1,button:0,clientX:x,clientY:y});
+ wheel.pointerdown(ev(200,100));wheel.pointermove(ev(100,0));
+ assert.equal(c.preview,'#8000FF');
+ wheel.pointercancel(ev(100,0));
+ assert.equal(c.preview,'#00FF00');
+ wheel.pointerdown(ev(200,100));wheel.pointerup(ev(200,100));
+ light(128);
+ $('fillStage').pointerdown(ev(10,20));
+ assert.ok(c.backInEditor());
+ assert.equal(c.preview,'#800000');
+ $('fillToolsBack').onclick();
+ assert.equal($('fillHex').textContent,'#800000');
+ assert.equal(d.undo.length,0);
+ assert.equal(d.record.fillColor,'#102030');
+ c.closeFill(true);
+ assert.equal(d.undo.length,1);
+ c.$('undo').click();assert.equal(d.record.fillColor,'#102030');
+ c.$('redo').click();assert.equal(d.record.fillColor,'#800000');
+});
+test('manual cancellation and Android Back preserve the saved colour, crop and redo history',async()=>{
+ const c=editor(),d=c.draft,previous=d.record;
+ c.openFill();await c.fillAction('black');c.closeFill(true);c.$('undo').click();
+ const saved=d.record;
+ for(const cancel of [()=>c.$('fillCancel').onclick(),()=>c.backInEditor()]){
+  c.openFill();c.$('fillAdjust').onclick();
+  c.$('fillLight').oninput({target:{valueAsNumber:0}});
+  assert.equal(c.preview,'#000000');
+  cancel();
+  assert.equal(c.preview,previous.fillColor);assert.equal(d.record,saved);
+  assert.equal(d.redo.length,1);assert.equal(d.undo.length,0);
+ }
 });

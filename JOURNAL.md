@@ -266,6 +266,16 @@ Workflow local réussi, dont 175 tests JS Android, contrôle de version dans l�
 
 Le 30 décembre 2026, Charles confirme sur le Galaxy S25 la validation des outils de remplissage de la V1.4.5 (65) : « testé, Validé ». Retour global pour la pipette et la couleur du contour.
 
+## 30 décembre 2026 — V1.4.6, ajustement manuel et aperçu du remplissage
+
+À la demande de Charles, la palette peut s’effacer pendant la recherche d’une teinte. Le bouton Aperçu laisse uniquement Reprendre sur le fond, avec le même point à la pipette et la même nuance en reprenant. Un appui sur le fond dans la roue permet aussi de voir le résultat. Pendant un prélèvement, ce geste continue de prélever. Le bouton Avant restaure la teinte proposée au départ de la roue. L’historique garde une action par couleur appliquée.
+
+**Choix de la roue.** Après une première implémentation avec les dégradés CSS et un curseur HTML, Charles a demandé quelles parties avaient été réécrites. Examen de la [documentation de iro.js](https://iro.js.org/guide.html), de son [API](https://iro.js.org/colorPicker_api.html) et du [dépôt](https://github.com/jaames/iro.js). La bibliothèque propose des outils HSV et une distribution locale (MPL-2.0, environ 9 Ko minifiée et compressée selon le projet). Choix retenu pour cette livraison : garder le rendu CSS, le curseur natif et la gestion locale des coordonnées et conversions. Le cadreur gère lui-même les états Avant/Après, le pointeur interrompu, la reprise de la pipette et les historiques. Aucun module tiers ajouté.
+
+**Mac.** Les 179 tests JavaScript Android passent, dont 14 tests du remplissage. Les nouveaux cas couvrent notamment 4 096 valeurs de la grille RVB, les tons très sombres, le noir, les gris, les couleurs pures, l’annulation du geste et la reprise avant application unique. Sur une mire locale dans Chrome, avec les fonctions du cadreur et des données Android simulées, contrôle du glissement, de la luminosité, de la comparaison, de l’inspection et de la reprise depuis la pipette en vue complète. Lors d’un redimensionnement simulé pendant l’aperçu, le marqueur a été recentré de moins d’un pixel CSS sur le même pixel source. Contrôle du panneau aux largeurs de 320, 360 et 412 pixels CSS.
+
+**Livraison locale.** Workflow commun réussi. Les tests de version contrôlent l’en-tête et À propos avec la même valeur Android. Signature vérifiée par le certificat épinglé, puis comparaison des quatre ressources app.js, fill-model.js, style.css et index.html avec le paquet. Sur le Galaxy S25, ADB confirme la mise à jour de la V1.4.5 (65) vers la V1.4.6 (66). SHA-256 installé identique à l’APK signé sur le Mac. Contrôle visuel sur l’appareil laissé à Charles.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

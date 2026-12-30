@@ -76,6 +76,7 @@
  <button id="fillView" hidden type="button">Voir tout</button>
  <div id="fillLens" hidden aria-hidden="true"><canvas id="fillZoom" width="9" height="9"></canvas></div>
  <div id="fillTarget" hidden></div>
+ <button id="fillPeek" type="button" aria-pressed="false">Aperçu</button>
  <div id="fillBar">
   <div id="fillHint" role="status">Remplissage des marges</div>
   <div id="fillTools">
@@ -84,8 +85,25 @@
    <button id="fillBlack">Noir</button>
   </div>
   <div id="fillChoices" hidden></div>
+  <div id="fillManual">
+   <div id="fillPalette">
+    <div id="fillWheel" role="slider" tabindex="0" aria-label="Teinte et saturation" aria-valuemin="0" aria-valuemax="360" aria-valuenow="0" aria-describedby="fillKeys">
+     <span id="fillMarker"></span>
+    </div>
+    <div id="fillCompare">
+     <button id="fillBefore" title="Reprendre la couleur de départ"><span id="fillBeforeChip"></span>Avant<code id="fillBeforeHex"></code></button>
+     <div id="fillAfter"><span id="fillAfterChip"></span>Après<code id="fillAfterHex"></code></div>
+    </div>
+   </div>
+   <span hidden id="fillKeys">Gauche et droite : teinte. Haut et bas : saturation. Majuscule pour un pas de dix.</span>
+   <label id="fillLightLabel" for="fillLight">Luminosité <span id="fillPercent"></span></label>
+   <input type="range" min="0" max="255" step="1" id="fillLight">
+  </div>
   <div id="fillActions">
-   <span id="fillSample"><span id="fillChip"></span><span id="fillHex"></span></span>
+   <button id="fillAdjust" aria-controls="fillManual" aria-expanded="false">
+    <span id="fillChip"></span><span id="fillSample">Ajuster<span id="fillHex"></span></span>
+   </button>
+   <button id="fillToolsBack">‹ Outils</button>
    <button id="fillCancel">Annuler</button>
    <button id="fillApply">Appliquer</button>
   </div>

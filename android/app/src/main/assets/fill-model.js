@@ -134,5 +134,32 @@
   }
   return {colors,mixed};
  }
- return {limits,colorAt,cursor,pixel,seams,contour};
+ // HSV uses degrees clockwise from red at the right of the wheel.
+ // Keep V in byte units so moving the brightness alone preserves the original RGB ratios.
+ function fromHex(hex){
+  const [r,g,b]=hex.slice(1).match(/../g).map(s=>parseInt(s,16));
+  const v=Math.max(r,g,b),delta=v-Math.min(r,g,b);
+  if(!delta)return {h:0,s:0,v};
+  const sector=v===r?(g-b)/delta:v===g?2+(b-r)/delta:4+(r-g)/delta;
+  return {h:(sector+6)%6*60,s:delta/v,v};
+ }
+ function toHex({h,s,v}){
+  const channel=offset=>{
+   const k=(offset+h/60)%6;
+   return byte(Math.round(v*(1-s*clamp(Math.min(k,4-k),0,1))));
+  };
+  return '#'+channel(5)+channel(3)+channel(1);
+ }
+ function wheelPoint({h,s}){
+  const a=h*Math.PI/180;
+  return {x:Math.cos(a)*s,y:Math.sin(a)*s};
+ }
+ function wheelColor(hsv,x,y){
+  const radius=Math.hypot(x,y);
+  const h=radius<.02?hsv.h:(Math.atan2(y,x)*180/Math.PI+360)%360;
+  // The centre deliberately snaps to grey. The rim is reachable even with a large finger.
+  const s=radius<.02?0:Math.min(radius,1);
+  return {h,s,v:hsv.v||255};
+ }
+ return {fromHex,toHex,wheelColor,wheelPoint,limits,colorAt,cursor,pixel,seams,contour};
 });

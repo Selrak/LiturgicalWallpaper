@@ -2,6 +2,12 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.4.6 — 30 décembre 2026 (développement)
+
+- **Ajuster** ouvre une roue de teinte et de saturation avec curseur de luminosité et comparaison Avant / Après. Toucher Avant reprend la teinte de départ.
+- **Aperçu** masque les outils pour examiner le résultat. Toucher le fond ou Reprendre permet de poursuivre au même point, y compris avec la pipette.
+- Appliquer conserve les ajustements en une seule étape annulable.
+
 ## V1.4.5 — 30 décembre 2026 (développement)
 
 - Dans le cadreur, la pastille près de la coche ouvre la couleur des marges. Pipette avec loupe et vue d’ensemble, proposition d’après le contour rogné et retour au noir.
