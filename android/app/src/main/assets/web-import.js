@@ -51,8 +51,11 @@ window.onWebImage=payload=>{
 };
 // Android can return the result before or after onResume applies the real-day plan.
 // Retain the staged file and its original destination until that operation finishes.
-window.resumeWebImage=()=>{
+window.resumeWebImage=async()=>{
  if(!webImage||busy)return;
+ if($('choice').open){
+  $('choice').addEventListener('close',window.resumeWebImage,{once:true});return;
+ }
  const req=webRequest,p=webImage;
  webImage=null;webRequest=null;
  const sources=[];
@@ -63,7 +66,9 @@ window.resumeWebImage=()=>{
  if(p.image)sources.push({kind:'image',url:p.image});
  if(req.keepSource===false||p.keep===false)sources.length=0;
  if(req.dest.shared&&draft){
-  if(!confirm('Quitter le cadrage actuel et ses repères non enregistrés pour cadrer le partage ?')){
+  const owner=draft;
+  const accepted=await askAction('Cadrer l’image partagée ?','Le cadrage actuel et les repères non enregistrés seront perdus.','Abandonner et ouvrir le partage','Garder le cadrage actuel');
+  if(!accepted||draft!==owner){
    Native.discardImage(p.id);Native.fullscreen(true);return;
   }
   closeEditor();
@@ -151,21 +156,24 @@ $('webOrigin').onclick=()=>{
  const url=links.find(l=>l.kind==='image')?.url;
  if(url){
   for(const [name,tineye] of [['TinEye · par adresse',true],['Google Lens · par adresse',false]]){
-   actions.push([name,()=>{
-    if(confirm('Transmettre cette adresse à '+(tineye?'TinEye':'Google Lens')+' pour retrouver l’image ?\n'+url))
+   actions.push([name,async()=>{
+    const service=tineye?'TinEye':'Google Lens';
+    if(await askAction('Envoyer le lien à '+service+' ?','Pour rechercher cette image, '+service+' recevra son adresse.\n\n'+url,'Envoyer le lien'))
      startBrowser({dest},(tineye?'https://tineye.com/search?url=':'https://lens.google.com/uploadbyurl?url=')+encodeURIComponent(url));
    }]);
   }
  }
  for(const lens of Native.hasLens()?[true,false]:[false]){
   const label=lens?'Google Lens · application externe':'Envoyer une copie à une autre application…';
-  actions.push([label,()=>{
+  actions.push([label,async()=>{
    const to=lens?'Google Lens':'l’application choisie';
-   if(confirm('Envoyer cette image à '+to+' ?'))Native.searchCopy(p.id,lens);
+   if(await askAction('Envoyer une copie de l’image ?','Une copie sera transmise à '+to+' pour la recherche.','Envoyer la copie'))Native.searchCopy(p.id,lens);
   }]);
  }
- if(links.length)actions.push(['Retirer les liens de cette image',()=>{
-  if(!confirm('Oublier les sources de cette entrée ?'))return;
+ if(links.length)actions.push(['Retirer les liens de cette image',async()=>{
+  const owner=menu;
+  const accepted=await askAction('Retirer les liens de cette image ?','Les liens enregistrés pour cette image dans cet album seront effacés. L’image et son cadrage seront conservés.','Retirer les liens');
+  if(!accepted||menu!==owner)return;
   albumCommit(M.updatePhoto(state,menu.screen,menu.slot,p.pid,{...p,sources:[]}),'Liens retirés.');
  }]);
  webPrompt('Source de l’image',links.map(s=>s.url).join('\n')+(url?'':'\nRecherche par fichier depuis la copie de l’album.'),actions);

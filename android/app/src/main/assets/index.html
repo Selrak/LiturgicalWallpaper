@@ -98,7 +98,11 @@
  <button id="webClose" class="secondary">Annuler</button>
 </dialog>
 <div id="picker" hidden role="dialog" aria-modal="true"><div class="dialog"><h2>Choisir une image</h2><button data-picker="gallery">Galerie Samsung</button><button data-picker="photo">Photos Android</button><button data-picker="files">Fichiers</button><button id="webPick">Rechercher sur le Web ou coller un lien</button><button id="cancelPicker">Annuler</button></div></div>
-<div id="choice" hidden role="dialog" aria-modal="true" aria-labelledby="choiceTitle"><div class="dialog"><h2 id="choiceTitle"></h2><p id="choiceText" class="note"></p><div id="choiceButtons"></div></div></div>
+<dialog id="choice" class="dialog" aria-labelledby="choiceTitle" aria-describedby="choiceText">
+ <h2 id="choiceTitle"></h2>
+ <p id="choiceText" class="note"></p>
+ <div id="choiceButtons"></div>
+</dialog>
 <div id="albumScreen" hidden role="dialog" aria-modal="true" aria-labelledby="albumTitle">
 <header class="heading"><h1 id="albumTitle">Album</h1><button id="albumClose" class="secondary">Retour</button></header>
 <main><section><p id="albumTarget"></p>

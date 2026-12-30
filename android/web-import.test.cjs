@@ -101,7 +101,7 @@ test('a share opens immediately over the active album, preselects it and respect
  }
  assert.doesNotMatch(readFileSync(dir+'index.html','utf8'),/webQuality/);
 });
-test('an image over any active panel leaves existing drafts intact when cancelled',()=>{
+test('an image over any active panel leaves existing drafts intact when cancelled',async()=>{
  const nodes={};
  const $=id=>id==='webBoth'?nodes[id]:nodes[id]??={dataset:{},
   replaceChildren(...items){this.firstElementChild=items[0];this.value=items[0]?.value;},
@@ -110,7 +110,7 @@ test('an image over any active panel leaves existing drafts intact when cancelle
  const original={dest:{slot,screen:'home'},undo:[1]};
  const discarded=[];
  const ctx={window:{},$,ready:true,busy:false,storageBusy:false,menu:null,draft:original,pending:null,
-  picker:{},choiceEnd(){throw Error('existing dialog closed');},confirm:()=>false,Native:{
+  picker:{},choiceEnd(){throw Error('existing dialog closed');},askAction:()=>false,Native:{
    shareReady(){},shareInfo:()=> 'image',shareLink:()=>'',acceptShare(){},discardImage:id=>discarded.push(id),fullscreen(){}},
   document:{querySelector(){throw Error('screen filtered');},createElement:()=>({})},
   Option:function(name,value){this.value=value;},all:[],state:{},M:{linked:()=>true,isNew:()=>false},
@@ -121,6 +121,7 @@ test('an image over any active panel leaves existing drafts intact when cancelle
  assert.equal($('webSlot').value,slot);
  $('webButtons').firstElementChild.onclick();
  ctx.window.onWebImage(JSON.stringify({id:photo.id}));
+ await Promise.resolve();
  assert.equal(ctx.draft,original);
  assert.deepEqual(ctx.draft.undo,[1]);
  assert.deepEqual(discarded,[photo.id]);
@@ -144,14 +145,14 @@ test('album source stays visible and requires exactly one selected image',()=>{
  }
 });
 
-test('a local file is sent only through a named action and an external app still needs confirmation',()=>{
+test('a local file is sent only through a named action and an external app still needs confirmation',async()=>{
  const code=readFileSync(dir+'web-import.js','utf8');
  const origin={},calls=[];
  const ctx={$:()=>origin,Native:{hasLens:()=>true,searchCopy:(...args)=>calls.push(args),shareReady(){}},
-  menu:{screen:'lock',slot},albumSelection:new Set(['entry']),state:{},busy:false,confirm:()=>false,
+  menu:{screen:'lock',slot},albumSelection:new Set(['entry']),state:{},busy:false,askAction:()=>false,
   M:{album:()=>({photos:[{pid:'entry',id:photo.id}]}),provenanceLinks:()=>({})}};
  runInNewContext(code.slice(code.indexOf("$('webOrigin').onclick="),code.indexOf('Native.shareReady();')),{
-  ...ctx,startBrowser:r=>ctx.startBrowser(r),confirm:()=>ctx.confirm(),webPrompt:(t,h,actions)=>{ctx.actions=actions;}});
+  ...ctx,startBrowser:r=>ctx.startBrowser(r),askAction:()=>ctx.askAction(),webPrompt:(t,h,actions)=>{ctx.actions=actions;}});
  origin.onclick();
  assert.equal(ctx.actions.length,4);
  assert.equal(ctx.actions[0][0],'Envoyer l’image à Google Lens');
@@ -166,11 +167,11 @@ test('a local file is sent only through a named action and an external app still
  assert.equal(internal[1].dest.slot,slot);
  assert.equal(internal[1].dest.screen,'lock');
  ctx.actions.splice(0,2);
- ctx.actions[0][1]();
+ await ctx.actions[0][1]();
  assert.equal(calls.length,0);
- ctx.confirm=()=>true;
- ctx.actions[0][1]();
- ctx.actions[1][1]();
+ ctx.askAction=()=>true;
+ await ctx.actions[0][1]();
+ await ctx.actions[1][1]();
  assert.deepEqual(calls,[[photo.id,true],[photo.id,false]]);
 });
 test('a new shared destination offers both screens and drops that option for an existing album',()=>{

@@ -2,6 +2,11 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.4.3 — 30 décembre 2026 (développement)
+
+- Les confirmations des albums et du cadrage reprennent le thème de l’application. Les boutons nomment l’action. Retour annule la décision et préserve la sélection ou le cadrage en cours.
+- Les suppressions indiquent le nombre d’images et les écrans concernés. Les demandes de recherche externe précisent si elles transmettent une adresse ou une copie de l’image.
+
 ## V1.4.2 — 30 décembre 2026 (développement)
 
 - Quand une seule image reste active dans la rotation, l’album, les aperçus et les fonds utilisent cette image, même si l’ancien choix fixe est masqué.

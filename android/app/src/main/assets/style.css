@@ -172,7 +172,7 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 
 /* V0.14 linked albums: chain between the previews, choice dialog, editor screen switch. */
 .previews{position:relative}.linkChain{position:absolute;left:50%;top:132px;transform:translate(-50%,-50%);width:30px;height:30px;padding:4px;border-radius:50%;background:var(--surface);border:1px solid var(--border);color:var(--fg);z-index:2;pointer-events:none}.linkChain svg{width:100%;height:100%;display:block}.linkChain.inherited{opacity:.4}
-#choice{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:31;padding:20px}#choice h2{margin-top:0}
+
 .editorLink{position:absolute;left:16px;right:16px;top:calc(max(22px,env(safe-area-inset-top)) + 50px);display:flex;flex-direction:column;align-items:stretch;gap:6px;pointer-events:none}.editorScreens{display:flex;gap:5px}.editorLink button{pointer-events:auto;background:var(--editor);color:var(--editorInk);border:1px solid var(--accent);backdrop-filter:blur(8px);padding:9px 10px;font-size:13px;flex:1;margin:0}.editorLink button.active{background:var(--accent);color:var(--ink);font-weight:700}
 #editorMessage{bottom:calc(max(24px,env(safe-area-inset-bottom)) + 120px)}
 /* Editor: themed drop-down menus, every control semi-transparent so the framing stays visible. */
@@ -216,17 +216,16 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #editor #magnet[aria-pressed=false]{opacity:.66}
 #editor.cropMode .editorMenu,#editor.cropMode #editorLink,#editor.cropMode #validate{display:none!important}
 
-#webDialog{color:var(--fg);max-height:88vh;overflow:auto;overflow-wrap:anywhere}
-#webDialog::backdrop{background:#000b}
-#webDialog h2{margin-top:0}
+#choice,#webDialog{color:var(--fg);max-height:88vh;overflow:auto;overflow-wrap:anywhere}
+#choice::backdrop,#webDialog::backdrop{background:#000b}
+#choice h2,#webDialog h2{margin-top:0}
 #webDialog input,#webDialog select{width:100%;margin:5px 0 12px;font-size:15px}
 #webDialog label{display:block}
 #webButtons button{text-align:left;overflow-wrap:anywhere}
 #albumActions #webOrigin,#albumScreen #webOrigin{grid-column:1/-1}
 #picker .dialog{max-height:90vh;overflow:auto}
 
-#choice .dialog{max-height:88dvh;overflow:auto;overflow-wrap:anywhere}
-#choiceText{white-space:pre-line}
+#choiceText{white-space:pre-line;line-height:1.45}
 #webDialog .note{white-space:pre-line}
 #webDialog #webProvenance{display:flex;align-items:center;margin-bottom:12px}
 #webDialog #webProvenance[hidden]{display:none}

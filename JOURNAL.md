@@ -238,6 +238,12 @@ Le 30 décembre 2026, Charles confirme sur le Galaxy S25 en V1.4.2 que le défau
 
 **Masquage de la dernière image et réactivation — Galaxy S25, 30 décembre 2026, V1.4.2 (62).** Charles valide les cinq étapes dans l’album lié en rotation quotidienne. Après masquage de B, A et B portent l’œil barré, aucune image ne porte « En cours » et l’album signale son inactivité. Les deux aperçus affichent l’avertissement. Pendant l’essai d’une minute, Charles observe le PIP. Après l’arrêt de l’essai et la réactivation de B seule, l’avertissement disparaît, A reste masquée et B retrouve la mention « En cours ». Les deux grands aperçus montrent B.
 
+## 30 décembre 2026 — V1.4.3, confirmations des albums et du cadrage
+
+Charles a choisi de passer des recettes aux dialogues intégrés à l’application. La vérification des deux cadrages indépendants d’un album lié reste ouverte. La V1.4.3 (63) utilise une fenêtre modale HTML pour lier ou délier les albums, en retirer des images, effacer les repères et quitter un cadrage modifié. Elle couvre aussi le remplacement d’un brouillon par un partage, le retrait des liens et la transmission d’une copie ou d’une adresse depuis un album. Les fichiers d’origine sont conservés au retrait. Le bouton de poursuite du cadrage reçoit le focus. Retour annule la question au premier plan.
+
+Sur le Mac, le workflow local a réussi, dont 154 tests JS Android et les contrôles de version dans l’en-tête et À propos. Dans Chrome avec une fenêtre de 360 × 720, vérification du dialogue réel isolé avec sa feuille de style : focus sur « Continuer le cadrage », isolation du contenu sous-jacent, annulation et retour du focus, lien long et validation explicite. Signature vérifiée avec le certificat épinglé, puis comparaison des quatre ressources d’interface avec celles de l’APK. Mise à jour ADB du Galaxy S25 de la V1.4.2 (62) vers la V1.4.3 (63) réussie. Android confirme la version et le SHA-256 du paquet est identique à celui du Mac. Vérification visuelle sur le S25 laissée à Charles.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

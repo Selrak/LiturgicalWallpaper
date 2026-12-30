@@ -664,14 +664,32 @@ function refreshAlbumState(){
 }
 const screenWord={home:'d’accueil',lock:'de verrouillage'},otherScreen=t=>t==='lock'?'home':'lock';
 let choiceEnd=null;
-// Generic choice dialog: resolves with the chosen value, or null for Annuler.
-function choose(title,text,options){
+// Android reads the immediate Boolean from onSystemBack. Only the decision is asynchronous.
+function choose(title,text,options,cancelLabel='Annuler'){
+ if(choiceEnd)return Promise.resolve(null);
+ const dialog=$('choice');
  return new Promise(done=>{
-  $('choiceTitle').textContent=title;$('choiceText').textContent=text;$('choiceText').hidden=!text;
-  const end=v=>{choiceEnd=null;$('choice').hidden=true;done(v);};choiceEnd=end;
-  $('choiceButtons').replaceChildren(...options.map(([value,label])=>{const b=document.createElement('button');b.textContent=label;b.addEventListener('click',()=>end(value));return b;}),Object.assign(document.createElement('button'),{textContent:'Annuler',className:'secondary',onclick:()=>end(null)}));
-  $('choice').hidden=false;
+  $('choiceTitle').textContent=title;
+  $('choiceText').textContent=text;
+  $('choiceText').hidden=!text;
+  const end=value=>{
+   if(choiceEnd!==end)return;
+   choiceEnd=null;dialog.close();done(value);
+  };
+  const button=(value,label)=>{
+   const b=document.createElement('button');
+   b.textContent=label;b.onclick=()=>end(value);return b;
+  };
+  const cancel=button(null,cancelLabel);
+  cancel.className='secondary';cancel.autofocus=true;
+  $('choiceButtons').replaceChildren(cancel,...options.map(([value,label])=>button(value,label)));
+  dialog.oncancel=e=>{e.preventDefault();end(null);};
+  choiceEnd=end;
+  dialog.showModal();
  });
+}
+function askAction(title,text,action,cancelLabel){
+ return choose(title,text,[[true,action]],cancelLabel);
 }
 const modeWords={fixed:'fixe',occurrence:'à chaque occurrence',daily:'quotidienne'};
 function rotationWords(screen,slot){
@@ -693,7 +711,8 @@ async function toggleLink(on){
  if(on){
   let primary=d.screen;
   if(!M.album(state,o,slot)){
-   if(!confirm('Lier cet album aux deux écrans ? L’écran '+screenWord[o]+' affichera aussi cet album, au lieu de '+inheritedWords(o,slot)+'.')){renderAlbum();return;}
+   const accepted=await askAction('Lier cet album aux deux écrans ?','Sur l’écran '+screenWord[o]+', cet album remplacera '+inheritedWords(o,slot)+'.','Lier les écrans');
+   if(!accepted||menu!==d){renderAlbum();return;}
   }else{
    const rl=M.rotates(M.album(state,'lock',slot)),rh=M.rotates(M.album(state,'home',slot));
    if(rl&&rh){
@@ -701,7 +720,8 @@ async function toggleLink(on){
     if(!primary||menu!==d){renderAlbum();return;}
    }else{
     primary=rh&&!rl?'home':rl&&!rh?'lock':d.screen;
-    if(!confirm('Lier ces albums les réunit en un seul : aucune image n’est perdue. Les réglages de rotation de l’écran '+screenWord[primary]+' sont conservés.')){renderAlbum();return;}
+    const accepted=await askAction('Réunir les deux albums ?','Les deux écrans partageront toutes les images. La rotation de l’écran '+screenWord[primary]+' sera conservée.','Réunir les albums');
+    if(!accepted||menu!==d){renderAlbum();return;}
    }
   }
   next=M.link(state,slot,primary);rot=M.linkRotation(rotation,slot,primary);
@@ -741,14 +761,24 @@ $('albumFixed').addEventListener('click',()=>{
  const d=menu;if(!d||albumSelection.size!==1)return;
  try{albumCommit(M.configure(state,d.screen,d.slot,{fixed:[...albumSelection][0]}),'Image fixe choisie.');}catch(e){$('albumStatus').textContent=e.message;}
 });
-$('albumRemove').addEventListener('click',()=>{
+function askRemoval(screen,slot,count,total){
+ const all=count===total,linked=M.linked(state,slot),source=slot!==slotKey()||!slot.startsWith('day:');
+ const quantity=count===1?'1 image':count+' images';
+ const title=all?'Supprimer l’album et '+(count===1?'son image':'ses '+quantity)+' ?':'Retirer '+quantity+' de l’album ?';
+ const details=[linked?'Cette action concerne l’accueil et le verrouillage.':'Cette action concerne l’écran '+screenWord[screen]+'.'];
+ if(source)details.push('Ce changement s’applique aussi aux célébrations qui utilisent « '+slotName(slot)+' » comme fond de repli.');
+ if(all)details.push('Le fond de repli, le PIP ou le fond personnel prendra le relais.');
+ details.push('Les fichiers d’origine sont conservés.');
+ return askAction(title,details.join('\n\n'),all?'Supprimer l’album':'Retirer '+quantity);
+}
+$('albumRemove').addEventListener('click',async()=>{
  const d=menu,album=d&&M.album(state,d.screen,d.slot);if(!album||!albumSelection.size)return;
- const every=albumSelection.size>=album.photos.length;
- const shared=d.slot!==slotKey()?' Les autres célébrations utilisant ce fond de repli seront aussi affectées.':'';
- const both=M.linked(state,d.slot);
- if(!confirm((every?'Supprimer toutes les images ? L’album sera supprimé'+(both?' des deux écrans':'')+' et le fond de repli, le PIP ou le fond personnel sera utilisé.':'Supprimer '+albumSelection.size+' image'+(albumSelection.size>1?'s':'')+' de l’album'+(both?' (sur les deux écrans)':'')+' ?')+shared+' Les fichiers d’origine dans la Galerie, s’ils existent, sont conservés.'))return;
- const plural=albumSelection.size>1?'s':'',next=M.removePhotos(state,d.screen,d.slot,[...albumSelection]);albumSelection=new Set();
- albumCommit(next,'Image'+plural+' supprimée'+plural+'. Fichiers d’origine conservés.');
+ const ids=[...albumSelection];
+ const accepted=await askRemoval(d.screen,d.slot,ids.length,album.photos.length);
+ if(!accepted||menu!==d)return;
+ const next=M.removePhotos(state,d.screen,d.slot,ids);
+ const message=ids.length===1?'Image retirée.':ids.length+' images retirées.';
+ if(albumCommit(next,message+' Fichiers d’origine conservés.'))setAlbumMulti(false);
 });
 const albumGrid=$('albumGrid');
 function albumIndexAt(x,y){
@@ -957,7 +987,13 @@ $('guideVisible').addEventListener('change',e=>{
 $('guideUndo').addEventListener('click',()=>guideTravel('undo'));
 $('guideRedo').addEventListener('click',()=>guideTravel('redo'));
 $('guideDelete').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&!guideDrag&&guideSelected>=0){const id=guideSelectionId;guideEdit(guideHistory.current.filter((_,i)=>i!==guideSelected),-1,guideHistory.ids.filter(x=>x!==id));guideSelectionId=id;}});
-$('guideClear').addEventListener('click',()=>{if(guideDraft&&!guideLoading&&!guideDrag&&confirm('Effacer tous les repères de cet écran ?')){const id=guideSelectionId;guideEdit([],-1,[]);guideSelectionId=id;}});
+$('guideClear').addEventListener('click',async()=>{
+ if(!guideDraft||guideLoading||guideDrag||!guideHistory.current.length)return;
+ const owner=guideDraft;
+ const accepted=await askAction('Effacer tous les repères ?','Les repères de l’écran '+screenWord[draft.dest.screen]+' seront effacés. Le bouton Annuler permet de les rétablir avant validation.','Effacer les repères');
+ if(!accepted||guideDraft!==owner)return;
+ const id=guideSelectionId;guideEdit([],-1,[]);guideSelectionId=id;
+});
 $('guideSave').addEventListener('click',()=>{
  if(!draft||!guideDraft||guideLoading||guideDrag)return;
  const screen=draft.dest.screen,next={...guides,[screen]:G.profile({visible:guides[screen].visible,regions:guideHistory.current})};
@@ -1174,11 +1210,10 @@ window.onNativeError=e=>{
  if(draft){$('editorMessage').textContent='Erreur : '+e;Native.fullscreen(true);}else status('Erreur : '+e);Native.syncPersonal();
 };
 window.onNativeApplied=s=>{applying=false;applyingTrial=false;setBusy(false);status(s);refreshTrial();Native.syncPersonal();if(queuedPlan){queuedPlan=false;applyEffective(!!menu);}};
-function remove(screen,slot=slotKey()){
+async function remove(screen,slot=slotKey()){
  const a=busy?null:M.album(state,screen,slot);if(!a)return;
- const n=a.photos.length,what=n>1?'cet album ('+n+' images)':'cette image',both=M.linked(state,slot)?' des deux écrans':'';
- const prompt=(slot===slotKey()?'Supprimer '+what+both+' ? Le fond de repli, le PIP ou le fond personnel sera utilisé.':'Supprimer l’album source « '+slotName(slot)+' »'+both+' ? Les autres célébrations utilisant ce fond de repli seront aussi affectées.')+' Les fichiers d’origine dans la Galerie, s’ils existent, sont conservés.';
- if(confirm(prompt)&&commit(M.remove(state,screen,slot))){renderPreviews();status('Album supprimé. Fichiers d’origine conservés.');applyEffective();}
+ if(!await askRemoval(screen,slot,a.photos.length,a.photos.length))return;
+ if(commit(M.remove(state,screen,slot))){renderPreviews();status('Album supprimé. Fichiers d’origine conservés.');applyEffective();}
 }
 // Browsing never sends the displayed selection to Android without an explicit trial.
 let trialActive=false,applyingTrial=false,trialTimer=0,todayKey='';
@@ -1385,14 +1420,22 @@ for(const evt of ['pointercancel','lostpointercapture'])canvas.addEventListener(
  }else resetFrameGesture();
 });
 $('editor').addEventListener('click',e=>{if(pointers.size&&e.target!==canvas){e.stopImmediatePropagation();e.preventDefault();}},true);
+async function leaveEditor(){
+ const owner=draft;
+ if(!editorDirty()){closeEditor();return;}
+ const existing=draft.dest.pid&&!draft.fresh;
+ const title=existing?'Abandonner le cadrage ?':'Quitter sans ajouter l’image ?';
+ const text=existing?'Les modifications apportées depuis la dernière validation seront perdues.':'Cette image et son cadrage ne seront pas ajoutés.';
+ if(await askAction(title,text,'Abandonner','Continuer le cadrage')&&draft===owner)closeEditor();
+}
 function backInEditor(){
  if(draft&&document.querySelector('#editor .menuToggle[aria-expanded=true]')){closeEditorMenus(null);return true;}
  if(guideDraft){closeGuides();return true;}
  if(draft&&cropMode){if(!pointers.size)setCropMode(false);return true;}
- if(draft){if(!editorDirty()||confirm(draft.dest.pid&&!draft.fresh?'Quitter l’éditeur sans enregistrer le cadrage ?':'Quitter sans ajouter l’image choisie ?'))closeEditor();return true;}
+ if(draft){leaveEditor();return true;}
  return false;
 }
-window.onSystemBack=()=>{if($('webDialog').open){$('webDialog').close();return true;}if(importWork||storageBusy)return true;if(draft?.dest.shared)return backInEditor();if(!$('storageScreen').hidden){closeStorage();return true;}if(!$('aboutScreen').hidden){closeAbout();return true;}if(choiceEnd){choiceEnd(null);return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('notificationScreen').hidden){closeNotification();return true;}if(!$('captionScreen').hidden){closeCaption();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(backInEditor())return true;if(menu&&albumMulti){setAlbumMulti(false);return true;}if(menu){closeAlbum();return true;}return false;};
+window.onSystemBack=()=>{if($('webDialog').open){$('webDialog').close();return true;}if(choiceEnd){choiceEnd(null);return true;}if(importWork||storageBusy)return true;if(draft?.dest.shared)return backInEditor();if(!$('storageScreen').hidden){closeStorage();return true;}if(!$('aboutScreen').hidden){closeAbout();return true;}if(calendarOpen()){closeCalendar();return true;}if(!$('notificationScreen').hidden){closeNotification();return true;}if(!$('captionScreen').hidden){closeCaption();return true;}if(!$('preferencesDialog').hidden){$('preferencesDialog').hidden=true;return true;}if(picker){closePicker();return true;}if(backInEditor())return true;if(menu&&albumMulti){setAlbumMulti(false);return true;}if(menu){closeAlbum();return true;}return false;};
 // Stateful native settings are independent of the wallpaper library and its Use switches.
 let notificationConfig={enabled:false,importance:2,reminder:0,iconMode:"disc",emptyCross:false};
 function notificationPayload(){
