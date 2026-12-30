@@ -72,13 +72,35 @@ Ajouter un bouton flottant avec échantillon et palette compacte. Réutiliser le
 
 ## Images liturgiques préinstallées — suggestions
 
-**Décisions de Charles, à implémenter.** Fournir par défaut avec chaque version publique la collection liturgique du S25 de référence, avec ses associations, les cadrages de chaque écran et les règles de rotation des albums. Partir d’un instantané pris pour la livraison. Le contenu des téléphones des destinataires ne remonte jamais vers le dépôt.
+**Décisions de Charles, à implémenter.** Fournir par défaut avec chaque version publique les images liturgiques du S25 que Charles a autorisées à diffuser, avec ses associations, les cadrages de chaque écran et les règles de rotation des albums. Partir d’un instantané pris pour la livraison. Le contenu des téléphones des destinataires ne remonte jamais vers le dépôt.
 
 ### Préparer une version
 
-- Sur le S25 de Charles, utiliser Préférences → Exporter une sauvegarde avant de préparer la version sur le Mac. Reprendre à chaque livraison la collection liturgique complète à cette date, sous réserve de la revue de diffusion.
+- Sur le S25 de Charles, utiliser Préférences → Exporter une sauvegarde avant de préparer la version sur le Mac. À chaque livraison, extraire de l’export privé les seules images autorisées à cette date, sous réserve de la revue de diffusion. Recalculer après filtrage les références et l’ordre des albums du catalogue. Si le choix fixe désigne une image exclue, le signaler à Charles dans le contrôle de livraison pour qu’il choisisse un autre fond. Ne rien modifier sur son S25.
 - Générer un catalogue public à part. Faire valider les droits de redistribution, les crédits et les exceptions éventuelles avant publication. Une image livrée dans l’APK est récupérable. Exclure l’archive de travail, les fonds personnels Android, les captures de repérage, les métadonnées privées, les liens bruts, les préférences et la progression des rotations. Conserver les attributions et mentions de licence nécessaires.
 - Viser une installation autonome hors ligne. Mesurer sur le premier export le poids réel de l’APK, la place occupée après installation et le volume d’une mise à jour. Signaler les limites éventuelles avant de décider d’une livraison séparée.
+
+### Sur le téléphone de Charles : préparer les images à proposer
+
+**Décisions de Charles, à implémenter.** Réserver la question de diffusion et le pictogramme privé à Charles. Les installations ordinaires ne contribuent jamais au catalogue.
+
+- **Collection de départ.** À l’initialisation sur le S25 de référence, considérer toutes les images déjà présentes dans les albums liturgiques comme autorisées par Charles. Aucune exclusion initiale et aucun questionnaire rétroactif. Distinguer une première initialisation d’une mise à jour ou d’une restauration : ne jamais transformer un « Non » enregistré en « Oui ».
+- **Nouvel ajout.** Lors de la validation, montrer la vignette et demander **« Proposer cette image dans les prochaines versions publiques ? »** avec « Oui » et « Non ». Même parcours depuis la Galerie, les fichiers, le Web ou le partage Android. Pour dix nouvelles images, poser dix questions successives, chacune avec la bonne vignette. Ne jamais reporter la réponse précédente sur le reste du lot. Une annulation ou un échec ne doit pas laisser de décision sans image associée.
+- **Oui** : retenir l’image et ses associations pour le prochain catalogue. **Non** : la garder pour l’usage normal de Charles et l’exclure de toute diffusion future. Le refus vaut pour tous les albums et les deux écrans, y compris si l’image est réutilisée pour une autre fête. Un « Non » ne masque pas l’image dans la rotation de Charles. Le choix de diffusion de Charles est global pour l’image. Le choix du destinataire de conserver une suggestion reste local à l’album.
+- **Recadrage** : conserver le choix sans nouvelle question. Pour « Oui », reprendre automatiquement les derniers cadrages validés, rognages et couleurs de remplissage de chaque écran dans la prochaine version. Pour « Non », les modifications restent privées. Un recadrage ne crée pas une nouvelle proposition. Remplacer l’œuvre par une autre déclenche la question pour la nouvelle image.
+- **Repère privé dans l’album** : une petite icône « anonyme » sur la vignette des images non destinées à la diffusion. Utiliser le pictogramme existant [user-secret, Font Awesome Free 6.7.2, Solid](https://raw.githubusercontent.com/FortAwesome/Font-Awesome/6.7.2/svgs/solid/user-secret.svg) de Fonticons, Inc. (chapeau, lunettes noires, col relevé). Conserver le crédit et la [licence CC BY 4.0 du SVG](https://github.com/FortAwesome/Font-Awesome/blob/6.7.2/LICENSE.txt) dans les mentions de l’application. Libellé accessible : « Exclue des suggestions publiques ». Ce repère est propre à l’interface de Charles, jamais incrusté dans l’image ou dans le fond Android.
+
+**Pistes techniques.** Distinguer l’identité de l’image, son fichier (`id`) et son entrée d’album (`pid`). Une réoptimisation peut changer les octets et un remplacement peut réutiliser le même `pid`. Conserver le choix lors d’une restauration privée. Prévoir un moyen de corriger la réponse depuis l’album et traiter séparément les imports interrompus ou indécis après l’initialisation. Le rôle d’auteur ne doit pas se transmettre en partageant une sauvegarde.
+
+**Contrôle de diffusion.** Exclure les refus avant la copie des fichiers. Contrôler le manifeste, les deux cadrages, les doublons, les miniatures, les liens et l’APK final. Une image refusée utilisée dans deux fêtes ne doit réapparaître dans aucune des deux. Une image anciennement publiée reste récupérable dans les versions déjà distribuées.
+
+### Tester comme un autre utilisateur
+
+**Méthode proposée, à réaliser avec le catalogue.** Installer sur le S25, à côté de la version de Charles, un APK local « Fond liturgique · Test » avec un [identifiant Android distinct](https://developer.android.com/build/build-variants) et une icône facile à distinguer. Partir d’une bibliothèque vide, avec le même catalogue filtré et le même parcours que dans l’application publique. Ne pas importer la sauvegarde de Charles ni activer son rôle. Seule l’installation de test est à réinitialiser pour recommencer.
+
+1. Préparer un catalogue A avec plusieurs suggestions, une image témoin fictive refusée pour deux fêtes et un lot de dix nouvelles images. Vérifier les dix choix, le pictogramme privé et l’absence du témoin dans les fichiers livrés. Installer l’APK de test hors ligne. Contrôler les réglages par défaut, les bandeaux et l’absence de question de diffusion lors d’un import personnel.
+2. Conserver une suggestion, en écarter une autre, recadrer une image et ajouter une image personnelle. Côté Charles, recadrer une proposition non personnalisée par le destinataire et une autre qu’il a déjà personnalisée, sans nouvelle question. Installer la version B **par-dessus A** : le nouveau cadrage doit apparaître sur la première, le cadrage personnel rester sur la seconde. Contrôler la conservation des décisions, l’absence de doublons et l’absence d’annonce.
+3. Les bibliothèques sont séparées, mais les fonds d’accueil et de verrouillage Android sont communs aux deux applications dans le même profil. Prévoir un premier essai limité aux aperçus et aux albums, sans écritures automatiques de fonds. Pour vérifier le comportement public complet, utiliser de préférence un second téléphone afin d’éviter la concurrence entre les deux automatismes.
 
 ### Réglages des suggestions
 
