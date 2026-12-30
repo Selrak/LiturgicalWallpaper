@@ -1,6 +1,6 @@
 # Fond liturgique — architecture et choix techniques
 
-Ce document décrit l'architecture **effectivement implémentée** de Fond liturgique et les invariants à conserver lorsqu'on la fait évoluer. État de référence : développement V1.4.0 (versionCode 60). Il n'est ni un catalogue d'API ni un historique des versions.
+Ce document décrit l'architecture **effectivement implémentée** de Fond liturgique et les invariants à conserver lorsqu'on la fait évoluer. État de référence : développement V1.4.1 (versionCode 61). Il n'est ni un catalogue d'API ni un historique des versions.
 
 - [SPEC.MD](SPEC.MD) : comportement attendu, règles liturgiques et fonctionnalités actuelles.
 - [ROADMAP.md](ROADMAP.md) : décisions non réalisées, questions et recettes ouvertes.
@@ -174,6 +174,8 @@ La règle n'est pas un hash du bitmap : les tests d'idempotence portent sur le d
 ## 7. Temps réel, simulation et planification Android
 
 L’activité distingue le contexte consulté du plan des fonds réels. Seul le mode réel applique automatiquement la sélection courante. Pendant la consultation, le moteur résout le vrai jour indépendamment pour les échéances, la notification et les widgets. L’essai explicite utilise la chaîne de repli de la sélection, la rotation en lecture seule et un état temporaire qui active les deux écrans. Cet état ne passe jamais dans le JSON enregistré. L’intitulé incrusté prend la célébration essayée.
+
+Le thème de la WebView et des barres Android suit le jour réel hors essai. Au clic, le moteur résout la couleur liturgique de la sélection et la transmet dans le plan temporaire (`trialColor`). Android mémorise cette couleur avec l’échéance, même pour un rendu identique sans écriture de fond. À la reprise, `refreshTrial` vérifie le temps restant avant de réutiliser cette couleur. L’interface recalcule le jour réel à la sortie. La fin de l’essai efface la couleur temporaire. L’état d’essai reste local. La migration JS écarte l’ancienne préférence `themeSelection` sans modifier les autres réglages.
 
 L’essai est borné par une échéance monotone Android (elapsedRealtime et compteur de démarrages dans les préférences locales automation). Un redémarrage invalide le délai restant. Les sauvegardes excluent cet état transitoire. Avant toute écriture temporaire, Android doit accepter la programmation persistante du retour (job 904). Les plans passent sous le verrou commun des fonds. Une actualisation ordinaire ne peut pas écraser un essai en cours. Au terme, le job de retour utilise le calcul réel d’automation.js, même si l’interface est ouverte. L’interface dispose aussi de son propre rappel et vérifie le temps restant à la reprise. La restauration résout les règles courantes, sans réutiliser un ancien bitmap ni les coordonnées de la date simulée. La fin de l’essai est idempotente et les tâches périmées ne doivent pas interrompre un nouvel essai.
 

@@ -60,7 +60,7 @@ Le résultat `out/internal-build.apk` est interne, non destiné à être install
 
 Dans **Autre date** ou **Rechercher**, choisissez une célébration. Vous pouvez parcourir les résultats et préparer les cadrages sans changer les fonds du téléphone. Touchez **Essayer pendant 1 min** sous les aperçus pour voir les deux écrans, même si vous avez décoché « Utiliser ». Les fonds hérités et les cadrages propres à chaque écran sont pris en compte.
 
-**Arrêter l’essai** rétablit les fonds sans quitter la liste. **Aujourd’hui** termine également l’essai. À la fin de la minute, l’application recalcule le jour liturgique et applique le réglage de chaque écran. Un écran désactivé retrouve son fond personnel. Android peut différer le retour en veille profonde. La notification et les widgets continuent de suivre Aujourd’hui.
+Depuis la V1.4.1, le thème de l’application suit la célébration essayée pendant la minute. La consultation seule conserve les couleurs d’aujourd’hui. **Arrêter l’essai** rétablit les fonds et le thème du jour sans quitter la liste. **Aujourd’hui** termine également l’essai. À la fin de la minute, l’application recalcule le jour liturgique et applique le réglage de chaque écran. Un écran désactivé retrouve son fond personnel. Android peut différer le retour en veille profonde. La notification et les widgets continuent de suivre Aujourd’hui.
 
 ### Importer une image et retrouver sa source
 

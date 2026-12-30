@@ -545,6 +545,7 @@ public class AppActivity extends Activity {
         }
         @JavascriptInterface public void pick(String method){pickImages(method,false);}
         @JavascriptInterface public long trialRemaining(){return AutomationSchedule.trialRemaining(AppActivity.this);}
+        @JavascriptInterface public String trialColor(){return AutomationSchedule.trialColor(AppActivity.this);}
         @JavascriptInterface public void tryPlan(String json){submitPlan(json,true,false);}
         @JavascriptInterface public void stopTrial(String json){submitPlan(json,false,true);}
         @JavascriptInterface public void applyPlan(String json){submitPlan(json,false,false);}
@@ -567,7 +568,6 @@ public class AppActivity extends Activity {
                 int writes=store.apply(json,()->runOnUiThread(()->{
                     if(web!=null&&!isFinishing()&&!isDestroyed()&&applyPending)setApplying(true);
                 }),trial);
-                if(trial&&writes==0)AutomationSchedule.startTrial(AppActivity.this);
                 if(!trial&&left!=0)AutomationSchedule.clearTrial(AppActivity.this);
                 emit("onPersonal",personalState().toString());
                 String text=trial?"Essai en cours sur les deux écrans.":left!=0?"Fonds du jour rétablis.":

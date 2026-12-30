@@ -154,7 +154,7 @@ for(const [date,id,color] of [
  assert.equal(model.isCommemoration(contextual),true,date);
  assert.equal(model.colorFor(contextual,calendarState),color,date);
  assert.equal(model.decoration(contextual,calendarState).letter,'m',date);
- assert.equal(model.themeColor(calendarState,contextual,contextual),color,date);
+ assert.equal(model.themeColor(calendarState,contextual),color,date);
  assert.equal(raw.colors.length,0);assert.equal(raw.commemorationColor,undefined);
 }
 assert.equal(model.colorFor(defs.find(d=>d.id==='peter_canisius_priest'),calendarState),'WHITE');
@@ -191,8 +191,8 @@ assert.equal(model.isTemporal(defs.find(d=>d.id==='genevieve_of_paris_virgin')),
 const datedContext=[{key:'day:'+datedGuadalupe.id},{key:'season:ADVENT'}];
 assert.deepEqual(model.fallbackSlots(datedGuadalupe,datedContext),[datedContext[0]]);
 console.log('Temporal/sanctoral classification and fallback checked against resolved Paris calendar.');
-assert.equal(model.themeColor(goldState,e.day('2026-12-25')[0],datedGuadalupe),'GOLD');
-assert.equal(model.themeColor(model.preference(goldState,'themeSelection',false),e.day('2026-12-25')[0],datedGuadalupe),'WHITE');
+assert.equal(model.themeColor(goldState,e.day('2026-12-25')[0]),'GOLD');
+assert.equal(model.themeColor(goldState,datedGuadalupe),'WHITE');
 const jeanne=model.search(defs,'Jeanne');
 const rosalie=jeanne.find(x=>x.entry.id==='rosalie_jeanne_marie_rendu_virgin');
 assert.ok(rosalie&&jeanne.indexOf(rosalie)>0);

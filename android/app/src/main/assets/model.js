@@ -95,6 +95,12 @@
  function migrate(raw){
   const source=raw&&typeof raw==='object'?raw:{};
   const versioned=[2,3,4].includes(source.version),old=versioned?source.associations:source;
+  const ui=versioned&&source.ui&&typeof source.ui==='object'?{...source.ui}:{};
+  // Retire the old browsing preference, including in restored libraries.
+  if(Object.prototype.hasOwnProperty.call(ui.prefs||{},'themeSelection')){
+   ui.prefs={...ui.prefs};
+   delete ui.prefs.themeSelection;
+  }
   const associations={};
   // A v4 library is already structured. Fail closed instead of silently discarding an invalid entry,
   // and add the two fields without changing identity, order, settings or unknown existing metadata.
@@ -117,7 +123,7 @@
     if(!MODES.includes(a.mode)||!ORDERS.includes(a.order)||!HOURS.includes(a.hours)||a.fixed!==undefined&&!ids.has(a.fixed))throw Error('Réglages d’album invalides : '+k);
     associations[k]={...a,photos};
    }
-   return {...source,associations,ui:source.ui&&typeof source.ui==='object'?{...source.ui}:{}};
+   return {...source,associations,ui};
   }
   if(old&&typeof old==='object'){
    for(const [k,v] of Object.entries(old)){
@@ -136,7 +142,6 @@
    const l=associations[k],h=associations[key('home',slot)];
    if(h&&sameImages(l,h)){associations[key(LINKED,slot)]=union(slot,{lock:l,home:h},'lock');delete associations[k];delete associations[key('home',slot)];}
   }
-  const ui=versioned&&source.ui&&typeof source.ui==='object'?{...source.ui}:{};
   return {version:4,associations,ui};
  }
  function linked(state,slot){return !!state.associations[key(LINKED,slot)];}
@@ -452,9 +457,8 @@
   if(pref(state,'gold')&&isGreatSolemnity(d)&&['WHITE','RED','GREEN','GOLD'].includes(prescribed))return 'GOLD';
   return Object.prototype.hasOwnProperty.call(colors,prescribed)?prescribed:'NEUTRAL';
  }
- // A simulation affects only the visual palette when explicitly enabled.
- function themeColor(state,selected,today){
-  const color=colorFor(pref(state,'themeSelection')&&selected?selected:today,state);
+ function themeColor(state,celebration){
+  const color=colorFor(celebration,state);
   return color==='NEUTRAL'?'WHITE':color;
  }
  // Match the pinned Romcal Calendar.#fromProperOfTime rule, including extensions.

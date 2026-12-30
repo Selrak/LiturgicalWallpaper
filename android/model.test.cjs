@@ -130,19 +130,22 @@ test('gold preference defaults to true, exactly the approved precedence and East
  assert.equal(M.plan(s,[advent]).home.rule,M.plan(off,[advent]).home.rule);
 });
 
- test('theme follows selection by default; off retains today and no selection falls back to today',()=>{
- const today={id:'our_lady_of_guadalupe',colors:['WHITE']}, advent={kind:'season',id:'ADVENT',colors:['PURPLE']}, christmas={id:'nativity_of_the_lord',precedence:'PROPER_OF_TIME_SOLEMNITY_2',colors:['WHITE']};
- const initial=M.migrate({}),off=M.preference(initial,'themeSelection',false);
- assert.equal(M.pref(initial,'themeSelection'),true);
- assert.equal(M.themeColor(initial,christmas,today),'GOLD');
- assert.equal(M.themeColor(initial,advent,today),'PURPLE');
- assert.equal(M.themeColor(initial,null,today),'WHITE');
- assert.equal(M.themeColor(off,christmas,today),'WHITE');
- assert.equal(M.themeColor(M.preference(initial,'gold',false),christmas,today),'WHITE');
- assert.equal(M.themeColor(M.preference(off,'gold',true),advent,christmas),'GOLD');
- assert.equal(M.themeColor(M.migrate(JSON.parse(JSON.stringify(off))),christmas,today),'WHITE');
- assert.deepEqual(M.plan(initial,['day:nativity_of_the_lord']),M.plan(off,['day:nativity_of_the_lord']));
- });
+ test('restoring the former theme preference preserves all other choices and the day palette',()=>{
+ const today={colors:['WHITE']}, christmas={id:'nativity_of_the_lord',precedence:'PROPER_OF_TIME_SOLEMNITY_2',colors:['WHITE']};
+ const initial=M.migrate({});
+ for(const version of [2,3,4])for(const old of [true,false]){
+  const saved={version,associations:{},ui:{mode:'direct',prefs:{themeSelection:old,gold:false,missing:false}}};
+  const restored=M.migrate(saved);
+  assert.deepEqual(restored.ui,{mode:'direct',prefs:{gold:false,missing:false}});
+  assert.equal(saved.ui.prefs.themeSelection,old);
+  assert.equal(M.themeColor(restored,christmas),'WHITE');
+ }
+ assert.equal(M.themeColor(initial,christmas),'GOLD');
+ assert.equal(M.themeColor(initial,today),'WHITE');
+ assert.equal(M.themeColor(initial,null),'WHITE');
+ const assets=__dirname+'/app/src/main/assets/';
+ for(const file of ['index.html','app.js'])assert.doesNotMatch(require('node:fs').readFileSync(assets+file,'utf8'),/prefThemeSelection|themeSelection/);
+});
 
 test('fallback distinguishes temporal from sanctoral using the pinned Romcal provenance',()=>{
  const context=[{key:'day:our_lady_of_guadalupe'},{key:advent}];
@@ -262,23 +265,31 @@ test('V0.8.1 presentation separates rank, empty Triduum discs and precedence',()
 
 test('time and search navigation only change previews, the trial expires on the current real day',()=>{
  const js=require('node:fs').readFileSync(__dirname+'/app/src/main/assets/app.js','utf8');
- const code=js.slice(js.indexOf('let trialActive='),js.indexOf('for(const screen of M.screens){const c=',js.indexOf('function applyEffective(')));
+ const theme=js.slice(js.indexOf('const themeColors='),js.indexOf('function instant('));
+ const code=theme+js.slice(js.indexOf('let trialActive='),js.indexOf('for(const screen of M.screens){const c=',js.indexOf('function applyEffective(')));
  const date='2026-12-24',day={id:'advent_day',sourceCalendar:'ProperOfTime',seasons:['ADVENT'],periods:[]};
  const christmas={...day,id:'nativity_of_the_lord',seasons:['CHRISTMAS_TIME']};
+ day.colors=['PURPLE'];
  const view={days:[christmas],contextKey:date+'T18:00',date:'2026-12-25',phase:'first-vespers'};
  const s=M.usage(M.put(M.put(M.migrate({}),'lock',advent,a),'lock','day:nativity_of_the_lord',b),'home',false);
  const before=JSON.stringify(s);
  const calls=[],nodes={},$=id=>nodes[id]??={textContent:'',addEventListener(k,f){this[k]=f;}};
  const write=name=>json=>calls.push([name,JSON.parse(json)]);
- let left=60000;
+ let left=0,trialColor='',real={colors:['GREEN']};
+ const dataset={},nativeThemes=[];
+ const vm=require('node:vm');
  const ctx={M,$,state:s,mode:'date',selected:day,choices:[day],rotation:{},applying:false,ready:true,busy:false,
-  Native:{tryPlan:write('try'),applyPlan:write('real'),stopTrial:write('stop'),loadRotation:()=>'{}',trialRemaining:()=>left},
+  document:{documentElement:{dataset}},realDay:real,lastTheme:null,
+  refreshTheme(){ctx.realDay=real;ctx.applyTheme();},
+  Native:{trialColor:()=>trialColor,syncPersonal(){},theme:bg=>nativeThemes.push(bg),
+   tryPlan:json=>{trialColor=JSON.parse(json).trialColor;write('try')(json);},applyPlan:write('real'),stopTrial:write('stop'),loadRotation:()=>'{}',trialRemaining:()=>left},
   clearTimeout(){},setTimeout(){},status(){},setBusy(v){ctx.busy=v;},saveTodayRotation(keys){assert.equal(keys[0],'day:nativity_of_the_lord');},
   syncNotification(){},selectionNotice(){return null;},instant:()=>view,dateNow:()=>date,timeNow:()=> '18:00',
   CalendarModel:{displayName:d=>d.id},Liturgical:{seasons:['ADVENT','CHRISTMAS_TIME'],periods:[]},chain:()=>[wed,advent]};
- require('node:vm').runInNewContext(code,ctx);
+ vm.runInNewContext(code,ctx);
  for(const mode of ['date','direct']){
-  ctx.mode=mode;ctx.showTrial();ctx.applyEffective();ctx.applyEffective(true);
+  ctx.mode=mode;ctx.showTrial();ctx.applyTheme();ctx.applyEffective();ctx.applyEffective(true);
+  assert.equal(dataset.liturgicalColor,'GREEN');
   assert.equal($('usageRow').hidden,true);
   assert.equal($('tryWallpaper').disabled,false);
  }
@@ -291,24 +302,44 @@ test('time and search navigation only change previews, the trial expires on the 
  assert.equal(calls[0][0],'try');
  assert.equal(calls[0][1].home.record.pip,true);
  assert.equal(calls[0][1].lock.record.id,a.id);
- ctx.busy=ctx.applying=false;ctx.refreshTrial();
+ assert.equal(trialColor,'PURPLE');
+ assert.equal(dataset.liturgicalColor,'GREEN'); // The native timer has not started yet.
+ left=60000;ctx.busy=ctx.applying=false;ctx.refreshTrial();
+ assert.equal(dataset.liturgicalColor,'PURPLE');
+ ctx.selected={colors:['RED']};ctx.applyTheme();
+ assert.equal(dataset.liturgicalColor,'PURPLE'); // Browsing another result keeps the initial choice.
  ctx.mode='date';ctx.applyEffective();assert.equal(calls.length,1);
  assert.equal($('tryWallpaper').textContent,'Arrêter l’essai');
  assert.match($('trialNote').textContent,/60 s/);
+ // A fresh WebView sees the ongoing native trial without replaying the wallpaper.
+ const resumed={...ctx,document:{documentElement:{dataset:{}}},lastTheme:null};
+ resumed.refreshTheme=()=>resumed.applyTheme();
+ vm.runInNewContext(code,resumed);
+ resumed.refreshTrial();
+ assert.equal(resumed.document.documentElement.dataset.liturgicalColor,'PURPLE');
  left=17000;ctx.refreshTrial();
+ real={colors:['WHITE']};
  assert.match($('trialNote').textContent,/17 s/);
  assert.equal(calls.length,1);
  left=-1;ctx.refreshTrial();
+ assert.equal(dataset.liturgicalColor,'WHITE');
+ assert.equal($('tryWallpaper').textContent,'Essayer pendant 1 min');
  assert.equal(calls.length,2);
  assert.equal(calls[1][0],'real');
  assert.equal(calls[1][1].lock.record.id,b.id);
  assert.equal(calls[1][1].home.rule,'personal');
  assert.equal(ctx.mode,'date');
  ctx.busy=ctx.applying=false;left=32000;ctx.refreshTrial();
+ assert.equal(dataset.liturgicalColor,'PURPLE');
  $('tryWallpaper').click();
  assert.equal(calls[2][0],'stop');
  assert.equal(calls[2][1].home.rule,'personal');
  assert.equal(calls[2][1].lock.record.id,b.id);
+ ctx.busy=ctx.applying=false;left=0;ctx.refreshTrial();
+ assert.equal(dataset.liturgicalColor,'WHITE');
+ assert.equal($('tryWallpaper').textContent,'Essayer pendant 1 min');
+ const bg=color=>vm.runInNewContext('themeColors.'+color+'[0]',ctx);
+ assert.deepEqual(nativeThemes,['GREEN','PURPLE','PURPLE','WHITE','PURPLE','WHITE'].map(bg));
  assert.equal(JSON.stringify(s),before);
 });
 
@@ -332,7 +363,7 @@ test('All Souls black without letter throughout presentation, engine data unchan
  const state=M.migrate({});const d=Object.freeze({id:'commemoration_of_all_the_faithful_departed',rank:'SOLEMNITY',precedence:'GENERAL_SOLEMNITY_3',colors:Object.freeze(['PURPLE','BLACK'])});
  for(const s of [state,M.preference(state,'gold',false)]){
   assert.deepEqual(M.decoration(d,s),{letter:'',bg:'#171717',fg:'#fff',title:'Commémoration des fidèles défunts',emptyDisc:true});
-  assert.equal(M.colorFor(d,s),'BLACK');assert.equal(M.themeColor(s,d,d),'BLACK');
+  assert.equal(M.colorFor(d,s),'BLACK');assert.equal(M.themeColor(s,d),'BLACK');
  }
  assert.deepEqual(d.colors,['PURPLE','BLACK']);assert.equal(d.rank,'SOLEMNITY');
  assert.equal(M.colorFor({id:'another',rank:'WEEKDAY',colors:['PURPLE','BLACK']},state),'PURPLE');
@@ -351,7 +382,7 @@ test('privileged feria memorials inherit only contextual color, retaining engine
   for(const entry of [d,o]){
    assert.equal(M.isCommemoration(entry),true);assert.equal(M.colorFor(entry,s),color);
    assert.equal(M.decoration(entry,s).letter,'m');assert.equal(M.decoration(entry,s).title,'mémoire facultative — commémoration uniquement');
-   assert.equal(M.themeColor(s,entry,entry),color);assert.deepEqual(entry.colors,[]);
+   assert.equal(M.themeColor(s,entry),color);assert.deepEqual(entry.colors,[]);
   }
   assert.equal(M.colorFor(f,s),color);assert.equal(o.rank,'MEMORIAL');
   const catalog={...saint,colors:['WHITE']};assert.equal(M.colorFor(catalog,s),'WHITE');assert.equal(M.isCommemoration(catalog),false);

@@ -2,6 +2,10 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.4.1 — 30 décembre 2026 (développement)
+
+- L’application garde les couleurs du jour pendant la consultation. Le thème prend la couleur de la célébration essayée pendant la minute et retrouve celle du jour à l’arrêt ou à l’échéance. Suppression de la préférence qui faisait suivre le thème à chaque sélection.
+
 ## [V1.4.0](https://github.com/Selrak/LiturgicalWallpaper/releases/tag/v1.4.0) — 29 décembre 2026
 
 - « Autre date » et « Rechercher » permettent de consulter les images sans remplacer les fonds. « Essayer pendant 1 min » applique la sélection aux deux écrans et propose un arrêt immédiat.

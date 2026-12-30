@@ -324,7 +324,7 @@ final class WallpaperStore {
                     if(caption!=null&&!pip)r.put("caption",caption);
                     // The personal references and the first image have passed validation.
                     // Refuse the first temporary write if Android cannot schedule the return.
-                    if(trial&&writes==0)AutomationSchedule.startTrial(context);
+                    if(trial&&writes==0)AutomationSchedule.startTrial(context,plan.optString("trialColor"));
                     s.put("pending",true);storePersonal(s);
                     if(writes==0)onWrite.run();
                     int which=screen.equals("home")?WallpaperManager.FLAG_SYSTEM:WallpaperManager.FLAG_LOCK;
@@ -346,6 +346,8 @@ final class WallpaperStore {
                     }
                     s.put("pending",false);storePersonal(s);writes++;
                 }
+        // An identical rendering still starts the timer and applies the trial palette.
+        if(trial&&writes==0)AutomationSchedule.startTrial(context,plan.optString("trialColor"));
         return writes;
     }
 }

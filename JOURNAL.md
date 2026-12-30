@@ -216,6 +216,14 @@ Mise à jour ADB du Galaxy S25 réussie. Android indique 1.4.0 (60). L’emprein
 
 Charles a validé la V1.4.0 sur le S25 et demandé sa publication, sans détailler les résultats par scénario. Le 29 décembre 2026 à 20 h 57 UTC, le [brouillon V1.4.0](https://github.com/Selrak/LiturgicalWallpaper/releases/tag/v1.4.0) a été publié comme dernière version stable. Le tag v1.4.0 désigne le commit 3e0d619. Le téléchargement public a renvoyé un APK identique à celui installé sur le S25 (SHA-256 ci-dessus). Le certificat de signature a été revérifié avant publication.
 
+## 30 décembre 2026 — V1.4.1, couleur de l’essai
+
+Charles demande de réserver le thème de la sélection à l’essai d’une minute et de supprimer le réglage de suivi de la sélection. Après avoir repéré la commande existante, il confirme le libellé « Arrêter l’essai ». Prévoir également à très basse priorité trois pistes de couleur sur le téléphone, documentées dans la feuille de route.
+
+V1.4.1 (61), contrôles sur le Mac du 30 décembre 2026. Tests du thème du jour malgré la consultation, application et maintien de la couleur choisie pendant un essai, reprise dans une nouvelle WebView, passage des premières vêpres, retour anticipé et échéance. Migration de l’ancienne préférence dans les deux états sans perte des autres options. Workflow local réussi : 148 tests JavaScript Android, 63 tests Romcal, 9 tests du transformateur, 5 tests Python, contrôles JVM, compilation, lint et signature avec le certificat épinglé. Nom de l’APK vérifié et code embarqué exécuté avec le versionName lu dans le paquet : en-tête V1.4.1 et À propos Version 1.4.1. Recette sur téléphone réservée à Charles.
+
+Le 30 décembre 2026, mise à jour ADB de la V1.4.0 vers la V1.4.1 (61) sur le Galaxy S25. Le gestionnaire de paquets confirme la version et le code. L’empreinte SHA-256 du paquet installé est identique à celle de l’APK signé (db236d1fe62ef4be565ddd0bd50745aeeb117dd86e12c2593a0638e9122f5e6c). Aucune interaction avec l’interface du téléphone. Charles effectue les essais physiques.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

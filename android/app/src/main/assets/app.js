@@ -172,7 +172,9 @@ function contextSlots(d){
 function daySlots(d){return M.fallbackSlots(d,contextSlots(d));}
 const themeColors={WHITE:['#f4f2ec','#fff1d2',true],RED:['#39171c','#ffb8b8',false],GREEN:['#17281f','#b7edbd',false],PURPLE:['#271b35','#d4b8fa',false],ROSE:['#f4dce4','#ffd0df',true],BLACK:['#101010','#dedede',false],GOLD:['#c69b3e','#ffe29a',true]};
 function applyTheme(){
- const color=M.themeColor(state,selected,realDay),p=themeColors[color];
+ const trialColor=trialActive?Native.trialColor():'';
+ const color=Object.prototype.hasOwnProperty.call(themeColors,trialColor)?trialColor:M.themeColor(state,realDay);
+ const p=themeColors[color];
  if(lastTheme===color)return;
  document.documentElement.dataset.liturgicalColor=color;
  if(typeof Native.theme==='function')Native.theme(p[0],p[1],p[2]);
@@ -577,7 +579,7 @@ function placeChain(id,show,anchor,label){
 function setBusy(v){
  busy=v;showTrial();
  if(!v&&window.resumeWebImage)queueMicrotask(window.resumeWebImage);
- $('mainView').classList.toggle('busy',v);for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','openCalendar','search','preferences','notificationOpen','prefMissing','prefTraditional','prefSubdivisions','prefGold','prefThemeSelection','prefVespers','captionOpen','vespersTime','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;$('vespersTime').disabled=v||!M.pref(state,'vespers');}
+ $('mainView').classList.toggle('busy',v);for(const screen of M.screens)previewAvailability(screen,screen==='home'?'Home':'Lock');for(const id of ['date','time','openCalendar','search','preferences','notificationOpen','prefMissing','prefTraditional','prefSubdivisions','prefGold','prefVespers','captionOpen','vespersTime','permission','syncPersonal','setHome','setLock','adopt'])$(id).disabled=v;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=v);$('searchResults').inert=v;$('vespersTime').disabled=v||!M.pref(state,'vespers');}
 function openFor(screen,slot=slotKey()){
  if(busy||!slot)return;
  const dest={screen,slot,personal:false};
@@ -1217,6 +1219,7 @@ function refreshTrial(){
  const left=Number(Native.trialRemaining());
  const wasActive=trialActive;
  trialActive=left>0;
+ if(trialActive!==wasActive)refreshTheme();
  showTrial();
  if(trialActive){
   $('trialNote').textContent='Essai sur les deux écrans · '+Math.ceil(left/1000)+' s restantes';
@@ -1238,7 +1241,8 @@ $('tryWallpaper').addEventListener('click',()=>{
  if(mode==='real'||!selected||!choices.length)return;
  const view=M.trialState(state);
  let notice=null;try{notice=selectionNotice();}catch{}
- sendPlan(M.withCaption(view,M.plan(view,chain(),rotation),notice),'tryPlan');
+ const plan=M.withCaption(view,M.plan(view,chain(),rotation),notice);
+ sendPlan({...plan,trialColor:M.themeColor(state,selected)},'tryPlan');
 });
 // inAlbum: apply right away from the album screen (a framing or album change), not only on leaving it.
 function applyEffective(inAlbum=false){
@@ -1452,7 +1456,7 @@ for(const id of ['notificationEnabled','notificationImportance','notificationRem
 $('notificationPublish').addEventListener('click',()=>syncNotification(true));
 $('notificationPermission').addEventListener('click',()=>Native.notificationPermission());$('notificationAndroid').addEventListener('click',()=>Native.notificationSettings());
 $('notificationDnd').addEventListener('click',()=>Native.notificationDndSettings());
-const prefControls={prefMissing:'missing',prefTraditional:'traditional',prefSubdivisions:'subdivisions',prefGold:'gold',prefThemeSelection:'themeSelection',prefVespers:'vespers'};
+const prefControls={prefMissing:'missing',prefTraditional:'traditional',prefSubdivisions:'subdivisions',prefGold:'gold',prefVespers:'vespers'};
 function showAutomation(){try{const a=JSON.parse(Native.automationStatus());$('automationLog').textContent=a.text||'Aucune exécution enregistrée.';}catch(e){$('automationLog').textContent=e.message;}}
 // Lock caption screen: each change is committed and immediately rewrites the lock wallpaper.
 function showCaption(){
@@ -1631,7 +1635,6 @@ for(const [id,p] of Object.entries(prefControls))$(id).addEventListener('change'
  if(mode==='direct'&&confirmedDirect&&!M.available(state,confirmedDirect)){
   confirmedDirect=null;setMode('real');status('Catégorie désactivée ; retour à Aujourd’hui.');return;
  }
- if(p==='themeSelection'){refreshTheme();return;}
  if(p==='vespers')showPrefs();
  if(p==='gold'){refreshTheme();if(mode==='direct')setDirect();else renderDated();syncNotification();return;}
  await update(true);

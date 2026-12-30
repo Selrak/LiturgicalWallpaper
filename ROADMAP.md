@@ -8,6 +8,10 @@ L'ancienne spécification et l'ancienne feuille de route sont conservées à l'i
 
 - **Soigner les fenêtres de dialogue.** Remplacer en priorité les alertes et confirmations WebView dont le titre affiche « La page … indique ». Utiliser des titres qui décrivent l’action, des choix explicites et la présentation de l’application. Vérifier le bouton Retour, l’annulation par défaut et la protection des modifications en cours. Ce chantier est réalisable avec l’interface actuelle.
 
+## Vérification de la V1.4.1
+
+Sur le S25, Charles vérifie que la préférence de thème a disparu. Choisir une célébration d’une autre couleur par date ou par recherche. Vérifier la couleur du jour pendant la consultation, celle de l’essai pendant le décompte malgré un autre choix, puis le retour par « Arrêter l’essai » et à l’échéance. Vérifier la reprise de l’essai après réouverture.
+
 ## Recettes à terminer
 
 | Chantier | État / travail restant |
@@ -146,6 +150,15 @@ Compléter la troisième contribution amont déjà prévue (« Impediments/trans
 - Tests manuels signalés par l'utilisateur sur le S25 le 21/12/2026 : absences confirmées dans la liste des célébrations datées, en accord avec l'inspection de Romcal épinglé : 30/12/2022 (sixième jour de l'octave de Noël, Sainte Famille), 14/05/2026 (jeudi de la sixième semaine du temps pascal, Ascension), 31/05/2026 (IXe dimanche du TO, Trinité), 22/11/2026 (XXXIVe dimanche du TO, Christ-Roi). Les trois premiers candidats sont annulés à la construction des dates ; le dernier est remplacé dans les définitions du temporal. Cas complémentaires à auditer et tester : VIIe dimanche pascal si Ascension dominicale, IIe dimanche après Noël si Épiphanie coïncidente, Fête-Dieu, Sacré-Cœur, et contrôles négatifs des définitions réellement sans occurrence. Ne pas considérer automatiquement tout résultat null comme un empêchement.
 - Périmètre envisagé de la PR : trace structurée optionnelle des célébrations omises, empêchées, transférées (motif et dates) et distinction avec la non-occurrence, y compris les exclusions en amont de resolveOccurrences et les substitutions de définition. Conserver intégralement le résultat par défaut de Romcal ; API à discuter avec les mainteneurs. Utiliser uniquement des entrées diagnostiques grisées/inactives dans l'interface de l'APK selon §27, sans modifier calendrier résolu, choix courant, héritage, rotations d'albums, notification, widget, automatisation ou associations existantes. Vérifier la révision amont actuelle avant PR, automatiser les cas positifs/négatifs et la non-régression des calendriers résolus. Aucun correctif de code, build ni publication de PR externe dans cette mise à jour documentaire.
 
+
+## Couleurs liturgiques sur le téléphone — priorité très basse pour les trois pistes
+
+**Deux options à tester et, si les essais sont concluants, à implémenter.** Vérifier d’abord sur le lanceur du S25 si les interfaces accessibles à l’application permettent ces changements. Chaque option serait indépendante et suivrait la couleur liturgique en cours. Respecter les choix manuels de l’utilisateur, y compris ceux faits pendant l’activation. Vérifier la lisibilité et la restitution des couleurs après désactivation.
+
+1. **Fond des dossiers d’applications de l’écran d’accueil.** Teinter les dossiers restés au réglage par défaut. Garder la couleur des dossiers personnalisés. Seule exception : si cette couleur est déjà celle du temps liturgique, la nuancer légèrement pour que le dossier se distingue encore des autres. Exemple : pendant l’Avent, décaler le violet d’un dossier déjà violet, garder un dossier rouge tel quel et remettre le violet d’origine dès que la coïncidence cesse.
+2. **Fond des pastilles de notification sur les icônes.** Tester la même logique sur les pastilles du lanceur. Vérifier si leur fond peut être modifié tout en conservant les réglages existants et en distinguant les couleurs identiques. Contrôler la lisibilité des chiffres et la visibilité des points sur fonds clairs et sombres. Distinguer ces pastilles du disque de la notification liturgique et des widgets.
+
+**Thème général — simple idée, très basse priorité.** Envisager de remplacer le blanc par la couleur liturgique en cours partout où le thème du téléphone le permet. Périmètre et faisabilité à explorer, sans décision de développement. Examiner notamment les contrastes et le cas des éléments blancs qui servent à lire du texte ou à identifier une commande. Ce chantier est distinct du thème de l’application pendant l’essai d’une minute.
 
 ## Chantiers suspendus ou facultatifs
 

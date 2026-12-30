@@ -19,14 +19,17 @@ public final class AutomationSchedule {
         if(until==0)return 0;
         return AutomationTiming.trialRemaining(until,p.getInt("trialBoot",-1),boot(c),android.os.SystemClock.elapsedRealtime());
     }
+    static String trialColor(Context c){
+        return c.getSharedPreferences("automation",Context.MODE_PRIVATE).getString("trialColor","");
+    }
     // Under WallpaperStore.LOCK. Establish a durable return before writing either screen.
-    static void startTrial(Context c) throws java.io.IOException {
+    static void startTrial(Context c,String color) throws java.io.IOException {
         if(trialRemaining(c)!=0)throw new java.io.IOException("Un essai est déjà en cours.");
         long duration=AutomationTiming.TRIAL_MS;
         SharedPreferences p=c.getSharedPreferences("automation",Context.MODE_PRIVATE);
         try{
             if(!p.edit().putLong("trialUntil",android.os.SystemClock.elapsedRealtime()+duration)
-                .putInt("trialBoot",boot(c)).commit())throw new java.io.IOException("Échéance non enregistrée.");
+                .putInt("trialBoot",boot(c)).putString("trialColor",color).commit())throw new java.io.IOException("Échéance non enregistrée.");
             PersistableBundle b=new PersistableBundle();
             b.putLong("due",System.currentTimeMillis()+duration);
             b.putString("kind","fin d’essai");
@@ -39,7 +42,7 @@ public final class AutomationSchedule {
         }
     }
     static void clearTrial(Context c){
-        c.getSharedPreferences("automation",Context.MODE_PRIVATE).edit().remove("trialUntil").remove("trialBoot").apply();
+        c.getSharedPreferences("automation",Context.MODE_PRIVATE).edit().remove("trialUntil").remove("trialBoot").remove("trialColor").apply();
     }
 
     static String library(Context c){
