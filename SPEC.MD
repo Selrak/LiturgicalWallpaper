@@ -143,7 +143,7 @@ Copies privées choisies pour l'autonomie et la sauvegarde portables ; pas de UR
 
 ## Etat des validations
 
-- V1.4.3 — compilation, signature et installation vérifiées sur le S25. Les confirmations des albums et du cadrage ont été vérifiées sur Mac. Validation visuelle sur le S25 en attente.
+- V1.4.3 — compilation, signature et installation vérifiées. Charles a [validé les dialogues des albums et du cadrage sur le S25](JOURNAL.md#30-décembre-2026--v143-confirmations-des-albums-et-du-cadrage), y compris l’annulation par Retour.
 
 - V1.4.2 — compilation, signature et mise à jour ADB vérifiées sur le S25. Charles a [validé la correction de la sélection de l’unique image active](JOURNAL.md#30-décembre-2026--v142-dernière-image-active-de-la-rotation).
 
