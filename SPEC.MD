@@ -139,7 +139,7 @@ Copies privées choisies pour l'autonomie et la sauvegarde portables ; pas de UR
 
 ## Etat des validations
 
-- V1.4.2 — compilation, signature et mise à jour ADB vérifiées sur le S25. La [recette de l’unique image active](ROADMAP.md) reste à refaire après correction.
+- V1.4.2 — compilation, signature et mise à jour ADB vérifiées sur le S25. Charles a [validé la correction de la sélection de l’unique image active](JOURNAL.md#30-décembre-2026--v142-dernière-image-active-de-la-rotation).
 
 - V1.4.1 — compilation, signature et mise à jour ADB vérifiées. Charles a [validé le thème de l’essai sur le Galaxy S25](JOURNAL.md#30-décembre-2026--v141-couleur-de-lessai), de la consultation au retour automatique ou anticipé.
 

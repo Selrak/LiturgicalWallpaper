@@ -232,7 +232,9 @@ Sur le Galaxy S25 en V1.4.1, Charles a choisi A en mode fixe puis est passé en 
 
 Reproduction sur le Mac dans `android/album.test.cjs` avant correction. Quand une seule entrée restait active, `currentPhoto` consultait le choix fixe mémorisé car la rotation n’avait plus à avancer. La V1.4.2 réserve ce choix au mode fixe et lit la séquence filtrée pour tous les modes de rotation. Les albums existants bénéficient de la correction sans migration des données.
 
-Les 22 tests d’album passent, dont la relecture de l’album lié, les deux écrans, l’héritage, l’essai, les ordres séquentiel et aléatoire et le retour au mode fixe. Workflow local réussi, dont 149 tests JS Android et le contrôle de version dans l’en-tête et À propos. APK signé vérifié avec le certificat épinglé, puis installé via ADB sur le S25. Android confirme la V1.4.2 (62) et l’empreinte SHA-256 de l’APK installé correspond au fichier du Mac. Recette visuelle de Charles en attente.
+Les 22 tests d’album passent, dont la relecture de l’album lié, les deux écrans, l’héritage, l’essai, les ordres séquentiel et aléatoire et le retour au mode fixe. Workflow local réussi, dont 149 tests JS Android et le contrôle de version dans l’en-tête et À propos. APK signé vérifié avec le certificat épinglé, puis installé via ADB sur le S25. Android confirme la V1.4.2 (62) et l’empreinte SHA-256 de l’APK installé correspond au fichier du Mac.
+
+Le 30 décembre 2026, Charles confirme sur le Galaxy S25 en V1.4.2 que le défaut de sélection de l’image masquée est corrigé (« Oui c'est réparé »).
 
 ## Convention d'ajout au journal
 
