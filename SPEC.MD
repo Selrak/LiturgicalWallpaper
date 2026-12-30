@@ -153,7 +153,7 @@ Dans la gestion du stockage, le nettoyage et la réunion des doublons décrivent
 
 ## Etat des validations
 
-- V1.4.5 — Compilation et signature vérifiées sur le Mac, installation vérifiée sur le S25. Contrôles du sélecteur de couleur sur mire et tests automatisés réussis sur le Mac. Appréciation au toucher sur S25 en attente.
+- V1.4.5 — Compilation et signature vérifiées sur le Mac, installation vérifiée sur le S25. Contrôles du sélecteur de couleur sur mire et tests automatisés réussis sur le Mac. Charles a validé les outils de couleur de remplissage sur le S25.
 
 - V1.4.4 — compilation et signature vérifiées sur le Mac. Mise à jour du S25 et identité de l’APK vérifiées par ADB. Charles a validé sur le S25 les six confirmations accessibles sur huit. Les deux confirmations conditionnelles sont consignées dans le [journal](JOURNAL.md#30-décembre-2026--v144-confirmations-des-préférences-et-des-fonds-personnels).
 

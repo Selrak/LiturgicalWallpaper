@@ -264,6 +264,8 @@ Sur le Mac, les dix tests de android/fill.test.cjs couvrent entre autres le rogn
 
 Workflow local réussi, dont 175 tests JS Android, contrôle de version dans l’en-tête et À propos, compilation et vérification du certificat épinglé. Les quatre ressources index.html, style.css, app.js et fill-model.js correspondent à celles de l’APK signé. Mise à jour ADB du Galaxy S25 de la V1.4.4 (64) vers la V1.4.5 (65). Identité SHA-256 du paquet installé vérifiée. Installation sans ouverture de l’application. Essais fonctionnels sur téléphone laissés à Charles.
 
+Le 30 décembre 2026, Charles confirme sur le Galaxy S25 la validation des outils de remplissage de la V1.4.5 (65) : « testé, Validé ». Retour global pour la pipette et la couleur du contour.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.
