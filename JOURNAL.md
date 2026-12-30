@@ -236,6 +236,8 @@ Les 22 tests d’album passent, dont la relecture de l’album lié, les deux é
 
 Le 30 décembre 2026, Charles confirme sur le Galaxy S25 en V1.4.2 que le défaut de sélection de l’image masquée est corrigé (« Oui c'est réparé »).
 
+**Masquage de la dernière image et réactivation — Galaxy S25, 30 décembre 2026, V1.4.2 (62).** Charles valide les cinq étapes dans l’album lié en rotation quotidienne. Après masquage de B, A et B portent l’œil barré, aucune image ne porte « En cours » et l’album signale son inactivité. Les deux aperçus affichent l’avertissement. Pendant l’essai d’une minute, Charles observe le PIP. Après l’arrêt de l’essai et la réactivation de B seule, l’avertissement disparaît, A reste masquée et B retrouve la mention « En cours ». Les deux grands aperçus montrent B.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.
