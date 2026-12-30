@@ -149,7 +149,7 @@ Dans la gestion du stockage, le nettoyage et la réunion des doublons décrivent
 
 ## Etat des validations
 
-- V1.4.4 — compilation et signature vérifiées sur le Mac. Mise à jour du S25 et identité de l’APK vérifiées par ADB. Validation visuelle des confirmations restantes en attente.
+- V1.4.4 — compilation et signature vérifiées sur le Mac. Mise à jour du S25 et identité de l’APK vérifiées par ADB. Charles a validé sur le S25 les six confirmations accessibles sur huit. Les deux confirmations conditionnelles sont consignées dans le [journal](JOURNAL.md#30-décembre-2026--v144-confirmations-des-préférences-et-des-fonds-personnels).
 
 - V1.4.3 — compilation, signature et installation vérifiées. Charles a [validé les dialogues des albums et du cadrage sur le S25](JOURNAL.md#30-décembre-2026--v143-confirmations-des-albums-et-du-cadrage), y compris l’annulation par Retour.
 

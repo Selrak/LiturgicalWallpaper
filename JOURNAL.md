@@ -252,7 +252,9 @@ Charles a validé sur le Galaxy S25 le premier lot de confirmations. Les huit ap
 
 Les tests ciblés couvrent les effets de validation et d’annulation, la disparition de la sauvegarde, le changement de statut des fonds personnels pendant la question, les plans d’optimisation vides et le gain mesuré. Les opérations natives sont simulées dans ces tests. Sur le Mac, les 165 tests JavaScript de l’application passent, ainsi que le workflow Android et le suivi de la version dans l’en-tête et À propos. Dans une fenêtre Chrome de 360 × 720, vérification des dialogues sur les neuf parcours avec les ressources réelles et un pont Android simulé : focus initial sur « Annuler », absence de débordement horizontal et fermeture par le gestionnaire Retour.
 
-Certificat de l’APK conforme à l’empreinte épinglée. Ressources app.js, index.html et style.css identiques à celles du projet. Mise à jour ADB de la V1.4.3 (63) vers la V1.4.4 (64) sur le Galaxy S25. Android confirme la version et l’empreinte SHA-256 du paquet installé correspond à l’APK signé sur le Mac. Validation visuelle laissée à Charles au fil de l’usage.
+Certificat de l’APK conforme à l’empreinte épinglée. Ressources app.js, index.html et style.css identiques à celles du projet. Mise à jour ADB de la V1.4.3 (63) vers la V1.4.4 (64) sur le Galaxy S25. Android confirme la version et l’empreinte SHA-256 du paquet installé correspond à l’APK signé sur le Mac.
+
+Le 30 décembre 2026, Charles valide sur le Galaxy S25 les six confirmations accessibles en V1.4.4 (64) : choix du fond personnel, restauration d’une sauvegarde, nettoyage des orphelins, réunion des doublons, optimisation des copies et programmation du test des fonds. Deux boutons étaient absents : confirmation des deux fonds personnels après interruption (nº 2) et retour à l’état précédent après restauration (nº 4). Ces deux dialogues restent à observer si le cas se présente. Cette validation porte sur les confirmations.
 
 ## Convention d'ajout au journal
 
