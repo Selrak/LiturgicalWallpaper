@@ -100,6 +100,7 @@ function editor(){
   section('const screenWord=','let choiceEnd='),
   section('const sameFraming=', 'let editorNoteTimer'),
   section('function frameRects(', 'function renderEditor('),
+  section('function clamp(v,min,max)', 'function renderMagnet()'),
   section('let fillSession=null;', 'function localPointer(e)'),
   section('function backInEditor()', 'window.onSystemBack='),
   'function renderEditor(){preview=fillSession?.color||draft.record.fillColor;}'
@@ -218,4 +219,81 @@ test('manual cancellation and Android Back preserve the saved colour, crop and r
   assert.equal(c.preview,previous.fillColor);assert.equal(d.record,saved);
   assert.equal(d.redo.length,1);assert.equal(d.undo.length,0);
  }
+});
+
+test('wand uses the body of the retained image, contour uses the join, even with a bright accent',()=>{
+ const image=source(100,100,(x,y)=>x===0||x===99||y===0||y===99?blue:x===55?red:[40,60,70,255]);
+ const area=rect(30,60,100,100);
+ assert.equal(C.contour(image,full,area,170,220).colors[0],'#0000FF');
+ const result=C.wand(image,full,area,170,220);
+ assert.deepEqual(result.colors,['#283C46']);
+ assert.deepEqual(C.wand(image,full,area,170,220),result);
+});
+test('wand never sees excluded crop margins or off-screen pixels when the composition is shifted',()=>{
+ const img=source(100,50,(x,y)=>y<10||y>=40||x<20||x>=80?red:x>=50?green:blue);
+ const kept={left:.2,right:.8,top:.2,bottom:.8};
+ assert.deepEqual(C.wand(img,kept,rect(0,20,60,30),30,90).colors,['#0000FF']);
+ assert.deepEqual(C.wand(img,kept,rect(-30,20,60,30),30,90).colors,['#00FF00']);
+ assert.deepEqual(C.wand(img,kept,rect(-90,20,60,30),30,90).colors,[]);
+});
+test('wand handles transparent copies, greys, pure black and white, and subpixel crops',()=>{
+ const area=rect(0,0,100,100),band=source(45,1,x=>x<35?[0,255,255,6]:x===35?[92,92,92,255]:clear);
+ assert.deepEqual(C.wand(band,full,area,100,100).colors,['#5C5C5C']);
+ assert.deepEqual(C.wand(source(1,1,()=>clear),full,area,100,100).colors,[]);
+ for(const value of [0,255]){
+  const solid=source(3,3,()=>[value,value,value,255]);
+  const tiny={left:.1,right:.11,top:.4,bottom:.401};
+  assert.deepEqual(C.wand(solid,tiny,area,100,100).colors,[value?'#FFFFFF':'#000000']);
+ }
+});
+test('a balanced scene offers distinct real tints, prefers a quiet tone, then uses seams to break a tie',()=>{
+ const quiet=[112,105,93,255];
+ const equal=source(120,60,x=>x<60?red:quiet);
+ const fit=rect(0,0,120,60);
+ assert.deepEqual(C.wand(equal,full,fit,120,60).colors,['#70695D','#FF0000']);
+ const sides=source(120,60,x=>x<60?red:blue);
+ const result=C.wand(sides,full,rect(0,0,120,60),160,60);
+ assert.deepEqual(result.colors,['#0000FF','#FF0000']);
+ assert.equal(result.mixed,true);
+});
+test('wand alternatives can be adjusted, inspected and committed in a single undo step',async()=>{
+ const c=editor(),d=c.draft,$=c.$;
+ c.document={createElement:()=>({style:{},setAttribute(){},append(){}})};
+ $('fillChoices').append=function(button){this.children.push(button);};
+ c.readFillPixels=async()=>source(80,40,x=>x<40?blue:red);
+ c.openFill();await $('fillWand').onclick();
+ assert.equal($('fillChoices').children.length,2);
+ const second=$('fillChoices').children[1];
+ second.onclick();assert.equal(c.preview,second.value);
+ $('fillAdjust').onclick();
+ assert.equal($('fillBeforeHex').textContent,second.value);
+ $('fillLight').oninput({target:{valueAsNumber:100}});
+ const after=c.preview;
+ $('fillPeek').onclick();$('fillPeek').onclick();
+ assert.equal(c.preview,after);
+ assert.equal(d.undo.length,0);
+ $('fillApply').onclick();assert.equal(d.undo.length,1);
+ assert.equal(d.record.fillColor,after);
+ $('undo').click();assert.equal(d.record.fillColor,'#102030');
+});
+test('dragging Reprendre clamps it inside the screen and consumes the following Android click',async()=>{
+ const c=editor(),$=c.$,b=$('fillPeek');
+ Object.assign(b,{offsetLeft:90,offsetTop:20,offsetWidth:90,offsetHeight:44});
+ c.editorEdge=24;
+ c.openFill();await c.fillAction('black');
+ b.onclick();
+ const e=(x,y)=>({clientX:x,clientY:y,isPrimary:true,pointerId:2,button:0});
+ b.pointerdown(e(105,34));b.pointermove(e(-20,1000));b.pointerup(e(-20,1000));
+ b.lostpointercapture(e(-20,1000));b.onclick({detail:1});
+ assert.equal(b.textContent,'Reprendre');
+ assert.equal(b.style.left,'8px');
+ assert.equal(b.style.top,'128px');
+ assert.equal(c.draft.undo.length,0);
+ b.pointerdown(e(55,150));b.pointerup(e(57,151));b.onclick({detail:1});
+ assert.equal(b.textContent,'Aperçu');assert.equal(b.style.left,'');
+ b.onclick();
+ assert.equal(b.style.top,'128px');
+ assert.ok(c.backInEditor());assert.equal(c.preview,'#000000');
+ assert.ok(c.backInEditor());assert.equal(c.preview,'#102030');
+ c.openFill();c.$('fillPeek').onclick();assert.equal(b.style.top,'');
 });

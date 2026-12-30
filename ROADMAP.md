@@ -47,13 +47,11 @@ Les points rognage non destructif, magnétisme géométrique et détection de fr
 
 ### 48.3. Couleur de remplissage — évolutions restantes
 
-La pipette, la couleur du contour et le raccourci Noir figurent dans [la spécification du cadreur](SPEC.MD#éditeur-de-cadrage). Charles a validé ce premier lot sur le S25 en V1.4.5. En V1.4.6, apprécier sur le S25 la précision de la roue et du curseur ainsi que la reprise après aperçu en mode manuel et à la pipette.
+La pipette, la couleur du contour et le raccourci Noir figurent dans [la spécification du cadreur](SPEC.MD#éditeur-de-cadrage). Charles a validé ce premier lot sur le S25 en V1.4.5. Il a validé la roue, le curseur et l’aperçu en V1.4.6. La baguette magique et le déplacement de Reprendre sont décrits dans la même spécification depuis la V1.4.7.
+
+Sur le S25, vérifier au fil de l’usage le choix des teintes sur des peintures, des icônes et des images à bordures contrastées. Comparer avec Couleur du contour et une nuance assombrie manuellement. Apprécier le déplacement de Reprendre sans sortie involontaire et la disposition des commandes, y compris dans un album lié.
 
 Saisie hexadécimale directe et raccourci blanc : options encore à décider. Le code est déjà affiché et le blanc est accessible au centre de la roue à luminosité maximale.
-
-**Baguette magique** : n'est pas une sélection de pixels par similarité comme dans certains éditeurs. Ici elle doit proposer **une couleur de remplissage harmonieuse d'après l'ensemble de la composition retenue**, même quand ses bords sont hétérogènes. Précédent : AndroidX Palette extrait des couleurs dominantes/fréquentes et des nuances vibrant/muted/light/dark (https://developer.android.com/reference/androidx/palette/graphics/Palette). Proposition : quantifier un échantillonnage uniforme de la zone retenue (p. ex. image réduite 128–256 px, 6–10 classes OKLab ; privilégier couleurs représentatives de surface et modérément saturées, sans éliminer noir/blanc/neutres), classer des candidats par population, proximité perceptuelle du contour et caractère sobre, afin de privilégier une teinte qui ne détourne pas l'attention de l'image. Appliquer au brouillon la meilleure couleur, permettre de corriger dans la roue ; en cas d'ambiguïté, proposer quelques alternatives cliquables (validé). Comparer visuellement dominante, sombre/mate et couleur du contour sur tableaux, icônes et autres images de styles variés ; aucun résultat universellement « harmonieux ». Pas de modèle ML ni appel distant, pas d'invention de texture. Pour une même image/cadrage l'action est déterministe.
-
-- La baguette magique devra elle aussi agir ponctuellement et conserver le résultat hexadécimal. Réutiliser l’aperçu, l’annulation et l’historique du panneau de remplissage.
 
 ## Albums — évolutions différées
 

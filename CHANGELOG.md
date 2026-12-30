@@ -2,6 +2,12 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.4.7 — 30 décembre 2026 (développement)
+
+- Dans le cadreur, **Couleurs** suit l’aimant en haut. Les cinq commandes ont le même espacement. En bas, le sélecteur Verrouillage/Accueil des albums liés se centre entre Annuler/Rétablir et Valider.
+- **Baguette magique** propose jusqu’à trois teintes tirées de la composition visible. Choisir une teinte, l’affiner dans Ajuster et appliquer une seule fois.
+- Pendant l’aperçu, **Reprendre** est translucide et peut se déplacer au doigt sans refermer l’aperçu.
+
 ## V1.4.6 — 30 décembre 2026 (développement)
 
 - **Ajuster** ouvre une roue de teinte et de saturation avec curseur de luminosité et comparaison Avant / Après. Toucher Avant reprend la teinte de départ.

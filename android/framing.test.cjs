@@ -132,3 +132,15 @@ test('editor text buttons use the shared label spacing, reserving iconBtn for SV
  assert.ok(icons?.length);
  for(const tag of icons)assert.match(editor.slice(editor.indexOf(tag)+tag.length),/^\s*<svg\b/,tag);
 });
+
+test('editor controls follow the visual and keyboard order on linked and independent screens',()=>{
+ const html=require('node:fs').readFileSync(__dirname+'/app/src/main/assets/index.html','utf8');
+ const top=html.split('<div class="editorTop">')[1].split('<div class="editorBottom">')[0];
+ const bottom=html.split('<div class="editorBottom">')[1].split('<div id="fillPanel"')[0];
+ assert.deepEqual([...top.matchAll(/<button [^>]*class="[^"]*\biconBtn\b[^"]*"[^>]*>/g)].map(m=>m[0].match(/(?:data-menu|id)="([^"]+)"/)[1]),
+  ['menuImage','menuFrame','menuGuides','magnet','fillOpen']);
+ assert.match(top,/id="fillOpen"[^>]*aria-label="Couleurs"/);
+ assert.ok(!top.includes('id="editorLink"'));
+ assert.match(bottom,/id="undo".*id="redo".*id="editorLink" hidden.*id="editorLock".*id="editorHome".*id="validate"/s);
+ assert.ok(!bottom.includes('id="fillOpen"'));
+});

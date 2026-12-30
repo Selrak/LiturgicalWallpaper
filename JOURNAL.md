@@ -276,6 +276,16 @@ Le 30 décembre 2026, Charles confirme sur le Galaxy S25 la validation des outil
 
 **Livraison locale.** Workflow commun réussi. Les tests de version contrôlent l’en-tête et À propos avec la même valeur Android. Signature vérifiée par le certificat épinglé, puis comparaison des quatre ressources app.js, fill-model.js, style.css et index.html avec le paquet. Sur le Galaxy S25, ADB confirme la mise à jour de la V1.4.5 (65) vers la V1.4.6 (66). SHA-256 installé identique à l’APK signé sur le Mac. Contrôle visuel sur l’appareil laissé à Charles.
 
+Le 30 décembre 2026, Charles valide la V1.4.6 sur son Galaxy S25 (« testé validé »). La recette de l’ajustement manuel et de l’aperçu est close.
+
+## 30 décembre 2026 — V1.4.7, baguette magique et commandes du cadreur
+
+À la demande de Charles, la baguette magique reprend les critères de la feuille de route et réutilise l’échantillonnage local et le classement perceptuel du contour. Elle analyse la composition entière visible. L’aperçu conserve un bouton Reprendre à opacité réduite (62 % au repos), déplaçable. Couleurs passe juste après l’aimant. Verrouillage et Accueil se trouvent dans la rangée basse des cadrages liés.
+
+**Contrôles sur le Mac.** Les tests de non-régression couvrent les surfaces dominantes, les bords, le rognage et la translation, l’opacité, les couleurs neutres, l’ambiguïté, la correction dans la roue, la capture du doigt, les bornes, le clic après glissement et l’ordre des commandes. Deux cas ont conduit à écarter davantage les couleurs presque invisibles et à conserver une teinte qui occupe une forte proportion de la surface même si elle est éloignée du bord. Chrome sur mire a révélé que le bouton Reprendre s’étirait après glissement vers la gauche. Correction par largeur intrinsèque. Nouvelle mesure de taille et de position, reprise de la teinte, affichage des menus et des commandes en cadrage et rognage. Les essais ont aussi mis en évidence une différence de largeur de deux pixels pour l’aimant sur les écrans de 240 et 260 pixels CSS, corrigée. Répartition égale et sélecteur centré vérifiés sur douze largeurs de 240 à 820 px CSS. Contrôle du parcours couleur de 280 à 820 px CSS. Sur JavaScript, 186 tests Android réussis.
+
+**Livraison locale.** Le workflow commun contrôle l’en-tête et À propos, compile puis vérifie la signature avec le certificat épinglé. Les quatre ressources index.html, style.css, app.js et fill-model.js correspondent aux sources. Mise à jour ADB du Galaxy S25 de la V1.4.6 (66) à la V1.4.7 (67). Android confirme la version et le SHA-256 de l’APK installé correspond au fichier du Mac. Charles conserve la vérification physique et l’appréciation des teintes sur ses images.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

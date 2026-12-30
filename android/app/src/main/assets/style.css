@@ -177,15 +177,14 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #editorMessage{bottom:calc(max(24px,env(safe-area-inset-bottom)) + 120px)}
 /* Editor: themed drop-down menus, every control semi-transparent so the framing stays visible. */
 #editor{--glass:color-mix(in srgb,var(--editor) 55%,transparent)}
-.editorTop{display:flex;flex-wrap:nowrap;gap:6px;align-items:flex-start}.editorMenu{flex:1;min-width:0;position:relative;pointer-events:none}
+.editorTop{display:flex;flex-wrap:nowrap;gap:0;align-items:flex-start;justify-content:space-between}
+.editorMenu{flex:none;min-width:0;position:relative;pointer-events:none}
 .editorTop .menuToggle,.editorMenu .menuPanel button,.editorBottom button,.editorLink button,.guideVisibility{background:var(--glass);color:var(--editorInk);border:1px solid color-mix(in srgb,var(--accent) 70%,transparent);backdrop-filter:blur(6px)}
 .editorTop .menuToggle{width:100%;margin:0;pointer-events:auto;padding:9px 6px;font-size:13px}.editorTop .menuToggle[aria-expanded=true]{background:color-mix(in srgb,var(--accent) 60%,transparent);color:var(--ink)}
 .menuPanel{position:absolute;top:calc(100% + 4px);left:0;min-width:100%;width:max-content;max-width:calc(100vw - 32px);display:flex;flex-direction:column;gap:4px;pointer-events:auto;z-index:3}.menuPanel[hidden]{display:none}
-.editorMenu:last-child .menuPanel{left:auto;right:0}
 .menuPanel button{margin:0;padding:10px 12px;font-size:13px;text-align:left;width:100%}.menuPanel .guideVisibility{justify-content:flex-start;padding:9px 12px;font-size:13px;border-radius:var(--radius,8px)}
 .editorBottom #validate{background:color-mix(in srgb,var(--accent) 70%,transparent);color:var(--ink)}
 .editorLink{top:calc(max(22px,env(safe-area-inset-top)) + 46px)}.editorLink button.active{background:color-mix(in srgb,var(--accent) 70%,transparent);color:var(--ink)}
-.editorMenu:nth-child(2) .menuPanel{left:50%;transform:translateX(-50%)}
 .linkChain.small{width:24px;height:24px;padding:3px}
 .editorHistory{display:flex;gap:8px;pointer-events:none}.editorHistory button{pointer-events:auto;width:52px;padding:9px;display:grid;place-items:center}.editorHistory svg{width:24px;height:24px}.editorHistory button:disabled{opacity:.35}
 /* Editor V0.14: compact icon buttons, all controls translucent (framing stays visible). */
@@ -193,14 +192,22 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #editor button,#editor .guideVisibility{background:var(--glass)!important;border-color:var(--glassLine)!important;backdrop-filter:blur(6px)}
 #editor .menuToggle[aria-expanded=true],#editor #validate{background:var(--glassAccent)!important;color:var(--ink)}
 .iconBtn{width:46px;height:46px;min-height:0;padding:0!important;display:grid;place-items:center;flex:none!important;margin:0}.iconBtn svg{width:26px;height:26px;display:block}
-.editorTop{justify-content:flex-start;align-items:flex-start}.editorMenu{flex:none}.editorMenu .menuPanel,.editorMenu:nth-child(2) .menuPanel,.editorMenu:last-child .menuPanel{left:0;right:auto;transform:none}
+.editorMenu:nth-child(2) .menuPanel{max-width:calc(75vw - 32px)}
+.editorMenu:nth-child(3) .menuPanel{left:50%;transform:translateX(-50%)}
 .editorTop .menuToggle{width:46px}
-#editor .editorScreens{margin-left:auto;display:flex;pointer-events:auto;border:1px solid var(--glassLine);border-radius:999px;overflow:hidden;background:var(--glass);backdrop-filter:blur(6px)}
+#editor .editorScreens{margin-inline:auto;gap:0;display:flex;pointer-events:auto;border:1px solid var(--glassLine);border-radius:999px;overflow:hidden;background:var(--glass);backdrop-filter:blur(6px)}
 #editor .editorScreens button{background:transparent!important;border:0!important;border-radius:0;width:50px;color:var(--editorInk)}
 #editor .editorScreens button+button{border-left:1.5px solid color-mix(in srgb,var(--editorInk) 45%,transparent)!important}
 #editor .editorScreens button.active{background:var(--glassAccent)!important;color:var(--ink)}
 #editor .editorScreens[hidden]{display:none}
-#editor .editorScreens{gap:0}#editor .editorScreens button+button{border-left:1.5px solid rgba(0,0,0,.4)!important}
+@media(max-width:304px){
+ .editorHistory{gap:4px}.editorHistory button,#editor .editorScreens button{width:44px}
+}
+@media(max-width:279px){
+ .editorTop,.editorBottom{left:4px;right:4px;gap:0}
+ #editor .editorTop :is(.menuToggle,#magnet,#fillOpen),#editor #validate{min-width:0;width:min(44px,calc((100vw - 8px)/5))}
+ .editorHistory{gap:2px}
+}
 #aboutScreen{position:fixed;inset:0;z-index:25;background:var(--bg);color:var(--fg);overflow:auto;overscroll-behavior:contain}#aboutScreen .heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 12px 8px}#aboutScreen main{padding:0 10px 20px}.aboutLicences{padding-left:18px;margin:0}
 #notificationScreen [hidden],#preferencesDialog [hidden],section[hidden]{display:none!important}
 
@@ -214,7 +221,7 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #editor #magnet{width:46px;min-width:42px;padding:8px;pointer-events:auto;flex:none}
 #editor #magnet[aria-pressed=true]{background:var(--glassAccent)!important;color:var(--ink);box-shadow:inset 0 0 0 2px #e6bc57}
 #editor #magnet[aria-pressed=false]{opacity:.66}
-#editor.cropMode .editorMenu,#editor.cropMode #editorLink,#editor.cropMode #validate{display:none!important}
+#editor.cropMode .editorMenu,#editor.cropMode #fillOpen,#editor.cropMode #editorLink,#editor.cropMode #validate{display:none!important}
 
 #choice,#webDialog{color:var(--fg);max-height:88vh;overflow:auto;overflow-wrap:anywhere}
 #choice::backdrop,#webDialog::backdrop{background:#000b}
@@ -234,9 +241,9 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #editor.sharedImport{z-index:90}
 #webTitle:focus{outline:none}
 
-/* The swatch floats in the existing history row. The picker never resizes the wallpaper. */
-#fillOpen{margin-left:auto;pointer-events:auto}
-#editor.cropMode #fillOpen,#editor.fillMode :is(.editorTop,.editorBottom,#editorMessage,#guideOverlay){display:none!important}
+/* The colour panel never resizes the wallpaper. */
+#fillOpen{pointer-events:auto}
+#editor.fillMode :is(.editorTop,.editorBottom,#editorMessage,#guideOverlay){display:none!important}
 #fillPanel,#fillStage{position:absolute;inset:0;touch-action:none;user-select:none}
 #fillPanel{z-index:4;color:var(--editorInk)}
 #fillStage{cursor:default}
@@ -244,7 +251,10 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #fillBar{position:absolute;bottom:max(24px,calc(var(--editor-edge,24px) + 4px),env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(420px,calc(100% - 20px));max-height:calc(100% - var(--editor-edge,24px) - 24px);overflow:auto;touch-action:pan-y;padding:10px;border-radius:20px;border:1px solid var(--glassLine);background:color-mix(in srgb,var(--editor) 93%,var(--surface));backdrop-filter:blur(16px);box-shadow:0 6px 24px #0006;display:grid;gap:8px}
 #fillHint{font-size:13px;text-align:center;line-height:1.35;padding:0 3px}
 #fillTools,#fillActions,#fillChoices{display:flex;align-items:center;gap:6px}
-#fillTools{display:grid;grid-template-columns:1.2fr 1.8fr .8fr}
+#fillTools{display:grid;grid-template-columns:1.2fr 1.4fr 1.2fr .72fr}
+#editor #fillBar #fillTools button{padding:7px 4px;line-height:1.2;overflow-wrap:normal}
+@media(max-width:365px){#fillPick svg{display:none}#editor #fillBar #fillTools button{font-size:12px;padding:7px 2px}}
+@media(max-width:310px){#fillTools{grid-template-columns:1fr 1fr}}
 #editor #fillBar button{margin:0;min-width:0;min-height:44px;font-size:13px;font-weight:600;line-height:1.25;color:var(--editorInk);padding:7px;overflow-wrap:anywhere;border-radius:13px;background:transparent!important}
 #editor #fillBar button[aria-pressed=true],#editor #fillBar #fillApply{color:var(--ink);background:var(--accent)!important}
 #editor #fillBar #fillApply:disabled{opacity:.42}
@@ -259,7 +269,7 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #fillLens{overflow:hidden;width:112px;height:112px;background:repeating-conic-gradient(#888 0 25%,#ddd 0 50%) 0 0/16px 16px}
 #fillZoom{display:block;width:100%;height:100%;image-rendering:pixelated}
 #fillLens::after{content:'';position:absolute;inset:44.444%;border:1px solid white;box-shadow:0 0 0 1.5px black}
-@media(max-width:355px){#fillPick svg{display:none}#fillBar #fillActions button{padding:5px}#fillSample{font-size:12px;gap:4px}#fillChip{width:20px;height:20px}}
+@media(max-width:355px){#fillBar #fillActions button{padding:5px}#fillSample{font-size:12px;gap:4px}#fillChip{width:20px;height:20px}}
 
 #fillView{position:absolute;top:max(18px,env(safe-area-inset-top));left:12px;padding:8px 14px;min-height:44px;font-size:14px}
 #editor #fillView{background:var(--surface)!important;color:var(--fg)}
@@ -267,8 +277,10 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #fillOverview{position:absolute;left:50%;transform:translateX(-50%);pointer-events:none;box-shadow:0 0 0 1px #fff9}
 
 /* Manual fill: a full-value HSV disc and a separate black-to-hue ramp. */
-#fillPeek{position:absolute;top:max(18px,env(safe-area-inset-top));right:12px;padding:8px 14px;min-height:44px;font-size:14px}
-#editor #fillPeek{background:var(--surface)!important;color:var(--fg)}
+#fillPeek{position:absolute;width:max-content;top:max(18px,env(safe-area-inset-top));right:12px;padding:8px 14px;min-height:44px;font-size:14px}
+#editor #fillPeek{background:var(--surface)!important;color:var(--fg);touch-action:none}
+#editor #fillPanel.inspecting #fillPeek{opacity:.62;backdrop-filter:none;cursor:grab}
+#editor #fillPanel.inspecting #fillPeek:active{opacity:.85;cursor:grabbing}
 #fillPanel.inspecting :is(#fillBar,#fillLens,#fillTarget,#fillView,#fillOverview){display:none}
 #fillPanel.inspecting #fillStage{background:transparent;cursor:pointer}
 #fillManual,#fillToolsBack,#fillBar.adjusting :is(#fillTools,#fillHint){display:none}

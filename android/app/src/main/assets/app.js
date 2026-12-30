@@ -1387,7 +1387,7 @@ let fillSession=null;
 function showFillSwatch(color){
  $('fillOpen').disabled=false;
  $('fillSwatch').setAttribute('fill',color);
- $('fillOpen').setAttribute('aria-label','Couleur de remplissage : '+color);
+ $('fillOpen').setAttribute('aria-label','Couleurs : '+color);
 }
 function openFill(){
  if(!draft||!editorImage||busy||cropMode||guideDraft||pointers.size||fillSession)return;
@@ -1398,6 +1398,7 @@ function openFill(){
  $('fillBar').classList.remove('adjusting');
  $('fillAdjust').setAttribute('aria-expanded','false');
  $('fillPeek').setAttribute('aria-pressed','false');$('fillPeek').textContent='Aperçu';
+ $('fillPeek').style.left=$('fillPeek').style.top='';
  $('editor').classList.add('fillMode');
  $('fillPanel').hidden=false;$('fillOpen').setAttribute('aria-expanded','true');
  $('fillPick').focus({preventScroll:true});
@@ -1432,6 +1433,8 @@ function previewFill(color,hint){
  $('fillApply').disabled=!color||color===draft.record.fillColor;
  for(const b of $('fillChoices').children)b.setAttribute('aria-pressed',String(b.value===color));
  $('fillPick').setAttribute('aria-pressed',String(t.mode==='pick'));
+ $('fillWand').setAttribute('aria-pressed',String(t.mode==='wand'));
+ $('fillContour').setAttribute('aria-pressed',String(t.mode==='contour'));
  $('fillStage').classList.toggle('sampling',t.mode==='pick');
  renderEditor();
 }
@@ -1453,13 +1456,53 @@ function setFillInspection(on){
  const t=fillSession;
  if(!t||t.drag||!t.color)return;
  t.inspect=on;
+ t.peekDrag=null;t.suppressTap=false;
  $('fillPanel').classList.toggle('inspecting',on);
  $('fillPeek').textContent=on?'Reprendre':'Aperçu';
  $('fillPeek').setAttribute('aria-pressed',String(on));
+ if(on&&t.peek)placeFillPeek(t,t.peek.x,t.peek.y);
+ else $('fillPeek').style.left=$('fillPeek').style.top='';
  $('fillPeek').focus({preventScroll:true});
  if(!on&&t.resizePending)resizeFillPicker();
 }
-$('fillPeek').onclick=()=>setFillInspection(!fillSession?.inspect);
+// Keep a dragged handle inside the usable screen, even after a change of orientation.
+function placeFillPeek(t,x,y){
+ const panel=$('fillPanel').getBoundingClientRect(),button=$('fillPeek');
+ const right=Math.max(8,panel.width-button.offsetWidth-8);
+ const bottom=Math.max(18,panel.height-button.offsetHeight-editorEdge-4);
+ t.peek={x:clamp(x,8,right),y:clamp(y,18,bottom)};
+ button.style.left=t.peek.x+'px';button.style.top=t.peek.y+'px';
+}
+const fillPeek=$('fillPeek');
+fillPeek.addEventListener('pointerdown',e=>{
+ const t=fillSession;
+ if(!t?.inspect||t.peekDrag||e.button!==0||!e.isPrimary)return;
+ fillPeek.setPointerCapture(e.pointerId);
+ t.suppressTap=false;
+ t.peekDrag={id:e.pointerId,x:e.clientX,y:e.clientY,left:fillPeek.offsetLeft,top:fillPeek.offsetTop};
+});
+function moveFillPeek(e){
+ const t=fillSession,d=t?.peekDrag;
+ if(!d||d.id!==e.pointerId)return;
+ const x=e.clientX-d.x,y=e.clientY-d.y;
+ if(!t.suppressTap&&Math.hypot(x,y)<6)return;
+ t.suppressTap=true;
+ placeFillPeek(t,d.left+x,d.top+y);
+}
+fillPeek.addEventListener('pointermove',moveFillPeek);
+for(const event of ['pointerup','pointercancel','lostpointercapture'])fillPeek.addEventListener(event,e=>{
+ const t=fillSession;
+ if(t?.peekDrag?.id!==e.pointerId)return;
+ if(event==='pointerup')moveFillPeek(e);
+ t.peekDrag=null;
+});
+fillPeek.onclick=e=>{
+ const t=fillSession;
+ if(!t||t.peekDrag)return;
+ // Android also synthesizes a click after a captured drag. A keyboard click has detail zero.
+ if(t.suppressTap&&e?.detail){t.suppressTap=false;return;}
+ setFillInspection(!t.inspect);
+};
 
 // The colour wheel edits the current preview. Only closeFill(true) changes the draft.
 function resetFillTools(t,mode){
@@ -1568,9 +1611,15 @@ async function fillAction(mode){
    previewFill(null,'Touchez l’image puis glissez pour affiner.');
    return;
   }
-  const {colors,mixed}=FillModel.contour(source,crop,frameRects().rect,sw,sh);
-  if(!colors.length){previewFill(null,'Le contour est transparent. Essayez la pipette.');return;}
-  const hint=mixed?'Bords contrastés · teinte proposée':'Couleur du contour';
+  const magic=mode==='wand';
+  const analyze=magic?FillModel.wand:FillModel.contour;
+  const {colors,mixed}=analyze(source,crop,frameRects().rect,sw,sh);
+  if(!colors.length){
+   previewFill(null,magic?'Aucune couleur visible. Essayez la pipette.':'Le contour est transparent. Essayez la pipette.');
+   return;
+  }
+  const hint=magic?(mixed?'Baguette magique · comparez les nuances':'Baguette magique · couleur proposée'):
+   (mixed?'Bords contrastés · teinte proposée':'Couleur du contour');
   if(colors.length>1){
    for(const color of colors){
     const button=document.createElement('button'),chip=document.createElement('span');
@@ -1649,6 +1698,10 @@ function positionLens(finger,point){
 }
 function resizeFillPicker(){
  const t=fillSession;
+ if(t?.inspect){
+  t.peekDrag=null;
+  if(t.peek)placeFillPeek(t,t.peek.x,t.peek.y);
+ }
  if(t?.mode!=='pick'||!t.pixels)return;
  t.drag=null;
  if(t.inspect){t.resizePending=true;return;}
@@ -1667,7 +1720,7 @@ const fillStage=$('fillStage');
 fillStage.addEventListener('pointerdown',e=>{
  const t=fillSession;
  if(!t)return;
- if(t.inspect||t.mode==='adjust'){
+ if(t.inspect||t.mode==='adjust'||t.mode==='wand'){
   if(e.isPrimary&&e.button===0)setFillInspection(!t.inspect);
   return;
  }
@@ -1694,6 +1747,7 @@ $('fillCancel').onclick=()=>closeFill();
 $('fillApply').onclick=()=>closeFill(true);
 $('fillBlack').onclick=()=>fillAction('black');
 $('fillContour').onclick=()=>fillAction('contour');
+$('fillWand').onclick=()=>fillAction('wand');
 $('fillPick').onclick=()=>fillAction('pick');
 $('fillView').onclick=toggleFillView;
 

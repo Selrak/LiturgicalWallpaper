@@ -134,6 +134,62 @@
   }
   return {colors,mixed};
  }
+ // Sample the area actually retained on the wallpaper, never the guides, margins or hidden crop.
+ function composition(source,crop,rect,W,H){
+  const area={...crop};
+  for(const [lo,hi,size,screen] of [['left','right',rect.w,W],['top','bottom',rect.h,H]]){
+   const span=crop[hi]-crop[lo];
+   area[lo]=crop[lo]+span*clamp(-rect[lo]/size,0,1);
+   area[hi]=crop[lo]+span*clamp((screen-rect[lo])/size,0,1);
+   if(area[hi]<=area[lo])return [];
+  }
+  const {left,right,top,bottom}=limits(area,source.width,source.height);
+  const w=right-left+1,h=bottom-top+1,cols=Math.min(w,128),rows=Math.min(h,128);
+  const {data,width}=source,points=[];
+  for(let j=0;j<rows;j++){
+   const y=top+Math.floor(h*(j+.5)/rows);
+   for(let i=0;i<cols;i++){
+    const x=left+Math.floor(w*(i+.5)/cols),k=4*(y*width+x);
+    if(!data[k+3])continue;
+    const c=lab(linear[data[k]],linear[data[k+1]],linear[data[k+2]]);
+    // Nearly invisible colours have little influence on the composite against an opaque fill.
+    points.push({x,y,c,weight:(data[k+3]/255)**2});
+   }
+  }
+  return points;
+ }
+ function wand(source,crop,rect,W,H){
+  let points=composition(source,crop,rect,W,H);
+  if(!points.length)return {colors:[],mixed:false};
+  const total=points.reduce((sum,p)=>sum+p.weight,0);
+  const edges=samples(source,limits(crop,source.width,source.height),seams(rect,W,H));
+  const length=edges.reduce((sum,p)=>sum+p.weight,0);
+  const palette=[];
+  // Reuse the contour's OKLab groups and representative pixels. Surface area is primary.
+  for(let i=0;i<8&&points.length;i++){
+   const {selected,mass,rest}=representative(points);
+   const area=mass/total;
+   const near=length?edges.reduce((sum,p)=>{
+    const similarity=1/(1+distance(p.c,selected.c)/.20**2);
+    return sum+p.weight*similarity;
+   },0)/length:0;
+   const chroma=Math.hypot(selected.c[1],selected.c[2]);
+   const quiet=1/(1+(chroma/.19)**2);
+   // Square root tempers the advantage of a large group. Neutral tones remain eligible.
+   const score=.65*Math.sqrt(area)+.23*near+.12*quiet;
+   palette.push({score,area,c:selected.c,color:colorAt(source,selected.x,selected.y)});
+   points=rest;
+  }
+  palette.sort((a,b)=>b.score-a.score);
+  const choices=[];
+  // Keep credible alternatives, including a large patch that is far from the seams.
+  for(const p of palette){
+   if(choices.length===3)break;
+   if(p.score<.78*palette[0].score&&p.area<.30)continue;
+   if(choices.every(q=>distance(p.c,q.c)>.09**2))choices.push(p);
+  }
+  return {colors:choices.map(p=>p.color),mixed:choices.length>1};
+ }
  // HSV uses degrees clockwise from red at the right of the wheel.
  // Keep V in byte units so moving the brightness alone preserves the original RGB ratios.
  function fromHex(hex){
@@ -161,5 +217,5 @@
   const s=radius<.02?0:Math.min(radius,1);
   return {h,s,v:hsv.v||255};
  }
- return {fromHex,toHex,wheelColor,wheelPoint,limits,colorAt,cursor,pixel,seams,contour};
+ return {wand,fromHex,toHex,wheelColor,wheelPoint,limits,colorAt,cursor,pixel,seams,contour};
 });
