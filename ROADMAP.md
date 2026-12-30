@@ -8,10 +8,6 @@ L'ancienne spécification et l'ancienne feuille de route sont conservées à l'i
 
 - **Soigner les fenêtres de dialogue.** Remplacer en priorité les alertes et confirmations WebView dont le titre affiche « La page … indique ». Utiliser des titres qui décrivent l’action, des choix explicites et la présentation de l’application. Vérifier le bouton Retour, l’annulation par défaut et la protection des modifications en cours. Ce chantier est réalisable avec l’interface actuelle.
 
-## Vérification de la V1.4.1
-
-Sur le S25, Charles vérifie que la préférence de thème a disparu. Choisir une célébration d’une autre couleur par date ou par recherche. Vérifier la couleur du jour pendant la consultation, celle de l’essai pendant le décompte malgré un autre choix, puis le retour par « Arrêter l’essai » et à l’échéance. Vérifier la reprise de l’essai après réouverture.
-
 ## Recettes à terminer
 
 | Chantier | État / travail restant |

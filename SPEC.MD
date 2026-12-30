@@ -139,7 +139,7 @@ Copies privées choisies pour l'autonomie et la sauvegarde portables ; pas de UR
 
 ## Etat des validations
 
-- V1.4.1 — compilation, signature et mise à jour ADB vérifiées sur S25. Charles assure la validation visuelle du thème temporaire. Voir [le journal](JOURNAL.md).
+- V1.4.1 — compilation, signature et mise à jour ADB vérifiées. Charles a [validé le thème de l’essai sur le Galaxy S25](JOURNAL.md#30-décembre-2026--v141-couleur-de-lessai), de la consultation au retour automatique ou anticipé.
 
 - V1.4.0 — [compilation, signature et installation vérifiées](JOURNAL.md#29-décembre-2026--v140-essai-des-fonds-pendant-une-minute). Charles a validé cette version sur le Galaxy S25 et autorisé sa publication sur GitHub Releases.
 
