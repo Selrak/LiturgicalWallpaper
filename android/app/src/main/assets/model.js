@@ -282,7 +282,7 @@
  }
  function currentPhoto(a,r){
   if(!a?.photos.length||broken(a))return null;
-  if(!rotates(a))return a.photos.find(p=>p.pid===a.fixed)||active(a)[0]||a.photos[0];
+  if(a.mode==='fixed')return a.photos.find(p=>p.pid===a.fixed)||active(a)[0]||a.photos[0];
   const {seq,i}=shownIndex(a,r);return a.photos.find(p=>p.pid===seq[i]);
  }
  function adventStart(year){const c=new Date(Date.UTC(year,11,25)),wd=c.getUTCDay();return Date.UTC(year,11,25-(wd===0?7:wd)-21);}

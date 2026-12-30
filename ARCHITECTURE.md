@@ -1,6 +1,6 @@
 # Fond liturgique — architecture et choix techniques
 
-Ce document décrit l'architecture **effectivement implémentée** de Fond liturgique et les invariants à conserver lorsqu'on la fait évoluer. État de référence : développement V1.4.1 (versionCode 61). Il n'est ni un catalogue d'API ni un historique des versions.
+Ce document décrit l'architecture **effectivement implémentée** de Fond liturgique et les invariants à conserver lorsqu'on la fait évoluer. État de référence : développement V1.4.2 (versionCode 62). Il n'est ni un catalogue d'API ni un historique des versions.
 
 - [SPEC.MD](SPEC.MD) : comportement attendu, règles liturgiques et fonctionnalités actuelles.
 - [ROADMAP.md](ROADMAP.md) : décisions non réalisées, questions et recettes ouvertes.
@@ -113,7 +113,7 @@ Une clé d'association est `<screen>|<slot>` ; `screen` vaut `home`, `lock` ou `
 - Les nouveaux albums sont liés initialement lorsque ni l'un ni l'autre écran ne possédait d'album propre au slot ; les albums indépendants et les opérations de liaison/déliaison restent possibles. La migration des anciennes associations mono-image/`both` et des anciens albums identiques conserve les cadrages des deux écrans ; la liaison automatique des deux anciens albums identiques reprend les réglages et la rotation de verrouillage.
 - L'état de rotation utilise notamment `cur` (pid), `idx`, `mark` (échéance déjà traitée) et `perm` (permutation persistée). `rotate` ne travaille que sur les albums réellement utilisés ; déduplique le traitement d'un album commun ; l'héritage ne crée pas de deuxième curseur.
 - Les marques sont `d:<jour effectif>` en quotidien, `o:<jour effectif>` pour une occurrence de slot de jour ou `o:<année liturgique>` pour un slot de temps/période, `hN:<jour civil>#<tranche>` pour N heures (alignées sur minuit local, N parmi 1, 2, 3, 4, 6, 8, 12). Le mode par défaut est fixe pour un slot de jour, quotidien pour un slot de temps/période. Le premier passage et un changement de famille/intervalle ne consomment pas d’image ; plusieurs échéances manquées rattrapent un seul pas. L'aléatoire répète sa permutation, au lieu de reconstruire un ordre à chaque affichage.
-- Mode fixe et rotation sont distincts : le masque concerne la rotation ; un album tournant entièrement masqué est en erreur, non un album acceptable à appliquer. L'aperçu peut signaler cet album hérité alors que le plan effectif le saute. Ne pas confondre aperçu, association sauvegardée et image effectivement appliquée.
+- Seul le mode fixe consulte le choix `fixed`. En rotation, `currentPhoto` lit la séquence filtrée même avec une seule entrée active. `rotates` décide uniquement de l’avancement et de la planification. Avec zéro entrée active, un album tournant entièrement masqué est en erreur, non un album acceptable à appliquer. L'aperçu peut signaler cet album hérité alors que le plan effectif le saute. Ne pas confondre aperçu, association sauvegardée et image effectivement appliquée.
 
 `app.js` orchestre ces fonctions ; les opérations de brouillon doivent rester sans mutation des données validées. La simulation lit la position réelle sans l'avancer. Les tests de migration, de liaison et de rotation portent sur ces contrats, notamment quand les cadrages ou la composition changent.
 

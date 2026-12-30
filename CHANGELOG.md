@@ -2,6 +2,10 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.4.2 — 30 décembre 2026 (développement)
+
+- Quand une seule image reste active dans la rotation, l’album, les aperçus et les fonds utilisent cette image, même si l’ancien choix fixe est masqué.
+
 ## V1.4.1 — 30 décembre 2026 (développement)
 
 - L’application garde les couleurs du jour pendant la consultation. Le thème prend la couleur de la célébration essayée pendant la minute et retrouve celle du jour à l’arrêt ou à l’échéance. Suppression de la préférence qui faisait suivre le thème à chaque sélection.

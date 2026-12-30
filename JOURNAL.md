@@ -226,6 +226,14 @@ Le 30 décembre 2026, mise à jour ADB de la V1.4.0 vers la V1.4.1 (61) sur le G
 
 **Recette physique du 30 décembre 2026 — Galaxy S25, V1.4.1 (61).** Charles confirme « Tout bon ! » après les trois parcours proposés. La préférence de suivi du thème a disparu. La consultation par date ou recherche garde la couleur du jour. Pendant l’essai, la couleur de la célébration essayée reste affichée malgré un autre choix et la réouverture de l’application. « Arrêter l’essai » et l’expiration de la minute rétablissent le thème du jour. Validation globale de Charles, sans réserve signalée. Le passage des premières vêpres pendant l’essai reste couvert par les tests automatisés.
 
+## 30 décembre 2026 — V1.4.2, dernière image active de la rotation
+
+Sur le Galaxy S25 en V1.4.1, Charles a choisi A en mode fixe puis est passé en rotation quotidienne et a masqué A dans un album lié de deux images. A cumulait l’œil barré et « En cours ». Les deux aperçus et les deux fonds pendant l’essai montraient A. Au retour, A restait masquée et en cours.
+
+Reproduction sur le Mac dans `android/album.test.cjs` avant correction. Quand une seule entrée restait active, `currentPhoto` consultait le choix fixe mémorisé car la rotation n’avait plus à avancer. La V1.4.2 réserve ce choix au mode fixe et lit la séquence filtrée pour tous les modes de rotation. Les albums existants bénéficient de la correction sans migration des données.
+
+Les 22 tests d’album passent, dont la relecture de l’album lié, les deux écrans, l’héritage, l’essai, les ordres séquentiel et aléatoire et le retour au mode fixe. Workflow local réussi, dont 149 tests JS Android et le contrôle de version dans l’en-tête et À propos. APK signé vérifié avec le certificat épinglé, puis installé via ADB sur le S25. Android confirme la V1.4.2 (62) et l’empreinte SHA-256 de l’APK installé correspond au fichier du Mac. Recette visuelle de Charles en attente.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

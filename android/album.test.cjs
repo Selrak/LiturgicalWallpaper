@@ -210,6 +210,32 @@ test('ignored photos stay in the album, are skipped by the rotation and keep the
  assert.equal(shown(s,{},[advent]),id(1));
 });
 
+test('a hidden fixed choice cannot override the sole active image in a linked rotation',()=>{
+ let s=M.link(albumOf(advent,2),advent,'home');
+ const [a,b]=M.album(s,'home',advent).photos;
+ s=M.configure(s,'home',advent,{mode:'fixed',fixed:a.pid});
+ s=M.configure(s,'home',advent,{mode:'daily'});
+ s=M.setSkip(s,'home',advent,[a.pid],true);
+ const key=M.rotationKey(s,'home',advent);
+ const rotation={[key]:{cur:a.pid,idx:1,perm:[a.pid,b.pid]}};
+ for(const state of [s,M.migrate(JSON.parse(JSON.stringify(s)))]){
+  const trial=M.plan(M.trialState(state),[wed,advent],rotation);
+  for(const screen of ['home','lock']){
+   const album=M.album(state,screen,advent);
+   assert.equal(M.currentPhoto(album,M.rotationOf(rotation,state,screen,advent)).pid,b.pid);
+   assert.equal(shown(state,rotation,[wed,advent],screen),b.id);
+   assert.equal(trial[screen].record.id,b.id);
+  }
+ }
+ assert.equal(rotation[key].cur,a.pid);
+ for(const mode of ['occurrence','hours']){
+  const random=M.configure(s,'home',advent,{mode,order:'random'});
+  assert.equal(shown(random,rotation,[advent]),b.id);
+ }
+ s=M.configure(s,'home',advent,{mode:'fixed'});
+ assert.equal(shown(s,rotation,[advent]),a.id);
+});
+
 test('rotation with every photo hidden is an error: inheritance, then PIP, apply natively',()=>{
  let s=albumOf(advent,2,{mode:'daily'});s=M.addPhotos(s,'home',wed,[photo(7),photo(8)],pid);s=M.configure(s,'home',wed,{mode:'daily'});
  const wpids=s.associations['home|day:advent_2_wednesday'].photos.map(p=>p.pid);
