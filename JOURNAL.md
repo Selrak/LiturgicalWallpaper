@@ -256,6 +256,14 @@ Certificat de l’APK conforme à l’empreinte épinglée. Ressources app.js, i
 
 Le 30 décembre 2026, Charles valide sur le Galaxy S25 les six confirmations accessibles en V1.4.4 (64) : choix du fond personnel, restauration d’une sauvegarde, nettoyage des orphelins, réunion des doublons, optimisation des copies et programmation du test des fonds. Deux boutons étaient absents : confirmation des deux fonds personnels après interruption (nº 2) et retour à l’état précédent après restauration (nº 4). Ces deux dialogues restent à observer si le cas se présente. Cette validation porte sur les confirmations.
 
+## 30 décembre 2026 — V1.4.5, couleur des marges du cadreur
+
+Charles a retenu la pipette et la couleur du contour, avec aperçu immédiat, historique et raccourci Noir. Le cadreur enregistre le résultat dans la couleur opaque existante de chaque cadrage. « Voir tout » donne accès à la zone retenue hors écran. La proposition du contour privilégie les jonctions visibles et offre des variantes en cas de contraste. La roue manuelle et la baguette magique restent dans la feuille de route.
+
+Sur le Mac, les dix tests de android/fill.test.cjs couvrent entre autres le rognage, le déplacement au cinquième, les pixels transparents, les bords antagonistes, le repli sur le périmètre, la réponse tardive, l’annulation et les deux cadrages liés. En Chrome sur une mire synthétique, les scripts et le style de l’éditeur avec des données locales simulées ont permis de vérifier l’aperçu, le rejet des bords éliminés, le prélèvement, la reprise du geste, la vue complète, Retour, Appliquer, Annuler/Rétablir et la bascule des écrans. Contrôles de largeur des commandes à 320, 360 et 412 px CSS. Les outils restent à apprécier sur les œuvres et au toucher sur le S25.
+
+Workflow local réussi, dont 175 tests JS Android, contrôle de version dans l’en-tête et À propos, compilation et vérification du certificat épinglé. Les quatre ressources index.html, style.css, app.js et fill-model.js correspondent à celles de l’APK signé. Mise à jour ADB du Galaxy S25 de la V1.4.4 (64) vers la V1.4.5 (65). Identité SHA-256 du paquet installé vérifiée. Installation sans ouverture de l’application. Essais fonctionnels sur téléphone laissés à Charles.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

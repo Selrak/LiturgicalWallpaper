@@ -1074,6 +1074,7 @@ function endGuidePointer(e,cancelled){
 guideStage.addEventListener('pointerup',e=>endGuidePointer(e,false));
 for(const event of ['pointercancel','lostpointercapture'])guideStage.addEventListener(event,e=>endGuidePointer(e,true));
 function openEditor(dest,r){
+ if(fillSession)closeFill();
  $('editor').classList.toggle('sharedImport',!!dest.shared);
  if(draft?.fresh&&draft.record.id!==r.id)Native.discardImage(draft.record.id);
  if(menu)$('albumScreen').hidden=true;
@@ -1081,11 +1082,13 @@ function openEditor(dest,r){
  draft={dest,sources:r.sources||[],record:{id:r.id,...M.frameData(r)},fresh,alt:{},undo:[],redo:[]};editorImage=null;cropMode=false;cropView={x:0,y:0,z:1};imageLines=[];setCropMode(false);
  $('keepFullLabel').hidden=!fresh||dest.personal;$('keepFullImage').checked=!Native.optimizeNew();showGuideOverlay();showEditorLink();updateUndo();
  $('mainView').hidden=true;$('editor').hidden=false;$('editorMessage').textContent='Chargement…';Native.fullscreen(true);
- const n=++imageEpoch,i=new Image();$('validate').disabled=true;paint(canvas,null,null);
+ const n=++imageEpoch,i=new Image();$('fillOpen').disabled=$('validate').disabled=true;paint(canvas,null,null);
  i.onload=()=>{if(draft&&n===imageEpoch){editorImage=i;renderEditor();try{Native.detectImageEdges(draft.record.id,n);}catch{}$('validate').disabled=false;$('editorMessage').textContent='';}};
  i.onerror=()=>{if(draft&&n===imageEpoch)$('editorMessage').textContent='Image non décodable.';};i.src='/image/'+r.id;
 }
-function closeEditor(){closeEditorMenus(null);finishRollback();if(guideDraft)closeGuides();++imageEpoch;try{Native.cancelImageEdges(imageEpoch);}catch{}cropMode=false;cropView={x:0,y:0,z:1};imageLines=[];$('editor').classList.remove('cropMode');$('cropDone').hidden=true;if(draft?.fresh)Native.discardImage(draft.record.id);draft=null;showGuideOverlay();editorImage=null;resetFrameGesture();$('editor').hidden=true;$('editor').classList.remove('sharedImport');$('mainView').hidden=false;Native.fullscreen(false);renderPreviews();if(menu){$('albumScreen').hidden=false;renderAlbum();}}
+function closeEditor(){
+ if(fillSession)closeFill();
+ closeEditorMenus(null);finishRollback();if(guideDraft)closeGuides();++imageEpoch;try{Native.cancelImageEdges(imageEpoch);}catch{}cropMode=false;cropView={x:0,y:0,z:1};imageLines=[];$('editor').classList.remove('cropMode');$('cropDone').hidden=true;if(draft?.fresh)Native.discardImage(draft.record.id);draft=null;showGuideOverlay();editorImage=null;resetFrameGesture();$('editor').hidden=true;$('editor').classList.remove('sharedImport');$('mainView').hidden=false;Native.fullscreen(false);renderPreviews();if(menu){$('albumScreen').hidden=false;renderAlbum();}}
 // Undo / redo of framing actions (gesture, Recentrer/Ajuster/Remplir, framing taken from the other screen),
 // on whichever screen each was made. Leaving the editor without saving is Android's own back.
 const sameFraming=(a,b)=>JSON.stringify(M.frameData(a))===JSON.stringify(M.frameData(b));
@@ -1334,6 +1337,11 @@ function frameRects(r=draft.record){
 }
 function renderEditor(r=draft?.record,editing=gestureKind?.startsWith('crop')&&pointers.size>0,lines=snapGuides){
  if(!draft||!editorImage||!r)return;
+ // Hide framing handles in the colour preview, but never change the projection.
+ if(fillSession){
+  paint(canvas,editorImage,{...r,fillColor:fillSession.color||r.fillColor});return;
+ }
+ showFillSwatch(r.fillColor);
  const g=ctx,{image,normal,rect,w,h}=frameRects(r),cr=M.cropRect(r);
  const css=canvas.getBoundingClientRect(),unit=sw/Math.max(1,css.width);
  if(!cropMode&&!editing)paint(canvas,editorImage,r);
@@ -1374,6 +1382,210 @@ $('cropDone').addEventListener('click',()=>{if(!pointers.size)setCropMode(false)
 $('cropReset').addEventListener('click',()=>{if(!draft||busy||pointers.size)return;const before={...draft.record};draft.record={...draft.record,crop:M.fullCrop()};renderEditor();pushUndo(before);});
 $('magnet').addEventListener('click',()=>{if(!draft||busy)return;try{if(Native.setMagnetEnabled(!magnet))magnet=!magnet;else return;}catch{return;}held={};snapGuides=[];axisHeld=null;renderMagnet();renderEditor();});
 window.onImageEdges=payload=>{try{const p=JSON.parse(payload);if(draft&&p.id===draft.record.id&&p.request===imageEpoch)imageLines=p.lines.filter(e=>['x','y'].includes(e.axis)&&[e.pos,e.start,e.end].every(v=>Number.isFinite(v)&&v>=0&&v<=1)&&e.start<e.end);}catch{}};
+// Colour previews are transient. Only Appliquer enters the framing history.
+let fillSession=null;
+function showFillSwatch(color){
+ $('fillOpen').disabled=false;
+ $('fillSwatch').setAttribute('fill',color);
+ $('fillOpen').setAttribute('aria-label','Couleur de remplissage : '+color);
+}
+function openFill(){
+ if(!draft||!editorImage||busy||cropMode||guideDraft||pointers.size||fillSession)return;
+ finishRollback();closeEditorMenus(null);
+ const original=M.fillColor(draft.record);
+ fillSession={owner:draft,color:original,mode:'',point:null,drag:null,pixels:null};
+ $('editor').classList.add('fillMode');
+ $('fillPanel').hidden=false;$('fillOpen').setAttribute('aria-expanded','true');
+ $('fillPick').focus({preventScroll:true});
+ const {rect}=frameRects();
+ const covered=rect.left<=0&&rect.top<=0&&rect.right>=sw&&rect.bottom>=sh;
+ previewFill(original,covered?'La couleur apparaîtra si vous laissez des marges.':'Couleur de remplissage');
+}
+function closeFill(apply=false){
+ const tool=fillSession;
+ if(!tool||(apply&&tool.drag))return;
+ fillSession=null;
+ $('fillStage').classList.remove('overview');
+ $('fillOverview').width=0;
+ $('fillPanel').hidden=true;$('editor').classList.remove('fillMode');
+ $('fillOpen').setAttribute('aria-expanded','false');
+ $('fillLens').hidden=$('fillTarget').hidden=$('fillOverview').hidden=$('fillView').hidden=true;
+ $('fillChoices').replaceChildren();$('fillChoices').hidden=true;
+ if(draft!==tool.owner)return;
+ const before=draft.record;
+ if(apply&&tool.color&&before.fillColor!==tool.color){
+  draft.record={...before,fillColor:tool.color};pushUndo(before);
+ }
+ renderEditor();$('fillOpen').focus({preventScroll:true});
+}
+function previewFill(color,hint){
+ const t=fillSession;
+ t.color=color;
+ $('fillHint').textContent=hint;
+ $('fillHex').textContent=color||'—';
+ $('fillChip').style.backgroundColor=color||'transparent';
+ $('fillApply').disabled=!color||color===draft.record.fillColor;
+ for(const b of $('fillChoices').children)b.setAttribute('aria-pressed',String(b.value===color));
+ $('fillPick').setAttribute('aria-pressed',String(t.mode==='pick'));
+ $('fillStage').classList.toggle('sampling',t.mode==='pick');
+ renderEditor();
+}
+// The local Android image handler returns the same oriented decode as the editor, losslessly.
+// Keep at most one RGBA buffer, only while these tools are open.
+async function readFillPixels(id){
+ const image=new Image();
+ image.src='/image/'+id+'?pixels=1';
+ await image.decode();
+ const c=document.createElement('canvas');
+ c.width=image.naturalWidth;c.height=image.naturalHeight;
+ const g=c.getContext('2d',{willReadFrequently:true});
+ try{
+  g.drawImage(image,0,0);
+  return g.getImageData(0,0,c.width,c.height);
+ }finally{c.width=c.height=0;}
+}
+async function fillAction(mode){
+ const t=fillSession;
+ if(!t||t.drag)return;
+ t.mode=mode;t.point=null;t.sampled=false;fillStage.classList.remove('overview');
+ $('fillOverview').width=0;
+ $('fillLens').hidden=$('fillTarget').hidden=$('fillView').hidden=$('fillOverview').hidden=true;
+ $('fillChoices').hidden=true;$('fillChoices').replaceChildren();
+ if(mode==='black'){previewFill('#000000','Noir');return;}
+ previewFill(null,'Lecture de l’image…');
+ try{
+  if(!t.loading)t.loading=readFillPixels(draft.record.id);
+  const source=await t.loading;
+  if(t!==fillSession||t.mode!==mode)return;
+  t.pixels=source;
+  const crop=M.cropRect(draft.record);
+  t.box=FillModel.limits(crop,source.width,source.height);
+  if(mode==='pick'){
+   $('fillView').hidden=false;$('fillView').textContent='Voir tout';
+   previewFill(null,'Touchez l’image puis glissez pour affiner.');
+   return;
+  }
+  const {colors,mixed}=FillModel.contour(source,crop,frameRects().rect,sw,sh);
+  if(!colors.length){previewFill(null,'Le contour est transparent. Essayez la pipette.');return;}
+  const hint=mixed?'Bords contrastés · teinte proposée':'Couleur du contour';
+  if(colors.length>1){
+   for(const color of colors){
+    const button=document.createElement('button'),chip=document.createElement('span');
+    button.value=color;button.setAttribute('aria-label','Choisir '+color);chip.style.backgroundColor=color;
+    button.append(chip);button.onclick=()=>previewFill(color,hint);
+    $('fillChoices').append(button);
+   }
+   $('fillChoices').hidden=false;
+  }
+  previewFill(colors[0],hint);
+ }catch{
+  if(t!==fillSession||t.mode!==mode)return;
+  t.loading=null;t.pixels=null;previewFill(null,'Lecture impossible. Réessayez ou choisissez Noir.');
+ }
+}
+// The overview fits only the retained rectangle. It has no effect on the wallpaper or the crop.
+function fillProjection(){
+ const box=canvas.getBoundingClientRect(),{image,rect}=frameRects();
+ if(!$('fillOverview').hidden){
+  const area=$('fillOverview').getBoundingClientRect(),c=M.cropRect(draft.record);
+  const w=area.width/(c.right-c.left),h=area.height/(c.bottom-c.top);
+  return {image:{left:area.left-c.left*w,top:area.top-c.top*h,w,h},rect:area};
+ }
+ const project=q=>({left:box.left+q.left*box.width/sw,top:box.top+q.top*box.height/sh,w:q.w*box.width/sw,h:q.h*box.height/sh});
+ const r=project(rect);
+ return {image:project(image),rect:{left:Math.max(box.left,r.left),top:Math.max(box.top,r.top),
+  right:Math.min(box.right,r.left+r.w),bottom:Math.min(box.bottom,r.top+r.h)}};
+}
+function toggleFillView(){
+ const t=fillSession,view=$('fillOverview');
+ if(!t?.pixels||t.mode!=='pick'||t.drag)return;
+ view.hidden=!view.hidden;$('fillStage').classList.toggle('overview',!view.hidden);
+ $('fillView').textContent=view.hidden?'Voir tout':'Voir le cadrage';
+ if(!view.hidden){
+  const {left,top,right,bottom}=M.cropRect(draft.record);
+  const w=editorImage.naturalWidth*(right-left),h=editorImage.naturalHeight*(bottom-top);
+  const area=$('fillStage').getBoundingClientRect();
+  const y=$('fillView').getBoundingClientRect().bottom+10,height=$('fillBar').getBoundingClientRect().top-y-12;
+  const scale=Math.min((area.width-22)/w,Math.max(1,height)/h);
+  view.style.width=w*scale+'px';view.style.height=h*scale+'px';view.style.top=y+(height-h*scale)/2+'px';
+  view.width=Math.max(1,Math.round(w*scale*devicePixelRatio));view.height=Math.max(1,Math.round(h*scale*devicePixelRatio));
+  view.getContext('2d').drawImage(editorImage,left*editorImage.naturalWidth,top*editorImage.naturalHeight,w,h,0,0,view.width,view.height);
+ }
+ t.point=null;t.sampled=false;$('fillLens').hidden=$('fillTarget').hidden=true;
+ previewFill(t.color,'Touchez l’image puis glissez pour affiner.');
+}
+function sampleFill(e){
+ const t=fillSession,d=t.drag;
+ const finger={x:e.clientX,y:e.clientY};
+ const point=FillModel.cursor(d.start,d.down,finger,d.rect);
+ if(!point)return;
+ t.point=point;
+ const {x,y}=FillModel.pixel(point,d.image,t.pixels,t.box);
+ if(x===t.x&&y===t.y&&!$('fillLens').hidden){positionLens(finger,point);return;}
+ t.x=x;t.y=y;
+ const color=FillModel.colorAt(t.pixels,x,y);
+ const lens=$('fillZoom').getContext('2d');
+ lens.clearRect(0,0,9,9);
+ lens.putImageData(t.pixels,4-x,4-y,Math.max(x-4,t.box.left),Math.max(y-4,t.box.top),
+  Math.min(x+4,t.box.right)-Math.max(x-4,t.box.left)+1,Math.min(y+4,t.box.bottom)-Math.max(y-4,t.box.top)+1);
+ positionLens(finger,point);
+ if(!t.sampled||color!==t.color){
+  t.sampled=true;
+  previewFill(color,color?'Glissez pour affiner. Reposez le doigt pour continuer.':'Pixel transparent · choisissez un autre point.');
+ }
+}
+function positionLens(finger,point){
+ fillSession.finger=finger;
+ const limit=$('fillBar').getBoundingClientRect().top-63;
+ const target=$('fillTarget'),lens=$('fillLens');
+ target.hidden=lens.hidden=false;
+ target.style.left=point.x+'px';target.style.top=point.y+'px';
+ lens.style.left=clamp(finger.x,62,innerWidth-62)+'px';
+ lens.style.top=clamp(finger.y>145?finger.y-90:finger.y+90,62,Math.max(62,limit))+'px';
+}
+window.addEventListener('resize',()=>{
+ const t=fillSession;
+ if(t?.mode!=='pick'||!t.pixels)return;
+ t.drag=null;
+ if(!$('fillOverview').hidden){toggleFillView();toggleFillView();return;}
+ if(!t.point)return;
+ const {image,rect}=fillProjection();
+ const point={x:image.left+(t.x+.5)*image.w/t.pixels.width,y:image.top+(t.y+.5)*image.h/t.pixels.height};
+ if(!FillModel.cursor(null,null,point,rect)){
+  t.point=null;$('fillLens').hidden=$('fillTarget').hidden=true;return;
+ }
+ t.point=point;positionLens(t.finger,point);
+});
+const fillStage=$('fillStage');
+fillStage.addEventListener('pointerdown',e=>{
+ const t=fillSession;
+ if(!t)return;
+ if(t.mode!=='pick'){closeFill();return;}
+ if(!t.pixels||t.drag||e.button!==0)return;
+ const {image,rect}=fillProjection(),down={x:e.clientX,y:e.clientY};
+ if(!t.point&&!FillModel.cursor(null,down,down,rect)){
+  $('fillHint').textContent='Touchez la partie visible de l’image ou choisissez « Voir tout ».';
+  return;
+ }
+ fillStage.setPointerCapture(e.pointerId);
+ t.drag={id:e.pointerId,down,start:t.point,image,rect};sampleFill(e);
+});
+fillStage.addEventListener('pointermove',e=>{
+ if(fillSession?.drag?.id===e.pointerId)sampleFill(e);
+});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])fillStage.addEventListener(event,e=>{
+ if(fillSession?.drag?.id!==e.pointerId)return;
+ if(event==='pointerup')sampleFill(e);
+ fillSession.drag=null;
+});
+$('fillOpen').onclick=openFill;
+$('fillCancel').onclick=()=>closeFill();
+$('fillApply').onclick=()=>closeFill(true);
+$('fillBlack').onclick=()=>fillAction('black');
+$('fillContour').onclick=()=>fillAction('contour');
+$('fillPick').onclick=()=>fillAction('pick');
+$('fillView').onclick=toggleFillView;
+
 function localPointer(e){const b=canvas.getBoundingClientRect();return {x:(e.clientX-b.left)*sw/b.width,y:(e.clientY-b.top)*sh/b.height};}
 function gesture(){const a=[...pointers.values()];if(!a.length)return null;if(a.length===1)return {...a[0],d:0,n:1};return {x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),n:2};}
 function resetFrameGesture(){pointers.clear();previous=null;framingBeforeGesture=null;viewBeforeGesture=null;rawFrame=null;rawCrop=null;rawView=null;gestureKind=null;gestureStart=null;axisHeld=null;held={};snapGuides=[];cropMin=null;}
@@ -1438,6 +1650,7 @@ async function leaveEditor(){
  if(await askAction(title,text,'Abandonner','Continuer le cadrage')&&draft===owner)closeEditor();
 }
 function backInEditor(){
+ if(draft&&!$('fillPanel').hidden){closeFill();return true;}
  if(draft&&document.querySelector('#editor .menuToggle[aria-expanded=true]')){closeEditorMenus(null);return true;}
  if(guideDraft){closeGuides();return true;}
  if(draft&&cropMode){if(!pointers.size)setCropMode(false);return true;}

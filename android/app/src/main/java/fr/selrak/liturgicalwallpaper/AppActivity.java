@@ -130,7 +130,7 @@ public class AppActivity extends Activity {
                 String p=u.getPath();
                 try {
                     if ("/index.html".equals(p)) return new WebResourceResponse("text/html","UTF-8",getAssets().open("index.html"));
-                    if ("/web-import.js".equals(p) || "/app.js".equals(p) || "/engine.js".equals(p) || "/model.js".equals(p) || "/flatpickr.js".equals(p) || "/flatpickr-fr.js".equals(p) || "/calendar-model.js".equals(p) || "/guide-model.js".equals(p) || "/framing-model.js".equals(p)) return new WebResourceResponse("application/javascript","UTF-8",getAssets().open(p.substring(1)));
+                    if ("/web-import.js".equals(p) || "/app.js".equals(p) || "/engine.js".equals(p) || "/model.js".equals(p) || "/flatpickr.js".equals(p) || "/flatpickr-fr.js".equals(p) || "/calendar-model.js".equals(p) || "/guide-model.js".equals(p) || "/framing-model.js".equals(p) || "/fill-model.js".equals(p)) return new WebResourceResponse("application/javascript","UTF-8",getAssets().open(p.substring(1)));
                     if ("/style.css".equals(p) || "/flatpickr.css".equals(p)) return new WebResourceResponse("text/css","UTF-8",getAssets().open(p.substring(1)));
                     if ("/gold-theme.webp".equals(p)) return new WebResourceResponse("image/webp",null,getAssets().open("gold-theme.webp"));
                     GuideReference guide=guideReference;
@@ -147,9 +147,10 @@ public class AppActivity extends Activity {
                         File f=storage.preview(p.substring(7));
                         Bitmap preview; synchronized(personalLock){preview=decode(f,small?720:2048);}
                         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-                        boolean alpha=preview.hasAlpha();
-                        try {preview.compress(alpha?Bitmap.CompressFormat.PNG:Bitmap.CompressFormat.JPEG,94,bytes);} finally {preview.recycle();}
-                        return new WebResourceResponse(alpha?"image/png":"image/jpeg",null,200,"OK",java.util.Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(bytes.toByteArray()));
+                        // Preserve the oriented source colours for the editor tools. Thumbnails keep their normal encoding.
+                        boolean lossless=preview.hasAlpha()||(!small&&"1".equals(u.getQueryParameter("pixels")));
+                        try {preview.compress(lossless?Bitmap.CompressFormat.PNG:Bitmap.CompressFormat.JPEG,94,bytes);} finally {preview.recycle();}
+                        return new WebResourceResponse(lossless?"image/png":"image/jpeg",null,200,"OK",java.util.Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(bytes.toByteArray()));
                     }
                 } catch(Exception ignored) {}
                 return denied();

@@ -2,6 +2,11 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.4.5 — 30 décembre 2026 (développement)
+
+- Dans le cadreur, la pastille près de la coche ouvre la couleur des marges. Pipette avec loupe et vue d’ensemble, proposition d’après le contour rogné et retour au noir.
+- Aperçu pendant le choix, application en une étape annulable, couleur propre à chaque écran même pour une image liée.
+
 ## V1.4.4 — 30 décembre 2026 (développement)
 
 - Les huit dernières confirmations de l’interface locale utilisent les dialogues de l’application. Le bouton Annuler reçoit le focus et Retour ferme la question.
