@@ -2,6 +2,12 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.4.4 — 30 décembre 2026 (développement)
+
+- Les huit dernières confirmations de l’interface locale utilisent les dialogues de l’application. Le bouton Annuler reçoit le focus et Retour ferme la question.
+- La restauration explique comment revenir en arrière. Le retour à l’état précédent indique la date de la sauvegarde de sécurité.
+- Avant optimisation définitive, le dialogue affiche le nombre d’images, la taille avant et après traitement et l’espace récupérable.
+
 ## V1.4.3 — 30 décembre 2026 (développement)
 
 - Les confirmations des albums et du cadrage reprennent le thème de l’application. Les boutons nomment l’action. Retour annule la décision et préserve la sélection ou le cadrage en cours.

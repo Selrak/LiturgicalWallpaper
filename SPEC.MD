@@ -1,6 +1,6 @@
 # Fond liturgique — spécification fonctionnelle et technique
 
-État de référence : **V1.4.3** (versionCode 63), au 30 décembre 2026. La [V1.4.0](https://github.com/Selrak/LiturgicalWallpaper/releases/tag/v1.4.0) est la dernière version publique. Les résultats des essais sur S25 figurent dans le [journal](JOURNAL.md).
+État de référence : **V1.4.4** (versionCode 64), au 30 décembre 2026. La [V1.4.0](https://github.com/Selrak/LiturgicalWallpaper/releases/tag/v1.4.0) est la dernière version publique. Les résultats des essais sur S25 figurent dans le [journal](JOURNAL.md).
 
 Ce document décrit le comportement implémenté et ses limites connues, par domaine et non par version. « Implémenté » ne signifie pas « testé sur tous les téléphones ». Les travaux à venir, même décidés, sont dans [ROADMAP.md](ROADMAP.md), les versions dans [CHANGELOG.md](CHANGELOG.md), les essais, sources historiques et décisions successives dans [JOURNAL.md](JOURNAL.md). L'architecture détaillée, les contrats techniques et la couverture des tests sont dans [ARCHITECTURE.md](ARCHITECTURE.md). Les règles de contribution sont dans [AGENTS.md](AGENTS.md).
 
@@ -130,11 +130,17 @@ Copies privées choisies pour l'autonomie et la sauvegarde portables ; pas de UR
 
 ## Export et restauration
 
+La confirmation « Restaurer une sauvegarde ? » décrit les données remplacées, les fonds personnels conservés et la façon de revenir en arrière. « Choisir la sauvegarde » ouvre le sélecteur de fichiers. Le retour à l’état précédent précise la date de la copie de sécurité et indique que l’état actuel la remplacera. Si cette copie a disparu, la commande de retour est masquée.
+
 - Export ZIP version de format 1, manifeste avec version/date, préférences typées, bibliothèque et rotation réelles, images référencées par les associations, repères et captures de référence. Les préférences de notification (activation, importance, rappel, rendu et croix) sont sauvegardées. Aucun identifiant WallpaperManager, image personnelle récupérée de WallpaperManager, widget lié à un identifiant système, notification en cours, journal Android, test/débogage ou état du mode développeur portable. La sauvegarde contient les copies privées retenues, non les originaux Galerie.
 - Restauration intégrale, pas une fusion arbitraire. Validation du format, limites (60 Mio par fichier, 4 Gio total), chemins sûrs, images décodables et schémas de bibliothèque pris en charge ; création d'une sauvegarde de sécurité avant remplacement, protection des références personnelles et refus de collisions incompatibles, application des écritures avant nettoyage. Annuler/échouer ne doit pas sacrifier les références encore utilisées ; les opérations de sécurité restent indépendantes.
 - Une restauration sur un autre téléphone peut demander de reconfigurer les fonds personnels et widgets, et de recadrer ; les coordonnées normalisées restent conservées.
 
 ## Préférences, diagnostic et diffusion
+
+Les confirmations de l’interface locale reprennent le thème de l’application. « Annuler » reçoit le focus initial dans les confirmations des préférences et des fonds personnels. Retour ferme la question sans lancer l’action. Le choix du fond personnel identifie l’écran. Après une interruption, la confirmation concerne les deux écrans. La programmation du test précise le délai, la date et l’heure simulées et signale les fonds identiques.
+
+Dans la gestion du stockage, le nettoyage et la réunion des doublons décrivent les copies concernées. L’optimisation définitive affiche le nombre d’images, le gain calculé et les tailles avant et après. Retour et « Annuler » déclenchent la suppression des copies temporaires, tout comme un calcul sans gain possible.
 
 - L’en-tête principal et Préférences → À propos indiquent la même version, celle déclarée par l’APK installé.
 - Préférences regroupées par fonctionnalités (liturgie, fonds, notification, intitulé, stockage, sauvegarde). Carte « Pour commencer », écran À propos, mentions et [politique de confidentialité](PRIVACY.md). Mode développeur masqué, activation par sept appuis, accès aux diagnostics/essais réservés ; désactivation possible. Pas de collecte ni d'envoi des images.
@@ -142,6 +148,8 @@ Copies privées choisies pour l'autonomie et la sauvegarde portables ; pas de UR
 - Une seule signature stable : empreinte de [android/signing-cert.sha256](android/signing-cert.sha256). Aucun APK debug en remplacement ; absence/mauvais secret = livraison bloquée. Mise à jour sans désinstallation. Release publique distincte du build et soumise à accord explicite.
 
 ## Etat des validations
+
+- V1.4.4 — compilation et signature vérifiées sur le Mac. Mise à jour du S25 et identité de l’APK vérifiées par ADB. Validation visuelle des confirmations restantes en attente.
 
 - V1.4.3 — compilation, signature et installation vérifiées. Charles a [validé les dialogues des albums et du cadrage sur le S25](JOURNAL.md#30-décembre-2026--v143-confirmations-des-albums-et-du-cadrage), y compris l’annulation par Retour.
 

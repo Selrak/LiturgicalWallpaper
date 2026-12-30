@@ -6,8 +6,8 @@ android {
         applicationId 'fr.selrak.liturgicalwallpaper'
         minSdk 28
         targetSdk 36
-        versionCode 63
-        versionName '1.4.3'
+        versionCode 64
+        versionName '1.4.4'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

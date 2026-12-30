@@ -246,6 +246,14 @@ Sur le Mac, le workflow local a réussi, dont 154 tests JS Android et les contr�
 
 Le 30 décembre 2026, Charles valide sur le Galaxy S25 les dialogues intégrés des albums et du cadrage en V1.4.3, y compris l’annulation par Retour (« Oui validé »).
 
+## 30 décembre 2026 — V1.4.4, confirmations des préférences et des fonds personnels
+
+Charles a validé sur le Galaxy S25 le premier lot de confirmations. Les huit appels restants à `confirm` ont été remplacés dans l’interface locale : choix d’un fond personnel, reconnaissance des deux fonds après interruption, restauration et retour à l’état précédent, nettoyage, réunion des doublons, optimisation et programmation du test des fonds. L’écran de retour indique la date de la sauvegarde de sécurité. L’optimisation conserve le verrouillage du stockage pendant la décision. Un refus ou un plan vide entraîne l’abandon du calcul et la suppression des fichiers préparés par Android.
+
+Les tests ciblés couvrent les effets de validation et d’annulation, la disparition de la sauvegarde, le changement de statut des fonds personnels pendant la question, les plans d’optimisation vides et le gain mesuré. Les opérations natives sont simulées dans ces tests. Sur le Mac, les 165 tests JavaScript de l’application passent, ainsi que le workflow Android et le suivi de la version dans l’en-tête et À propos. Dans une fenêtre Chrome de 360 × 720, vérification des dialogues sur les neuf parcours avec les ressources réelles et un pont Android simulé : focus initial sur « Annuler », absence de débordement horizontal et fermeture par le gestionnaire Retour.
+
+Certificat de l’APK conforme à l’empreinte épinglée. Ressources app.js, index.html et style.css identiques à celles du projet. Mise à jour ADB de la V1.4.3 (63) vers la V1.4.4 (64) sur le Galaxy S25. Android confirme la version et l’empreinte SHA-256 du paquet installé correspond à l’APK signé sur le Mac. Validation visuelle laissée à Charles au fil de l’usage.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

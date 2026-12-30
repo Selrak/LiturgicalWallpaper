@@ -4,10 +4,6 @@
 
 L'ancienne spécification et l'ancienne feuille de route sont conservées à l'identique, indexées par [JOURNAL.md](JOURNAL.md). Dans les blocs repris ci-dessous, les numéros historiques §27, §32, §33, §34–35, §45 et §48 renvoient à [l'ancienne spec](docs/archive/SPEC-2026-12-28.md), et non à la numérotation de la spec active. Les propositions non validées y restent identifiées comme telles.
 
-## Terminologie et interface
-
-- **Fenêtres de dialogue restantes.** Étendre la présentation des albums et du cadrage aux confirmations des fonds personnels, de la restauration de sauvegarde, du stockage et de la programmation des essais. Conserver les protections propres à chaque opération et l’annulation par Retour.
-
 ## Recettes à terminer
 
 | Chantier | État / travail restant |
@@ -16,6 +12,7 @@ L'ancienne spécification et l'ancienne feuille de route sont conservées à l'i
 | V1.1.0 stockage (recette à poursuivre sous V1.1.1) | Code et CI signée réussis ; recette physique encore ouverte. Relever mesures avant/après, annulation d'import, remplacement, dernière référence, lot/exception pleine résolution, images transparentes, lourdes/EXIF, réserve de recadrage, déduplication sans changer rotations/pids, restauration/export et conservation des fonds personnels. Vérifier liste, Retour, cache, notification/widget et les deux fonds. |
 | Automatisation | Minuit réel déjà validé ; éprouver premières vêpres réelles, reboot, changement de fuseau, longue veille, changements de règle, protection des fonds personnels et reprise idempotente. Ne pas changer l'horloge réelle du S25. |
 | Albums indépendants et liés | Recette physique des modes, héritage/reprise, ordre aléatoire durable, masquage en album indépendant, simulation, édition et migration ; vérifier les deux cadrages et la rotation partagée, y compris les albums vides. Les tests ADB de V0.14.0 ne suffisent pas à couvrir tous les cas de rotation naturelle. |
+| Confirmations V1.4.4 | Validation visuelle au fil de l’usage sur S25, y compris Retour dans les préférences et le stockage. La vérification des dialogues peut se faire en annulant toutes les opérations. |
 | Sauvegarde V0.15+ | Vérifier export, import, erreur et retour arrière, installation/migration sur un autre appareil, fichiers personnels et référence de repères. Aucun import destructif sans confirmation. |
 | Notification | Deux rendus finaux validés ; documenter le chemin d'activation et les effets du réglage Samsung des icônes à thème, vérifier l'apparence de l'icône d'accueil et le maintien du raccourci épinglé et éprouver restauration après balayage, veille, redémarrage, règle Ne pas déranger et futures versions d'Android/One UI. Ne pas recommencer les prototypes écartés sans justification. |
 | Verrouillage | Vérifier l'intitulé incrusté et sa position/calibration sur différentes dispositions et d'autres téléphones ; ne pas promettre un widget LockStar généralisé. |

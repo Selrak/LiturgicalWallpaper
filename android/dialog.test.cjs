@@ -121,3 +121,98 @@ test('cancelling a link keeps both the source album and the inherited screen int
  assert.equal(refreshed,1);
  assert.equal(M.linked(c.state,slot),false);
 });
+
+// Every protection in the preferences uses the same real modal and Android Back handler.
+// Only the native side effects are recorded, so these tests cannot modify a library.
+function settings(){
+ const c=ui(),calls=[];
+ const record=name=>(...args)=>{calls.push([name,...args]);return true;};
+ c.Native={backupSafety:()=> '30 décembre 2026 à 09:25',
+  backupRestore:record('restore'),backupUndo:record('undo'),adopt:record('adopt'),
+  storageAction:record('storage'),automationTest:record('test')};
+ c.openPicker=({screen,personal})=>calls.push(['picker',screen,personal]);
+ c.personal={pending:true};
+ c.storageData=null;
+ c.$('storageScreen').querySelectorAll=()=>[c.$('storageClose')];
+ c.$('automationDate').value='2026-12-30';
+ c.$('automationKind').value='midnight';
+ c.$('automationDelay').value='5';
+ Object.assign(c,{Liturgical:{},instant:()=>({}),M:{...M,realPlan:()=>({plan:{}})},showAutomation(){}});
+ runInNewContext([
+  section('for(const screen of M.screens){const c=', 'function showPersonal()'),
+  section("$('adopt').addEventListener", '// Output framing'),
+  section('function refreshBackupUi()', 'function openStorage()'),
+  section("$('storageClean').addEventListener", "$('storageClearCache').addEventListener"),
+  section('window.onStoragePlan=', '// À propos:'),
+  section("$('automationStart').addEventListener","$('automationCancel').addEventListener")
+ ].join('\n'),c);
+ c.calls=calls;
+ return c;
+}
+for(const [id,label,expected] of [
+ ['backupRestore','Choisir la sauvegarde',['restore']],
+ ['backupUndo','Rétablir l’état précédent',['undo']],
+ ['setHome','Choisir une image',['picker','home',true]],
+ ['setLock','Choisir une image',['picker','lock',true]],
+ ['adopt','Confirmer les deux fonds',['adopt']],
+ ['storageClean','Supprimer les copies',['storage','orphans','']],
+ ['storageDedup','Réunir les copies',['storage','dedup','']],
+ ['automationStart','Programmer le test',['test','2026-12-30','midnight',5]]
+]){
+ test(id+': Back cancels, only the named action can start the operation',async()=>{
+  const c=settings(),button=c.$(id);
+  const pending=button.click();
+  const buttons=c.$('choiceButtons').buttons;
+  assert.equal(buttons[0].textContent,'Annuler');
+  assert.equal(buttons[0].autofocus,true);
+  assert.equal(buttons[1].textContent,label);
+  assert.deepEqual(c.calls,[]);
+  if(id==='backupUndo')assert.match(c.$('choiceText').textContent,/30 décembre 2026 à 09:25/);
+  if(id==='backupRestore')assert.match(c.$('choiceText').textContent,/avant la dernière restauration/);
+  if(id==='automationStart')assert.match(c.$('choiceText').textContent,/identiques/);
+  assert.equal(c.window.onSystemBack(),true);
+  await pending;
+  assert.deepEqual(c.calls,[]);
+  assert.ok(!c.$('backupRestore').disabled);
+  const approved=button.click();
+  c.$('choiceButtons').buttons[1].onclick();
+  await approved;
+  assert.deepEqual(c.calls,[expected]);
+ });
+}
+test('undo without a safety backup and adoption after resolution cannot overwrite a later choice',async()=>{
+ const c=settings();
+ c.Native.backupSafety=()=>'';
+ await c.$('backupUndo').click();
+ assert.ok(c.$('backupUndo').hidden);
+ assert.ok(!c.$('choice').open);
+ const pending=c.$('adopt').click();
+ c.personal.pending=false;
+ c.$('choiceButtons').buttons[1].onclick();
+ await pending;
+ assert.deepEqual(c.calls,[]);
+});
+test('optimization stays locked until Android handles the exact plan, including on Back',async()=>{
+ for(const accept of [false,true]){
+  const c=settings();
+  c.storageWorking('Calcul…');
+  const pending=c.window.onStoragePlan(JSON.stringify({count:2,before:5000000,bytes:2000000}));
+  assert.match(c.$('choiceTitle').textContent,/2 images/);
+  assert.match(c.$('choiceText').textContent,/2 Mo .*5 Mo → 3 Mo/);
+  assert.ok(c.storageBusy&&c.$('storageClose').disabled);
+  assert.deepEqual(c.calls,[]);
+  if(accept)c.$('choiceButtons').buttons[1].onclick();
+  else assert.equal(c.window.onSystemBack(),true);
+  await pending;
+  assert.deepEqual(c.calls,[['storage',accept?'optimize':'cancel','']]);
+  assert.ok(c.storageBusy);
+  c.storageDone();
+  assert.ok(!c.storageBusy&&!c.$('storageClose').disabled);
+ }
+});
+test('empty optimization plan is discarded without opening a dialog',async()=>{
+ const c=settings();
+ await c.window.onStoragePlan('{"count":0,"before":0,"bytes":0}');
+ assert.ok(!c.$('choice').open);
+ assert.deepEqual(c.calls,[['storage','cancel','']]);
+});

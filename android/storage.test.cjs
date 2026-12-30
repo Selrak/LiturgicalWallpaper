@@ -29,10 +29,10 @@ test('replace or personal import never leaves unused picked images',()=>{
   const calls=picked(option);assert.deepEqual(calls[1],['discard',b]);assert.equal(calls[2][0],'editor');
  }
 });
-test('storage screen is modal and source retains explicit confirmation after exact gain',()=>{
+test('storage screen is modal and the local interface uses integrated dialogs',()=>{
  const html=readFileSync(__dirname+'/app/src/main/assets/index.html','utf8');
  assert.match(html,/id="storageScreen" hidden role="dialog"/);assert.match(html,/id="keepFullImage"/);
- assert.match(src,/window\.onStoragePlan=.*?confirm\(/s);assert.match(src,/Native\.saveImport\(JSON\.stringify\(next\),full\)/);
+ assert.doesNotMatch(src,/\b(?:alert|confirm|prompt)\s*\(/);assert.match(src,/Native\.saveImport\(JSON\.stringify\(next\),full\)/);
 });
 
 // Exercise the actual editor validation handler and asynchronous callbacks, not only the picker.

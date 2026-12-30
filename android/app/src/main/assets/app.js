@@ -1292,7 +1292,12 @@ function applyEffective(inAlbum=false){
 for(const screen of M.screens){const c=screen==='home'?'Home':'Lock';$('edit'+c).addEventListener('click',()=>openFor(screen));$('remove'+c).addEventListener('click',()=>remove(screen));$('use'+c).addEventListener('change',e=>{if(commit(M.usage(state,screen,e.target.checked))){renderPreviews();applyEffective();}else renderPreviews();});
  $('editFallback'+c).addEventListener('click',()=>{const source=inheritedFor(screen);if(source)openFor(screen,source.slot);});
  $('removeFallback'+c).addEventListener('click',()=>{const source=inheritedFor(screen);if(source)remove(screen,source.slot);});
- $('set'+c).addEventListener('click',()=>{if(!busy&&confirm('Cette image doit représenter le fond personnel actuel de cet écran. Confirmer ?'))openPicker({screen,personal:true});});
+ $('set'+c).addEventListener('click',async()=>{
+  if(busy)return;
+  const text='Choisissez l’image qui correspond au fond actuel de cet écran. Elle servira à rétablir votre fond personnel.';
+  const accepted=await askAction('Choisir le fond personnel '+screenWord[screen]+' ?',text,'Choisir une image');
+  if(accepted&&!busy)openPicker({screen,personal:true});
+ });
 }
 function showPersonal(){
  const turn=++personalEpoch;
@@ -1311,7 +1316,11 @@ function showPersonal(){
 window.onPersonal=s=>{try{personal=JSON.parse(s);showPersonal()}catch{}};
 $('permission').addEventListener('click',()=>Native.permission());
 $('syncPersonal').addEventListener('click',()=>{Native.syncPersonal();if(!applying)applyEffective();});
-$('adopt').addEventListener('click',()=>{if(confirm('Après une interruption, Android ne permet pas de savoir qui a modifié le fond. Confirmer uniquement si les deux fonds actuels sont bien personnels.'))Native.adopt();});
+$('adopt').addEventListener('click',async()=>{
+ const text='Après une interruption, Android ne sait plus qui a changé les fonds. Confirmez uniquement si les fonds affichés à l’accueil et au verrouillage sont tous les deux vos fonds personnels.';
+ const accepted=await askAction('Confirmer les deux fonds personnels ?',text,'Confirmer les deux fonds');
+ if(accepted&&personal.pending)Native.adopt();
+});
 // Output framing and the dedicated work view are independent coordinate systems.
 const pointers=new Map();let previous=null,framingBeforeGesture=null,viewBeforeGesture=null,rawFrame=null,rawCrop=null,rawView=null,gestureKind=null,gestureStart=null,frameAnchor=null,axisHeld=null,held={},snapGuides=[],cropMin=null;
 let cropMode=false,cropView={x:0,y:0,z:1},imageLines=[],magnet=true;
@@ -1527,16 +1536,26 @@ $('preferences').addEventListener('click',()=>{if(!busy){showPrefs();refreshBack
 // Developer mode (hidden): diagnostics here and the test lock widgets; toggled by 7 taps on the version in À propos.
 function developerMode(){try{return !!Native.developer();}catch{return false;}}
 // Backup: export, restore (replaces everything after a safety backup), and return to the state before the last restore.
-function refreshBackupUi(){let when='';try{when=Native.backupSafety();}catch{}$('backupUndo').hidden=!when;if(when)$('backupUndo').textContent='Revenir à l’état d’avant la dernière restauration ('+when+')';}
+function refreshBackupUi(){
+ let when='';
+ try{when=Native.backupSafety();}catch{}
+ $('backupUndo').hidden=!when;
+ if(when)$('backupUndo').textContent='Revenir à l’état d’avant la dernière restauration ('+when+')';
+ return when;
+}
 function backupBusy(text){$('backupStatus').textContent=text;for(const id of ['backupExport','backupRestore','backupUndo'])$(id).disabled=true;}
 window.onBackupResult=text=>{$('backupStatus').textContent=text;for(const id of ['backupExport','backupRestore','backupUndo'])$(id).disabled=false;refreshBackupUi();};
 $('backupExport').addEventListener('click',()=>{backupBusy('Choisir où enregistrer la sauvegarde…');Native.backupExport();});
-$('backupRestore').addEventListener('click',()=>{
- if(!confirm('Restaurer une sauvegarde remplace toutes les images, albums, cadrages, repères et réglages actuels. L’état actuel est d’abord gardé comme sauvegarde de sécurité. Continuer ?'))return;
+$('backupRestore').addEventListener('click',async()=>{
+ const text='Le fichier choisi remplacera les albums, leurs images, les cadrages, les repères et les réglages de l’application. Les fonds personnels seront conservés.\n\nAvant le remplacement, l’application créera une copie de sécurité. Pour revenir en arrière, utilisez « Revenir à l’état d’avant la dernière restauration ».';
+ if(!await askAction('Restaurer une sauvegarde ?',text,'Choisir la sauvegarde'))return;
  backupBusy('Restauration en cours… L’application se recharge à la fin.');Native.backupRestore();
 });
-$('backupUndo').addEventListener('click',()=>{
- if(!confirm('Revenir à l’état d’avant la dernière restauration ? L’état actuel devient à son tour la sauvegarde de sécurité.'))return;
+$('backupUndo').addEventListener('click',async()=>{
+ const when=refreshBackupUi();
+ if(!when)return;
+ const text='La copie du '+when+' remplacera les albums, les images, les cadrages, les repères et les réglages actuels.\n\nL’état actuel deviendra la nouvelle sauvegarde de sécurité.';
+ if(!await askAction('Revenir à l’état précédent ?',text,'Rétablir l’état précédent'))return;
  backupBusy('Retour en cours… L’application se recharge à la fin.');Native.backupUndo();
 });
 // Disk usage. Sizes are measured by Android, not inferred from thumbnail counts.
@@ -1566,8 +1585,14 @@ function closeStorage(){
 $('storageOpen').addEventListener('click',openStorage);$('storageClose').addEventListener('click',closeStorage);
 $('storageRefresh').addEventListener('click',()=>storageRequest('stats'));
 $('storageOptimizeNew').addEventListener('change',e=>{if(!Native.setOptimizeNew(e.target.checked)){e.target.checked=Native.optimizeNew();$('storageStatus').textContent='Écriture refusée.';}});
-$('storageClean').addEventListener('click',()=>{if(confirm('Supprimer uniquement les copies privées qui ne sont référencées par aucun album ni fond personnel ? La Galerie n’est pas modifiée.'))storageRequest('orphans','','Nettoyage…');});
-$('storageDedup').addEventListener('click',()=>{if(confirm('Réunir les copies strictement identiques, sans changer les albums, leur rotation ni leurs cadrages ?'))storageRequest('dedup','','Déduplication…');});
+$('storageClean').addEventListener('click',async()=>{
+ const text='L’application supprimera les copies privées qui ne servent ni aux albums ni aux fonds personnels. Les images de la Galerie seront conservées.';
+ if(await askAction('Supprimer les copies inutilisées ?',text,'Supprimer les copies'))storageRequest('orphans','','Nettoyage…');
+});
+$('storageDedup').addEventListener('click',async()=>{
+ const text='L’application conservera un seul fichier pour les copies strictement identiques. Les images, les rotations et les cadrages de chaque album seront conservés.';
+ if(await askAction('Réunir les doublons ?',text,'Réunir les copies'))storageRequest('dedup','','Déduplication…');
+});
 $('storageClearCache').addEventListener('click',()=>{thumbCache.clear();storageRequest('clearCache','','Vidage du cache des aperçus…');});
 $('storageOptimize').addEventListener('click',()=>storageRequest('plan','','Calcul du gain possible…'));
 function storageReferences(){
@@ -1615,11 +1640,19 @@ window.onStorageStats=payload=>{storageData=JSON.parse(payload);renderStorage(st
 window.onStorageError=error=>{storageDone();$('storageStatus').textContent='Erreur : '+error;};
 window.onStorageLibrary=payload=>{state=JSON.parse(payload);thumbCache.clear();};
 window.onStorageNotice=message=>{$('storageStatus').textContent='Espace récupéré : '+storageFormat(Number(message)) + '.';thumbCache.clear();};
-window.onStoragePlan=payload=>{
- const plan=JSON.parse(payload);storageDone();
- if(!plan.count){$('storageStatus').textContent='Aucun gain significatif sans réduire la marge de cadrage.';storageRequest('cancel','','Aucun gain significatif.');return;}
- if(confirm(plan.count+' image(s) : '+storageFormat(plan.bytes)+' récupérables (de '+storageFormat(plan.before)+' à '+storageFormat(plan.before-plan.bytes)+'). Les copies seront optimisées définitivement ; la Galerie et les fonds personnels sont conservés. Continuer ?'))storageRequest('optimize','','Optimisation…');
- else storageRequest('cancel','','Optimisation annulée.');
+window.onStoragePlan=async payload=>{
+ const plan=JSON.parse(payload);
+ let accepted=false;
+ if(plan.count){
+  const title=plan.count===1?'Optimiser une image ?':'Optimiser '+plan.count+' images ?';
+  const sizes=storageFormat(plan.before)+' → '+storageFormat(plan.before-plan.bytes);
+  const text='Gain : '+storageFormat(plan.bytes)+' ('+sizes+').\n\nL’optimisation des copies est définitive. Les images de la Galerie et les fonds personnels sont conservés.';
+  accepted=await askAction(title,text,'Optimiser');
+ }
+ // Keep controls locked until Android applies the plan or discards the staged files.
+ if(accepted)$('storageStatus').textContent='Optimisation…';
+ else $('storageStatus').textContent=plan.count?'Optimisation annulée.':'Aucun gain significatif sans réduire la marge de cadrage.';
+ Native.storageAction(accepted?'optimize':'cancel','');
 };
 // À propos: version, notices, privacy, licences; 7 taps on the version toggle the developer mode.
 const appVersion=Native.appVersion?.()||'';
@@ -1652,7 +1685,7 @@ function suggestTestDate(){
 }
 $('automationDate').value=dateNow();
 $('automationKind').addEventListener('change',()=>{try{suggestTestDate();}catch(e){status(e.message);}});
-$('automationStart').addEventListener('click',()=>{
+$('automationStart').addEventListener('click',async()=>{
  const date=$('automationDate').value,kind=$('automationKind').value,delay=Number($('automationDelay').value);
  if(!date)return;
  if(kind==='vespers'&&!M.pref(state,'vespers')){status('Activer les premières vêpres avant ce test.');return;}
@@ -1665,7 +1698,8 @@ $('automationStart').addEventListener('click',()=>{
   const previousTime=String(prev.getHours()).padStart(2,'0')+':'+String(prev.getMinutes()).padStart(2,'0');
   const before=M.realPlan(state,instant(previousDate,previousTime),Liturgical,true);
   const hint=JSON.stringify(before.plan)===JSON.stringify(after.plan)?' Attention : les fonds avant et après sont identiques. Choisir deux images distinctes pour un test visuel.':'';
-  if(!confirm('Programmer le test pour '+date+' à '+time+' (simulation), dans '+delay+' min ? Fermer ensuite l’application et observer les fonds avant de la rouvrir.'+hint))return;
+  const text='Dans '+delay+' min, l’application simulera le '+date+' à '+time+'. Après la programmation, fermez l’application et observez les fonds avant de la rouvrir.'+hint;
+  if(!await askAction('Programmer le test des fonds ?',text,'Programmer le test'))return;
   if(!Native.automationTest(date,kind,delay))throw Error('Planification refusée');
   showAutomation();
  }catch(e){status(e.message);}
