@@ -929,7 +929,10 @@ function showGuideOverlay(){
 function guideControls(message){
  if(!guideDraft)return;
  const blocked=guideLoading||!!guideDrag||guidePointers.size>0;
- for(const id of G.tools)$(id).setAttribute('aria-disabled',String(id==='guideCancel'?false:blocked));
+ for(const id of G.tools){
+  const available=id==='guideCancel'||(id==='guideSuggest'&&oneUiRequest!==0);
+  $(id).setAttribute('aria-disabled',String(blocked&&!available));
+ }
  $('guideDelete').setAttribute('aria-disabled',String(blocked||guideSelected<0));
  $('guideUndo').setAttribute('aria-disabled',String(blocked||!guideHistory.past.length));
  $('guideRedo').setAttribute('aria-disabled',String(blocked||!guideHistory.future.length));
@@ -974,7 +977,7 @@ function openGuides(){
 }
 function closeGuides(){
  finishRollback();guideReturn=null;
- if(oneUiRequest){window.OneUi.cancel(oneUiRequest);oneUiRequest=0;}
+ if(oneUiRequest)stopOneUi('');
  ++guideEpoch;guideRequest=0;guideSuggestRequest=0;guideDraft=null;guideHistory=null;guideSelected=-1;guideSelectionId=null;guidePinch=null;guideSkip=false;guidePointers.clear();guideReference=null;guideDrag=null;guideLoading=false;
  guideToolDrag=null;for(const id of G.tools)$(id).classList.remove('dragging');guideToast('');guideTrace.getContext('2d').clearRect(0,0,guideTrace.width,guideTrace.height);
  $('guidePanel').hidden=true;
@@ -1043,27 +1046,76 @@ function suggestGuides(){
   finally{c.width=c.height=0;guideLoading=false;guideControls();}
  },40);
 }
-let oneUiRequest=0;
+let oneUiRequest=0,oneUiPhase='',oneUiTimer=0;
+function oneUiPhaseChange(phase,message){
+ oneUiPhase=phase;
+ const b=$('guideSuggest');
+ b.textContent=({settings:'Activation…',ready:'Mesurer',reading:'Arrêter'})[phase]||'Lire One UI';
+ b.title=b.textContent;
+ guideControls();
+ clearTimeout(guideToastTimer);
+ const status=$('guideStatus');
+ status.textContent=message||'';status.hidden=!message;
+}
+function stopOneUi(message){
+ const id=oneUiRequest;
+ if(!id)return;
+ oneUiRequest=0;guideLoading=false;
+ clearTimeout(oneUiTimer);
+ oneUiPhaseChange('',message);
+ try{window.OneUi.cancel(id);}catch{}
+}
 async function requestOneUi(){
  const owner=guideDraft,screen=draft.dest.screen;
- const step=screen==='lock'?'Verrouillez le téléphone puis réveillez l’écran sans le déverrouiller.':'Affichez la page d’accueil souhaitée.';
- const text='Dans Accessibilité → Applications installées, activez « Repères One UI · Essai ». '+step+
-  ' Restez sur cet écran 3 secondes puis revenez ici par les applications récentes. Le service lit les rectangles, sans lire les textes. Il se coupe après la mesure ou au bout de 60 s. Les propositions remplaceront le brouillon en une action annulable.';
- if(!await askAction('Lire les positions One UI ?',text,'Ouvrir les réglages')||guideDraft!==owner)return;
- guideLoading=true;oneUiRequest=++guideEpoch;guideControls('En attente de One UI…');
- try{window.OneUi.begin(screen,oneUiRequest);}catch{window.onOneUiBounds(oneUiRequest,null,'Service indisponible.');}
+ if(oneUiRequest){
+  const id=oneUiRequest;
+  if(oneUiPhase==='reading'){stopOneUi('Mesure annulée.');return;}
+  if(oneUiPhase==='settings'){
+   const cancel=await askAction('Activation en attente','Si vous avez déjà activé le service, revenez ici quand le bouton indique « Mesurer ». Vous pouvez aussi interrompre la demande.','Arrêter la demande','Attendre');
+   if(cancel&&id===oneUiRequest)stopOneUi('Demande annulée.');
+   return;
+  }
+  const lock=screen==='lock';
+  const step=lock?'Verrouillez puis réveillez l’écran sans le déverrouiller.':'Votre page d’accueil va s’ouvrir. Affichez la page souhaitée.';
+  if(!await askAction('Mesurer maintenant ?',step+' Restez sur cet écran 3 secondes puis revenez ici par les applications récentes. Vous pourrez annuler le remplacement des repères.','Mesurer','Arrêter')){
+   if(id===oneUiRequest)stopOneUi('Demande annulée.');
+   return;
+  }
+  if(id!==oneUiRequest||owner!==guideDraft)return;
+  oneUiPhaseChange('reading',lock?'Affichez l’écran verrouillé pendant 3 secondes.':'Affichez l’accueil pendant 3 secondes.');
+  try{window.OneUi.measure(id);}catch{stopOneUi('Mesure impossible. Relancez Lire One UI.');}
+  return;
+ }
+ const text='Dans Accessibilité → Applications installées, activez « Repères One UI · Essai ». Revenez ensuite ici par les applications récentes et touchez « Mesurer ». Le service lit les rectangles sans lire les textes. Il se coupe après la mesure ou au bout de 60 s.';
+ if(!await askAction('Activer les repères One UI ?',text,'Ouvrir les réglages')||guideDraft!==owner)return;
+ guideLoading=true;oneUiRequest=++guideEpoch;
+ const id=oneUiRequest;
+ oneUiPhaseChange('settings','Activez le service puis revenez ici. Touchez « Activation… » pour interrompre.');
+ oneUiTimer=setTimeout(()=>{if(id===oneUiRequest)stopOneUi('Délai écoulé. Relancez Lire One UI.');},62000);
+ try{window.OneUi.begin(screen,id);}catch{stopOneUi('Service indisponible.');}
 }
+function refreshOneUi(){
+ if(!oneUiRequest||oneUiPhase!=='settings'||document.hidden)return;
+ try{window.OneUi.refresh(oneUiRequest);}catch{stopOneUi('Service indisponible.');}
+}
+document.addEventListener('visibilitychange',refreshOneUi);
+window.addEventListener('focus',refreshOneUi);
+window.onOneUiReady=id=>{
+ if(!guideDraft||!oneUiRequest||id!==oneUiRequest||oneUiPhase!=='settings')return;
+ oneUiPhaseChange('ready','Service actif · Touchez « Mesurer ».');
+};
 window.onOneUiBounds=(id,data,message)=>{
  if(!guideDraft||!oneUiRequest||id!==oneUiRequest)return;
- oneUiRequest=0;guideLoading=false;
- if(!data){guideControls(message||'Lecture impossible.');return;}
- if(!G.compatible(data.width,data.height,sw,sh)){guideControls('Écran incompatible. Utilisez le mode portrait.');return;}
+ clearTimeout(oneUiTimer);
+ oneUiRequest=0;guideLoading=false;oneUiPhaseChange('','');
+ if(!data){oneUiPhaseChange('',message||'Lecture impossible.');return;}
+ if(!G.compatible(data.width,data.height,sw,sh)){oneUiPhaseChange('','Écran incompatible. Utilisez le mode portrait.');return;}
  const screen=draft.dest.screen,{regions,hasNotifications}=G.oneUiRegions(data,screen);
- if(!regions.length){guideControls('One UI ne fournit aucun rectangle exploitable.');return;}
+ if(!regions.length){oneUiPhaseChange('','One UI ne fournit aucun rectangle exploitable.');return;}
  guideEdit(regions.slice(0,G.MAX),-1);
  const count=regions.length>G.MAX?G.MAX+' sur '+regions.length:String(regions.length);
  const missing=screen==='lock'?(hasNotifications?' · Notifications regroupées':' · Zone de notifications indisponible'):'';
- guideControls(count+(regions.length===1?' zone':' zones')+' One UI'+missing+' · Annuler rétablit vos repères.');
+ oneUiPhaseChange('',count+(regions.length===1?' zone':' zones')+' One UI'+missing+' · Annuler rétablit vos repères.');
 };
 let guideSuggestRequest=0;
 function importGuideReference(analyze){
@@ -1072,7 +1124,7 @@ function importGuideReference(analyze){
 }
 $('guideImport').addEventListener('click',()=>importGuideReference(false));
 $('guideSuggest').addEventListener('click',async()=>{
- if(!guideDraft||guideLoading||guideDrag||guidePointers.size)return;
+ if(!guideDraft||guideDrag||guidePointers.size||(guideLoading&&!oneUiRequest))return;
  if(window.OneUi){await requestOneUi();return;}
  if(guideReference){suggestGuides();return;}
  const owner=guideDraft,screen=draft.dest.screen;

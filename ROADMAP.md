@@ -36,7 +36,7 @@ Les points rognage non destructif, magnétisme géométrique et détection de fr
 
 **Retour S25, V1.4.8.** Détection sur pixels écartée pour cet usage. Au verrouillage, l’heure et la date sont trouvées mais le tableau provoque des faux positifs et il manque les notifications et les deux raccourcis. À l’accueil, trois oublis sur vingt-cinq et des limites imprécises.
 
-**Essai isolé V1.4.9-oneui.1, branche `essai/reperes-one-ui`.** Charles vérifie la précision sur la même page de 25 éléments, les raccourcis téléphone et appareil photo, l’horloge et la date. Une seule zone pour les notifications suffit. Vérifier également l’aspect, le déplacement et la mémorisation des deux boutons d’historique grisés. L’intégration du service à la version principale reste à décider après essais.
+**Essai isolé V1.4.10-oneui.2, branche `essai/reperes-one-ui`.** Charles vérifie la précision sur la même page de 25 éléments, les raccourcis téléphone et appareil photo, l’horloge et la date. Une seule zone pour les notifications suffit. Charles valide les deux flèches déplaçables. Contrôler le retour des réglages, l’apparition de « Mesurer », la lecture et le bouton « Arrêter ». L’intégration du service à la version principale reste à décider après essais.
 
 **Portabilité à explorer.** Vérifier la résolution du lanceur par défaut et les rectangles sur un second lanceur. Évaluer séparément les variantes de l’interface de verrouillage. Si le système masque la zone de notifications, envisager de tracer sa hauteur une fois, puis d’en conserver les limites relatives aux repères voisins. Pour les écrans sans structure accessible, comparer deux captures de même disposition sur des fonds distincts afin d’isoler les éléments fixes. Conserver le tracé manuel.
 

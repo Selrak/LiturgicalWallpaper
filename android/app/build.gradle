@@ -7,14 +7,14 @@ android {
         applicationId 'fr.selrak.liturgicalwallpaper'
         minSdk 28
         targetSdk 36
-        versionCode 69
-        versionName '1.4.9'
+        versionCode 70
+        versionName '1.4.10'
     }
     buildTypes {
         debug {
             if (oneUiTrial) {
                 applicationIdSuffix '.oneui'
-                versionNameSuffix '-oneui.1'
+                versionNameSuffix '-oneui.2'
             }
         }
     }

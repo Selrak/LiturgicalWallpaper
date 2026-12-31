@@ -36,10 +36,15 @@ public final class GuideExperiment extends AccessibilityService {
         final WeakReference<WebView> owner;
         final boolean lock;
         final int id;
+        boolean measuring;
         final long deadline = SystemClock.elapsedRealtime() + 60000;
-        final Runnable timeout = () -> {
-            if (request == this) finish(null, "Délai écoulé. Vérifiez l’activation et l’écran choisi.");
-        };
+        final Runnable timeout = this::expire;
+        private void expire() {
+            if (request != this) return;
+            if (service == null) finish(null, "Activation non confirmée par Android. Relancez Lire One UI.");
+            else if (!measuring) finish(null, "Délai écoulé avant la mesure. Relancez Lire One UI.");
+            else finish(null, lock ? "Écran verrouillé non reconnu par Android." : "Page d’accueil non reconnue par Android.");
+        }
         Request(WebView web, boolean lock, int id) {
             this.owner = new WeakReference<>(web);
             this.lock = lock;
@@ -61,6 +66,34 @@ public final class GuideExperiment extends AccessibilityService {
                     } catch (RuntimeException e) {
                         finish(null, "Réglages d’accessibilité indisponibles.");
                     }
+                });
+            }
+
+            @JavascriptInterface public void refresh(int id) {
+                MAIN.post(() -> {
+                    if (request == null || request.id != id || request.owner.get() != web) return;
+                    if (service != null && !request.measuring) service.notifyReady();
+                });
+            }
+
+            @JavascriptInterface public void measure(int id) {
+                MAIN.post(() -> {
+                    if (request == null || request.id != id || request.owner.get() != web) return;
+                    if (service == null || SystemClock.elapsedRealtime() >= request.deadline) {
+                        finish(null, "Service indisponible. Relancez Lire One UI.");
+                        return;
+                    }
+                    if (request.measuring) return;
+                    request.measuring = true;
+                    if (!request.lock) {
+                        try {
+                            activity.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME));
+                        } catch (RuntimeException e) {
+                            finish(null, "Impossible d’afficher l’accueil.");
+                            return;
+                        }
+                    }
+                    MAIN.postDelayed(service.read, 350);
                 });
             }
 
@@ -100,7 +133,7 @@ public final class GuideExperiment extends AccessibilityService {
     @Override protected void onServiceConnected() {
         service = this;
         if (request == null || SystemClock.elapsedRealtime() >= request.deadline) {
-            finish(null, "Relancez Détecter depuis l’éditeur.");
+            finish(null, "Relancez Lire One UI depuis l’éditeur.");
             return;
         }
         target = request.lock ? SYSTEM : homePackage();
@@ -111,10 +144,17 @@ public final class GuideExperiment extends AccessibilityService {
         android.accessibilityservice.AccessibilityServiceInfo info = getServiceInfo();
         info.packageNames = new String[]{target};
         setServiceInfo(info);
-        String step = request.lock ? "Verrouillez puis affichez l’écran verrouillé." :
-            "Affichez votre page d’accueil.";
-        Toast.makeText(this, step, Toast.LENGTH_LONG).show();
-        MAIN.postDelayed(read, 1000);
+        Toast.makeText(this, "Revenez dans l’essai et touchez Mesurer.", Toast.LENGTH_LONG).show();
+        notifyReady();
+    }
+
+    private void notifyReady() {
+        WebView web = request.owner.get();
+        if (web == null || !web.isAttachedToWindow()) {
+            finish(null, "Éditeur fermé.");
+            return;
+        }
+        web.evaluateJavascript("window.onOneUiReady && window.onOneUiReady(" + request.id + ")", null);
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent ignored) {}
@@ -141,7 +181,7 @@ public final class GuideExperiment extends AccessibilityService {
     private long readyAt;
     private final Runnable read = new Runnable() {
         @Override public void run() {
-            if (service != GuideExperiment.this || request == null) return;
+            if (service != GuideExperiment.this || request == null || !request.measuring) return;
             if (SystemClock.elapsedRealtime() >= request.deadline || request.owner.get() == null) {
                 finish(null, "Délai écoulé.");
                 return;

@@ -304,6 +304,14 @@ Reprise à sa demande de la piste native en application d’essai distincte. L�
 
 Contrôles sur Mac. Une comparaison dans Chrome a détecté 6 px de différence de largeur entre les commandes des deux éditeurs. Après correction, les dimensions mesurées à 360 px sont de 52 × 46 px pour les quatre boutons. Même géométrie des flèches, même opacité, déplacement d’une commande inactive simulé avec enregistrement de l’emplacement. Tests sur rectangles synthétiques, regroupement des notifications et annulation. Workflow complet, lint et signature réussis. APK 1.4.9-oneui.1 installé par ADB à côté de la V1.4.8, code 69 et empreinte SHA-256 vérifiés sur le S25. La compilation et le lint de la variante standard ont ensuite réussi. Contrôle croisé des deux APK sur le manifeste, les classes DEX et la ressource XML du service. Seule la variante .oneui embarque le service et sa déclaration. Charles garde la main sur les réglages d’accessibilité et les essais physiques.
 
+## 31 décembre 2026 — V1.4.10-oneui.2, retour des réglages
+
+Charles confirme que le bouton de la première variante permettait d’activer l’accessibilité. Après cette étape, l’application ignorait les appuis. Échec sur les deux écrans, aucun résultat géométrique à interpréter. Les flèches et leur déplacement sont validés.
+
+Cause établie dans l’éditeur : le chargement bloquait Lire One UI avec les autres commandes et le message s’effaçait au bout de 3,5 secondes. L’origine d’une éventuelle absence de réponse de One UI reste à établir. La deuxième variante attend une commande de mesure explicite après activation, réinterroge le service au retour des réglages et offre un arrêt immédiat.
+
+Tests Node sur le code de l’éditeur et le pont simulé. Accueil et verrouillage, confirmation, résultat, annulation pendant la mesure, expiration sans réponse et rejet d’une ancienne requête. Contrôle complémentaire avec Chrome à 360 px sur Mac, clics sur le vrai bouton de l’éditeur et pont simulé. Activation… → Mesurer → Arrêter → Lire One UI. Compilation locale, lint, 199 tests applicatifs réussis et certificat unique vérifié. Mise à jour ADB du seul paquet .oneui sur S25, code 70 et empreinte SHA-256 contrôlés. La version principale installée reste la V1.4.8. Charles assure les essais physiques.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

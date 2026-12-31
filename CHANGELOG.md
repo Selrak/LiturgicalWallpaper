@@ -2,6 +2,11 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.4.10-oneui.2 — 31 décembre 2026 (branche expérimentale)
+
+- « Lire One UI » signale l’attente de l’autorisation. Au retour, « Mesurer » lance la lecture et « Arrêter » peut l’interrompre. Le délai et les erreurs laissent un message dans l’éditeur.
+- Pour l’accueil, la confirmation ouvre la page d’accueil. Pour le verrouillage, l’utilisateur verrouille puis réveille lui-même le téléphone.
+
 ## V1.4.9-oneui.1 — 31 décembre 2026 (branche expérimentale)
 
 - Annuler et Rétablir reprennent les boutons du cadreur et restent déplaçables à tout moment.

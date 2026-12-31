@@ -109,3 +109,79 @@ test('an empty or incompatible tree never creates a fictional notification band'
   assert.deepEqual(G.oneUiRegions(data,'lock'),{regions:[],hasNotifications:false});
  }
 });
+
+function oneUiEditor(screen){
+ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+ const js=fs.readFileSync(path.join(__dirname,'app/src/main/assets/app.js'),'utf8');
+ function section(from,to){
+  const first=js.indexOf(from),last=js.indexOf(to,first+1);
+  assert.ok(first>=0&&last>first,from);
+  return js.slice(first,last);
+ }
+ const buttons={},calls=[],nodes={},listeners={};
+ const $=id=>nodes[id]??={
+  setAttribute(k,v){this[k]=v;},
+  addEventListener(type,cb){if(type==='click')buttons[id]=cb;}
+ };
+ const bridge={
+  begin:(s,id)=>calls.push(['settings',s,id]),
+  refresh:id=>calls.push(['refresh',id]),
+  measure:id=>calls.push(['measure',id]),
+  cancel:id=>calls.push(['cancel',id])
+ };
+ const window={OneUi:bridge,addEventListener:(name,fn)=>listeners[name]=fn};
+ const ctx={window,document:{addEventListener:(name,fn)=>listeners[name]=fn},$,G,guideDraft:{},draft:{dest:{screen}},
+  guideEpoch:0,guideLoading:false,guideDrag:null,guideSelected:-1,guidePointers:new Set(),
+  guideHistory:G.history(),guideEdit:regions=>{ctx.guideHistory=G.change(ctx.guideHistory,regions);},
+  guideToast:message=>{$('guideStatus').textContent=message;},guideToastTimer:0,sw:1080,sh:2340,
+  askAction:async()=>true,setTimeout:fn=>{ctx.expire=fn;return 1;},clearTimeout:()=>{}};
+ vm.runInNewContext(section('function guideControls(','function drawGuideTrace(')+
+  section('let oneUiRequest=', 'window.onGuideReference='),ctx);
+ async function tap(){
+  assert.notEqual($('guideSuggest')['aria-disabled'],'true');
+  await buttons.guideSuggest();
+ }
+ return {ctx,window,$,tap,calls,listeners};
+}
+
+test('return from accessibility settings keeps the action tappable until explicit measurement',async()=>{
+ for(const screen of ['home','lock']){
+  const {ctx,window,$,tap,calls,listeners}=oneUiEditor(screen);
+  await tap();
+  assert.equal($('guideSuggest').textContent,'Activation…');
+  assert.equal($('guideSave')['aria-disabled'],'true');
+  listeners.visibilitychange();
+  assert.deepEqual(calls,[['settings',screen,1],['refresh',1]]);
+  window.onOneUiReady(1);
+  assert.equal($('guideSuggest').textContent,'Mesurer');
+  await tap();
+  assert.equal($('guideSuggest').textContent,'Arrêter');
+  assert.deepEqual(calls.at(-1),['measure',1]);
+  window.onOneUiReady(1);
+  assert.equal($('guideSuggest').textContent,'Arrêter');
+  window.onOneUiBounds(1,{width:1080,height:2340,boxes:[[40,600,800,860,true]]},'');
+  assert.equal(ctx.guideHistory.current.length,1);
+  assert.equal(ctx.guideLoading,false);
+  assert.equal($('guideSave')['aria-disabled'],'false');
+  assert.equal($('guideSuggest').textContent,'Lire One UI');
+ }
+});
+
+test('missing Android callback, cancel and late callbacks leave the editor usable',async()=>{
+ const {ctx,window,$,tap,calls}=oneUiEditor('home');
+ await tap();
+ ctx.expire();
+ assert.equal(ctx.guideLoading,false);
+ assert.match($('guideStatus').textContent,/Délai/);
+ await tap();
+ window.onOneUiReady(1);
+ assert.equal($('guideSuggest').textContent,'Activation…');
+ window.onOneUiReady(2);
+ await tap();
+ await tap();
+ assert.deepEqual(calls.at(-1),['cancel',2]);
+ assert.equal(ctx.guideLoading,false);
+ window.onOneUiBounds(2,{width:1080,height:2340,boxes:[[40,600,800,860,true]]},'');
+ assert.equal(ctx.guideHistory.current.length,0);
+ assert.equal($('guideSuggest').textContent,'Lire One UI');
+});
