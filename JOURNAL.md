@@ -360,6 +360,19 @@ Vérifications ADB en lecture seule sur le S25. Le gestionnaire de paquets indiq
 
 Contrôles réussis, 215 tests Node de l’application, 9 tests de transformation, 63 tests Jest, 10 tests Python, compilation et lint. APK complet signé avec le certificat stable, code 75. Installation ADB sur S25, empreinte SHA-256 identique, service d’essai désactivé pour la prochaine activation manuelle.
 
+## 31 décembre 2026 — tests automatiques sur émulateur
+
+Décision de Charles : tester d’abord et automatiquement sur émulateur, et rendre l’émulateur disponible pour tous les projets du Mac. Elle remplace la règle « sans émulateur Android pour l’instant ». Image AOSP Android 17 (API 37.0, arm64), retenue plutôt que l’image Google APIs parce que la licence du SDK déjà acceptée la couvre. Aucun changement de l’application, pas de nouvelle version.
+
+Essais sur l’APK V1.4.15-oneui.7 :
+
+- Exécution avec l’émulateur déjà démarré : 9 tests sur 10 réussis, dont les pixels des deux écrans, l’essai et son arrêt, la tâche du jour et la notification. Dans le dixième, le fond personnel est bien revenu à la fin de l’essai, mais par l’interface restée en mémoire et non par la tâche Android attendue. Le test ferme désormais le processus.
+- Exécutions suivantes à froid, processus fermé : retour non observé dans le délai du test. Cause établie avec `dumpsys alarm` : Android 17 accorde à l’alarme de cette tâche une fenêtre de 45 s. L’essai peut donc durer jusqu’à environ 105 s quand l’application est fermée. Une mesure directe a donné un retour 2 à 3 s après l’échéance. L’état du planificateur relevé lors d’un échec montrait la tâche encore en attente 38 s après. Le délai du test tient compte de cette fenêtre.
+- Plusieurs exécutions ont été interrompues par la veille du Mac, capot fermé, qui fige l’émulateur.
+- **Exécution finale, à froid, Mac ouvert : 10 tests sur 10 réussis** en 2 min 13 s.
+
+Limites : l’enchaînement complet d’`install-local.sh` n’a pas été exécuté ; seul le choix du téléphone a été vérifié sur des listes ADB simulées. La fenêtre de 45 s n’a pas été mesurée sur le S25.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

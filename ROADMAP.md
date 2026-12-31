@@ -16,6 +16,7 @@ L'ancienne spécification et l'ancienne feuille de route sont conservées à l'i
 | Sauvegarde V0.15+ | Vérifier export, import, erreur et retour arrière, installation/migration sur un autre appareil, fichiers personnels et référence de repères. Aucun import destructif sans confirmation. |
 | Notification | Deux rendus finaux validés ; documenter le chemin d'activation et les effets du réglage Samsung des icônes à thème, vérifier l'apparence de l'icône d'accueil et le maintien du raccourci épinglé et éprouver restauration après balayage, veille, redémarrage, règle Ne pas déranger et futures versions d'Android/One UI. Ne pas recommencer les prototypes écartés sans justification. |
 | Verrouillage | Vérifier l'intitulé incrusté et sa position/calibration sur différentes dispositions et d'autres téléphones ; ne pas promettre un widget LockStar généralisé. |
+| Tests sur émulateur | Vérifier l’enchaînement complet d’`install-local.sh` (compilation, émulateur, téléphone) à la prochaine livraison. |
 | Recette ADB | Maintenir et renforcer les scripts non destructifs (dépôt de tests), timeouts/reconnexion, reprise sûre sur débogage Wi-Fi, distinctions publication/rendu visuel. Le protocole et résultats antérieurs sont dans le journal ; questions d'usage réelles seulement après installation d'un APK signé. |
 | Audit liturgique | Obtenir propre diocésain et ordo, vérifier report de Geneviève, décret Louise, Newman à Paris, cas nouveaux et PR #1274. |
 

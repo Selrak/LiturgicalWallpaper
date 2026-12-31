@@ -56,7 +56,7 @@ Depuis le Mac, avec le téléphone connecté via ADB (USB ou Wi-Fi) :
 
     bash install-local.sh
 
-Dans cette branche, le script cible l’application complète de travail avec le suffixe .oneui. Il lance les tests, compile, signe avec la clé stable et installe avec `adb install -r` sans désinstaller ni effacer les données. Utiliser ANDROID_SERIAL si plusieurs appareils sont visibles (`adb devices -l`). Option `--no-install` pour produire l'APK signé sans l'installer. `--probe` vise la sonde de notification, si disponible dans le checkout correspondant.
+Dans cette branche, le script cible l’application complète de travail avec le suffixe .oneui. Il lance les tests, compile, signe avec la clé stable et installe avec `adb install -r` sans désinstaller ni effacer les données. Les émulateurs connectés sont ignorés. Utiliser ANDROID_SERIAL si plusieurs téléphones sont visibles (`adb devices -l`). Après la signature, il teste l’APK sur l’émulateur ; un échec empêche l’installation sur le téléphone (`--no-emulator` pour s’en passer). Option `--no-install` pour produire l'APK signé sans l'installer. `--probe` vise la sonde de notification, si disponible dans le checkout correspondant.
 
 Sur `essai/reperes-one-ui`, chaque installation locale complète désactive uniquement « Repères One UI » de l’édition .oneui pour reprendre le parcours d’activation. Si l’APK produit avec `--no-install` est installé manuellement par ADB, exécuter ensuite `python3 -B android/test-tools/reset_trial_accessibility.py "$ANDROID_SERIAL"` avec le numéro de série ciblé. Charles réactive le service sur le téléphone pour la première mesure.
 
@@ -66,11 +66,24 @@ Pour une compilation/lint interne uniquement, sans livraison :
 
 Le résultat `out/internal-build.apk` est interne, non destiné à être installé.
 
+### Tester sur l’émulateur
+
+    bash test-emulator.sh
+
+Sans argument, le script prend l’APK le plus récent de `out/`. Il réutilise l’émulateur s’il tourne, sinon il le démarre et l’arrête à la fin (`--window` pour afficher celui qu’il démarre). Compter environ deux minutes, dont une d’attente réelle pour la fin de l’essai. L’application est réinstallée sur l’émulateur, donc ses données y sont effacées ; le téléphone n’est jamais touché. Journal et capture finale vont dans `work/emulator/`. Le Mac doit rester ouvert : en veille, l’émulateur se fige.
+
+Installation, une fois par ordinateur (environ 1,3 Go à télécharger), avec le SDK dans `~/Library/Android/sdk` :
+
+    sdkmanager --sdk_root="$HOME/Library/Android/sdk" emulator 'system-images;android-37.0;default;arm64-v8a'
+    AVDMANAGER_OPTS="-Dcom.android.sdkmanager.toolsdir=$HOME/Library/Android/sdk/cmdline-tools/latest" avdmanager create avd -d pixel_8 -n s25_android17 -k 'system-images;android-37.0;default;arm64-v8a'
+
+Dans `~/.android/avd/s25_android17.avd/config.ini`, reprendre l’écran du S25 : `hw.lcd.width=1080`, `hw.lcd.height=2340`, `hw.lcd.density=480`. `LW_AVD` permet de choisir un autre appareil virtuel. Le workflow distant ne lance pas ces tests.
+
 ### Essayer une célébration pendant une minute
 
 Dans **Autre date** ou **Rechercher**, choisissez une célébration. Vous pouvez parcourir les résultats et préparer les cadrages sans changer les fonds du téléphone. Touchez **Essayer pendant 1 min** sous les aperçus pour voir les deux écrans, même si vous avez décoché « Utiliser ». Les fonds hérités et les cadrages propres à chaque écran sont pris en compte.
 
-Depuis la V1.4.1, le thème de l’application suit la célébration essayée pendant la minute. La consultation seule conserve les couleurs d’aujourd’hui. **Arrêter l’essai** rétablit les fonds et le thème du jour sans quitter la liste. **Aujourd’hui** termine également l’essai. À la fin de la minute, l’application recalcule le jour liturgique et applique le réglage de chaque écran. Un écran désactivé retrouve son fond personnel. Android peut différer le retour en veille profonde. La notification et les widgets continuent de suivre Aujourd’hui.
+Depuis la V1.4.1, le thème de l’application suit la célébration essayée pendant la minute. La consultation seule conserve les couleurs d’aujourd’hui. **Arrêter l’essai** rétablit les fonds et le thème du jour sans quitter la liste. **Aujourd’hui** termine également l’essai. À la fin de la minute, l’application recalcule le jour liturgique et applique le réglage de chaque écran. Un écran désactivé retrouve son fond personnel. Si l’application est fermée, Android peut retarder ce retour jusqu’à 45 secondes environ (mesuré sur émulateur Android 17), et davantage en veille profonde. La notification et les widgets continuent de suivre Aujourd’hui.
 
 ### Importer une image et retrouver sa source
 
