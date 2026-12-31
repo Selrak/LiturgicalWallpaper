@@ -286,6 +286,16 @@ Le 30 décembre 2026, Charles valide la V1.4.6 sur son Galaxy S25 (« testé val
 
 **Livraison locale.** Le workflow commun contrôle l’en-tête et À propos, compile puis vérifie la signature avec le certificat épinglé. Les quatre ressources index.html, style.css, app.js et fill-model.js correspondent aux sources. Mise à jour ADB du Galaxy S25 de la V1.4.6 (66) à la V1.4.7 (67). Android confirme la version et le SHA-256 de l’APK installé correspond au fichier du Mac. Charles conserve la vérification physique et l’appréciation des teintes sur ses images.
 
+Charles valide la V1.4.7 sur le Galaxy S25 le 30 décembre 2026 (« Validé »). La recette des nouveautés du cadreur est close. Le bouton de soutien volontaire est ensuite inscrit à la feuille de route avec une priorité moyenne. La journalisation d’usage sur accord préalable, les mises à jour automatiques et les nouveautés de chaque version en français sont de priorité basse.
+
+## 31 décembre 2026 — V1.4.8, détection des repères sur capture
+
+Charles souhaite reprendre l’extraction automatique et autorise une installation d’essai par ADB. Le prototype V0.11.1 utilisait un service d’accessibilité. La cause exacte du refus de Play Protect reste inconnue. Cette version exploite la capture de référence déjà gérée par l’éditeur et conserve le tracé manuel. Aucune permission supplémentaire.
+
+**Contrôles sur Mac.** Workflow commun réussi, 193 tests du lot applicatif passés. Deux mires JPEG synthétiques de 1080 × 2340 dans Chrome donnent quatre propositions au verrouillage et cinq à l’accueil. Annuler conserve le rectangle manuel dans les deux cas. Contrôle du pictogramme à 26 px et agrandi.
+
+**Livraison locale.** APK signé avec le certificat épinglé, installé par ADB sur le S25 en mise à jour de la V1.4.7. Version 1.4.8, code 68 et empreinte SHA-256 identique sur Mac et téléphone. Charles effectue les essais fonctionnels sur son téléphone.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

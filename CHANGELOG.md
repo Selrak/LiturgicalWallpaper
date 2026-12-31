@@ -2,6 +2,11 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.4.8 — 31 décembre 2026 (développement)
+
+- Dans **Modifier les repères**, **Détecter** propose des rectangles à partir de la capture choisie. L’accueil et le verrouillage utilisent des critères différents. On peut retoucher les propositions ou les annuler en bloc avant validation.
+- L’icône **Repères** du cadreur présente deux zones avec des tirets plus fins et plus courts.
+
 ## V1.4.7 — 30 décembre 2026 (développement)
 
 - Dans le cadreur, **Couleurs** suit l’aimant en haut. Les cinq commandes ont le même espacement. En bas, le sélecteur Verrouillage/Accueil des albums liés se centre entre Annuler/Rétablir et Valider.

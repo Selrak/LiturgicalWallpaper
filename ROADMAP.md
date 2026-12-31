@@ -1,6 +1,6 @@
 # Fond liturgique — feuille de route
 
-État au 29 décembre 2026. Cette feuille de route contient **les travaux non achevés** : décisions approuvées mais non réalisées, questions à trancher, investigations et recettes restant à effectuer. Elle ne modifie pas le comportement décrit par [SPEC.MD](SPEC.MD). L'ordre de présentation n'impose ni priorité, ni version, ni autorisation de publier une contribution externe.
+État au 31 décembre 2026. Cette feuille de route contient **les travaux non achevés** : décisions approuvées mais non réalisées, questions à trancher, investigations et recettes restant à effectuer. Elle ne modifie pas le comportement décrit par [SPEC.MD](SPEC.MD). L'ordre de présentation n'impose ni priorité, ni version, ni autorisation de publier une contribution externe.
 
 L'ancienne spécification et l'ancienne feuille de route sont conservées à l'identique, indexées par [JOURNAL.md](JOURNAL.md). Dans les blocs repris ci-dessous, les numéros historiques §27, §32, §33, §34–35, §45 et §48 renvoient à [l'ancienne spec](docs/archive/SPEC-2026-12-28.md), et non à la numérotation de la spec active. Les propositions non validées y restent identifiées comme telles.
 
@@ -32,16 +32,12 @@ Les points rognage non destructif, magnétisme géométrique et détection de fr
 - La persistance des captures de référence est déjà implémentée : vérifier après fermeture/annulation, relance, reboot, restauration et changement de ratio. Ne pas effacer silencieusement une référence incompatible ; ne pas la traiter comme orpheline.
 - Le sélecteur manuel repose sur les dégradés CSS et le curseur natif. Le choix technique et la comparaison avec iro.js sont consignés dans le journal.
 
-### Repères de cadrage automatiques
+### Repères de cadrage automatiques — suite de la V1.4.8
 
-**Souhaité, à étudier, sans priorité de version.** Dans l’éditeur de repères, proposer sur demande les zones occupées par l’horloge, les widgets, les icônes et les raccourcis pour éviter de cacher un visage ou un détail important. Traiter séparément l’Accueil et le Verrouillage. Les repères restent propres à l’écran et ne sont jamais incrustés dans le fond. Cette détection concerne l’interface du téléphone, à distinguer des frontières de l’œuvre déjà détectées en V1.2.0.
+**À vérifier sur S25.** Dans Modifier les repères, essayer Détecter sur une capture complète de chaque écran. Vérifier les zones oubliées ou superflues, la lisibilité de l’icône et le retrait des propositions en un seul Annuler. Comparer les résultats sur un fond uni et sur une œuvre détaillée.
 
-**Deux pistes à évaluer :**
-
-1. **Capture choisie par l’utilisateur.** Exploiter localement les pixels de la capture de référence déjà importée pour cet écran. Proposer des rectangles sans nouvelle permission, sans envoi à un service externe et sans capture automatique. Éviter de confondre les contours du décor avec les éléments de l’interface.
-2. **Disposition fournie par le système.** Rechercher si Android, le lanceur ou One UI exposent les positions par une interface autorisée et adaptée à cet usage. Vérifier séparément ce qui est disponible sur chaque écran, sans présumer que le constructeur expose tous les éléments.
-
-**Parcours à prévoir.** Afficher les rectangles proposés avant validation. Permettre de corriger, retirer ou ajouter un repère puis de valider l’ensemble en une opération annulable. L’annulation, un refus d’accès ou une analyse infructueuse préservent les repères existants. L’édition manuelle reste disponible. Vérifier sur S25 les faux positifs, les éléments oubliés et l’alignement après changement d’échelle ou de disposition.
+- **Accueil.** Si les widgets sans cadre ou les rangées incomplètes échappent à la détection, comparer deux captures de la même page avec des fonds différents. Évaluer aussi sur une variante de test distincte les limites des éléments que le lanceur Samsung expose à un service d’accessibilité activé volontairement. Ne relever que les coordonnées utiles, à la demande.
+- **Verrouillage.** Comparer deux captures choisies sur des fonds différents pour isoler les éléments fixes, en tolérant les chiffres qui changent. Étudier les horloges atypiques, les widgets et les raccourcis asymétriques.
 
 **Historique et sécurité.** Le [prototype V0.11.1](https://github.com/Selrak/LiturgicalWallpaper/commit/2b1b2db5b518332b649f793c0caab15d7d328993) lisait ponctuellement les coordonnées exposées par le service d’accessibilité, sans capture automatique. Play Protect a bloqué l’installation. La déclaration du service est la cause probable, sans diagnostic confirmé de Google. La [V0.11.2](https://github.com/Selrak/LiturgicalWallpaper/commit/9555940972481e699bd33efad9fff188b873fd5a) a retiré le service et conservé le tracé sur capture importée. Voir [l’historique, §§36–38](docs/archive/SPEC-2026-12-28.md). Toute reprise de la piste native exige une nouvelle décision et une solution compatible avec les protections Android. Conserver l’APK sans service d’accessibilité dormant, sans surveillance permanente et sans demander de désactiver Play Protect.
 
@@ -49,7 +45,7 @@ Les points rognage non destructif, magnétisme géométrique et détection de fr
 
 La pipette, la couleur du contour et le raccourci Noir figurent dans [la spécification du cadreur](SPEC.MD#éditeur-de-cadrage). Charles a validé ce premier lot sur le S25 en V1.4.5. Il a validé la roue, le curseur et l’aperçu en V1.4.6. La baguette magique et le déplacement de Reprendre sont décrits dans la même spécification depuis la V1.4.7.
 
-Sur le S25, vérifier au fil de l’usage le choix des teintes sur des peintures, des icônes et des images à bordures contrastées. Comparer avec Couleur du contour et une nuance assombrie manuellement. Apprécier le déplacement de Reprendre sans sortie involontaire et la disposition des commandes, y compris dans un album lié.
+Charles a validé sur S25 la baguette magique, le déplacement de Reprendre et la disposition des commandes en V1.4.7.
 
 Saisie hexadécimale directe et raccourci blanc : options encore à décider. Le code est déjà affiché et le blanc est accessible au centre de la roue à luminosité maximale.
 
@@ -172,6 +168,13 @@ Compléter la troisième contribution amont déjà prévue (« Impediments/trans
 2. **Fond des pastilles de notification sur les icônes.** Tester la même logique sur les pastilles du lanceur. Vérifier si leur fond peut être modifié tout en conservant les réglages existants et en distinguant les couleurs identiques. Contrôler la lisibilité des chiffres et la visibilité des points sur fonds clairs et sombres. Distinguer ces pastilles du disque de la notification liturgique et des widgets.
 
 **Thème général — simple idée, très basse priorité.** Envisager de remplacer le blanc par la couleur liturgique en cours partout où le thème du téléphone le permet. Périmètre et faisabilité à explorer, sans décision de développement. Examiner notamment les contrastes et le cas des éléments blancs qui servent à lire du texte ou à identifier une commande. Ce chantier est distinct du thème de l’application pendant l’essai d’une minute.
+
+## Soutien, mises à jour et suivi d’usage
+
+- **Priorité moyenne — Offrir un café** (« Buy me a coffee »). Ajouter un bouton qui ouvre un site où verser une petite somme à l’auteur pour le remercier. Le site reste à choisir.
+- **Priorité basse — Journal d’utilisation.** Recueillir des données d’usage uniquement avec l’accord préalable de chaque utilisateur.
+- **Priorité basse — Mises à jour automatiques.** Télécharger et installer automatiquement les nouvelles versions.
+- **Priorité basse — Nouveautés de la version X.** Présenter en français les changements de la version dans un écran dédié.
 
 ## Chantiers suspendus ou facultatifs
 

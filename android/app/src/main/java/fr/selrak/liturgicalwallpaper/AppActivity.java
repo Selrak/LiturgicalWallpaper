@@ -130,7 +130,7 @@ public class AppActivity extends Activity {
                 String p=u.getPath();
                 try {
                     if ("/index.html".equals(p)) return new WebResourceResponse("text/html","UTF-8",getAssets().open("index.html"));
-                    if ("/web-import.js".equals(p) || "/app.js".equals(p) || "/engine.js".equals(p) || "/model.js".equals(p) || "/flatpickr.js".equals(p) || "/flatpickr-fr.js".equals(p) || "/calendar-model.js".equals(p) || "/guide-model.js".equals(p) || "/framing-model.js".equals(p) || "/fill-model.js".equals(p)) return new WebResourceResponse("application/javascript","UTF-8",getAssets().open(p.substring(1)));
+                    if ("/web-import.js".equals(p) || "/app.js".equals(p) || "/engine.js".equals(p) || "/model.js".equals(p) || "/flatpickr.js".equals(p) || "/flatpickr-fr.js".equals(p) || "/calendar-model.js".equals(p) || "/guide-model.js".equals(p) || "/guide-suggestions.js".equals(p) || "/framing-model.js".equals(p) || "/fill-model.js".equals(p)) return new WebResourceResponse("application/javascript","UTF-8",getAssets().open(p.substring(1)));
                     if ("/style.css".equals(p) || "/flatpickr.css".equals(p)) return new WebResourceResponse("text/css","UTF-8",getAssets().open(p.substring(1)));
                     if ("/gold-theme.webp".equals(p)) return new WebResourceResponse("image/webp",null,getAssets().open("gold-theme.webp"));
                     GuideReference guide=guideReference;
@@ -402,7 +402,7 @@ public class AppActivity extends Activity {
         @JavascriptInterface public boolean saveGuideTools(String json){
             if(json==null||json.length()>2000)return false;
             try{JSONObject q=new JSONObject(json);java.util.HashSet<Integer> used=new java.util.HashSet<>();
-                for(String id:new String[]{"guideImport","guideUndo","guideRedo","guideDelete","guideClear","guideCancel","guideSave"}){
+                for(String id:new String[]{"guideImport","guideUndo","guideRedo","guideDelete","guideClear","guideCancel","guideSave","guideSuggest"}){
                     int n=q.getInt(id);if(n<0||n>32||(n>=3&&n<30&&n%3==1)||!used.add(n))return false;
                 }
                 return getSharedPreferences("framing_guides",MODE_PRIVATE).edit().putString("tool_positions_v2",json).commit();

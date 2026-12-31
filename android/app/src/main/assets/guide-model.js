@@ -86,8 +86,8 @@
   return a;
  }
  // A 3 x 11 grid restricted to its perimeter; slot indexes are stable across screen sizes.
- const tools=['guideImport','guideUndo','guideRedo','guideDelete','guideClear','guideCancel','guideSave'];
- const defaults={guideImport:0,guideUndo:1,guideRedo:2,guideDelete:24,guideClear:26,guideCancel:30,guideSave:32};
+ const tools=['guideImport','guideUndo','guideRedo','guideDelete','guideClear','guideCancel','guideSave','guideSuggest'];
+ const defaults={guideImport:0,guideUndo:1,guideRedo:2,guideDelete:24,guideClear:26,guideCancel:30,guideSave:32,guideSuggest:3};
  const slots=Array.from({length:33},(_,i)=>i).filter(i=>i<3||i>=30||i%3!==1);
  function toolLayout(raw){
   const used=new Set(),out={};

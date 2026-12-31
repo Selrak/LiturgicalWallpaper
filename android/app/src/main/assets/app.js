@@ -970,7 +970,7 @@ function openGuides(){
 }
 function closeGuides(){
  finishRollback();guideReturn=null;
- ++guideEpoch;guideRequest=0;guideDraft=null;guideHistory=null;guideSelected=-1;guideSelectionId=null;guidePinch=null;guideSkip=false;guidePointers.clear();guideReference=null;guideDrag=null;guideLoading=false;
+ ++guideEpoch;guideRequest=0;guideSuggestRequest=0;guideDraft=null;guideHistory=null;guideSelected=-1;guideSelectionId=null;guidePinch=null;guideSkip=false;guidePointers.clear();guideReference=null;guideDrag=null;guideLoading=false;
  guideToolDrag=null;for(const id of G.tools)$(id).classList.remove('dragging');guideToast('');guideTrace.getContext('2d').clearRect(0,0,guideTrace.width,guideTrace.height);
  $('guidePanel').hidden=true;
  for(const el of document.querySelectorAll('#editor > .editorTop,#editor > .editorBottom'))el.inert=false;
@@ -1008,9 +1008,48 @@ function loadSavedGuideReference(){
  i.onerror=()=>{if(guideDraft&&epoch===guideEpoch){guideLoading=false;guideControls('Capture enregistrée illisible.');}};
  i.src='/saved-guide-reference/'+screen+'?v='+epoch;
 }
-$('guideImport').addEventListener('click',()=>{
- if(!guideDraft||guideLoading||guideDrag)return;guideLoading=true;guideRequest=++guideEpoch;guideControls('Choix de la capture…');
+// Detection only reads the chosen reference. The editable guide draft is the preview.
+function suggestGuides(){
+ if(!guideDraft||guideLoading||guideDrag||guidePointers.size||!guideReference)return;
+ const room=G.MAX-guideHistory.current.length;
+ if(!room){guideControls('Limite de '+G.MAX+' repères atteinte.');return;}
+ const epoch=guideEpoch,owner=guideDraft,reference=guideReference,screen=draft.dest.screen;
+ guideLoading=true;guideControls('Analyse de la capture…');
+ // Give the editor one paint before doing the bounded pass over the source.
+ setTimeout(()=>{
+  if(guideDraft!==owner||epoch!==guideEpoch||reference!==guideReference)return;
+  const c=document.createElement('canvas');
+  try{
+   c.width=360;c.height=Math.round(360*reference.naturalHeight/reference.naturalWidth);
+   const g=c.getContext('2d',{willReadFrequently:true});
+   g.drawImage(reference,0,0,c.width,c.height);
+   const found=GuideSuggestions.suggest(g.getImageData(0,0,c.width,c.height),screen);
+   const current=guideHistory.current;
+   const extra=GuideSuggestions.additions(current,found,G.MAX);
+   if(!extra.length){
+    guideControls(found.length?'Ces zones sont déjà couvertes.':'Aucune forme fiable. Essayez une capture sur fond uni ou tracez les repères.');
+    return;
+   }
+   guideEdit([...current,...extra],guideSelected);
+   const count=extra.length;
+   const label=count===1?'1 repère proposé':count+' repères proposés';
+   guideControls(label+' · Corrigez puis validez. « Annuler » retire le lot.');
+  }catch{guideControls('Analyse impossible. Vos repères sont conservés.');}
+  finally{c.width=c.height=0;guideLoading=false;guideControls();}
+ },40);
+}
+let guideSuggestRequest=0;
+function importGuideReference(analyze){
+ if(!guideDraft||guideLoading||guideDrag)return;guideLoading=true;guideRequest=++guideEpoch;guideSuggestRequest=analyze?guideRequest:0;guideControls('Choix de la capture…');
  try{Native.pickGuideReference(guideRequest);}catch(e){guideLoading=false;guideControls(e.message);}
+}
+$('guideImport').addEventListener('click',()=>importGuideReference(false));
+$('guideSuggest').addEventListener('click',async()=>{
+ if(!guideDraft||guideLoading||guideDrag||guidePointers.size)return;
+ if(guideReference){suggestGuides();return;}
+ const owner=guideDraft,screen=draft.dest.screen;
+ const text='Choisissez une capture complète de l’écran '+screenWord[screen]+'. Un fond uni facilite la détection. La capture restera dans l’application. Les propositions seront modifiables avant validation.';
+ if(await askAction('Détecter les repères ?',text,'Choisir la capture')&&owner===guideDraft)importGuideReference(true);
 });
 window.onGuideReference=payload=>{
  let data;try{data=JSON.parse(payload);}catch{return;}
@@ -1023,6 +1062,7 @@ window.onGuideReference=payload=>{
    if(!G.compatible(i.naturalWidth,i.naturalHeight,sw,sh))throw Error('Capture incompatible : choisir une capture complète, non recadrée, en portrait.');
    if(!Native.saveGuideReference(draft.dest.screen,data.token))throw Error('Échec de sauvegarde de la capture');
    guideReference=i;drawGuideTrace();guideControls('Capture enregistrée pour cet écran.');
+   if(guideSuggestRequest===guideRequest)suggestGuides();
   }catch(e){guideControls(e.message);}finally{try{Native.clearGuideReference();}catch{}}
  };
  i.onerror=()=>{if(guideDraft&&epoch===guideEpoch){guideLoading=false;try{Native.clearGuideReference();}catch{}guideControls('Capture non décodable.');}};
