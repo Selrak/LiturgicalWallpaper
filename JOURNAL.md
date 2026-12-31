@@ -322,15 +322,25 @@ Tests sur Mac avec données synthétiques : réouverture sans nouvelle demande, 
 
 Feuille de route mise à jour sur les fenêtres de choix, Retour Android et la navigation Web, la source des partages entrants, Ajuster pour les nouveaux cadrages, les actions de l’album et les retraits horizontaux.
 
-## 31 décembre 2026 — V1.4.12-oneui.4, retrait des icônes et diffusion en deux éditions
+## 31 décembre 2026 — V1.4.12-oneui.4, marges des icônes et diffusion en deux éditions
 
-Charles valide la V1.4.11-oneui.3 sur les trois points de mesure. Il souhaite une seule activation, une lecture sur demande et un retrait pour les interstices entre les icônes. Il retient un identifiant public commun aux deux APK et un essai local indépendant. L’installation hors Play Store prime sur l’option d’actualisation automatique. Chaque nouvelle demande cesse après 60 s ou à la fin de la lecture. Le masque des événements passe à zéro au repos. L’activation d’accessibilité reste sous le contrôle de Charles.
+Charles valide la V1.4.11-oneui.3 sur les trois points de mesure. Il souhaite une seule activation, une lecture sur demande et des marges pour les interstices entre les icônes. Il retient un identifiant public commun aux deux APK et un essai local indépendant. L’installation hors Play Store prime sur l’option d’actualisation automatique. Chaque nouvelle demande cesse après 60 s ou à la fin de la lecture. Le masque des événements passe à zéro au repos. L’activation d’accessibilité reste sous le contrôle de Charles.
 
-Le S25 annonce une activité pour la fiche individuelle et les réglages généraux lors des résolutions d’intentions ADB. Le comportement effectif du raccourci reste à valider par Charles. Les repères du lanceur privilégient les cases accessibles cliquables. Les limites des dessins peuvent être plus étroites. Le retrait intervient après la mesure. L’autre présentation proposée par Charles, icônes conventionnelles en bandeau inférieur, reste une étude de priorité basse. La convention Material pour les confirmations simples passe en décision de priorité élevée.
+Le S25 annonce une activité pour la fiche individuelle et les réglages généraux lors des résolutions d’intentions ADB. Le comportement effectif du raccourci reste à valider par Charles. Les repères du lanceur privilégient les cases accessibles cliquables. Les limites des dessins peuvent être plus étroites. Les marges s’appliquent après la mesure. L’autre présentation proposée par Charles, icônes conventionnelles en bandeau inférieur, reste une étude de priorité basse. La convention Material pour les confirmations simples passe en décision de priorité élevée.
 
-Contrôles Mac. 205 tests applicatifs, compilation, lint, certificat unique et contenu APK vérifiés. Dans Chrome, une grille de quatre cellules sur mire et un pont simulé permettent de prévisualiser puis appliquer le retrait à 12 %. Les tests protègent l’annulation, le retour à zéro et les cellules retouchées manuellement. La mise à jour locale ADB de la seule variante .oneui est vérifiée sur le S25 en code 72 avec SHA-256 identique. Aucune modification de l’activation par ADB.
+Contrôles Mac. 205 tests applicatifs, compilation, lint, certificat unique et contenu APK vérifiés. Dans Chrome, une grille de quatre cellules sur mire et un pont simulé permettent de prévisualiser puis appliquer les marges à 12 %. Les tests protègent l’annulation, le retour à zéro et les cellules retouchées manuellement. La mise à jour locale ADB de la seule variante .oneui est vérifiée sur le S25 en code 72 avec SHA-256 identique. Aucune modification de l’activation par ADB.
 
 Pour les futures releases, compilation Java et inspection des manifestes fusionnés des deux éditions publiques sur Mac, même identifiant et même code. Le service est absent dans la classique et présent dans la complète. Le script de création des deux brouillons a été testé hors ligne avec une commande gh factice sur cinq jeux de fichiers. Préparation et publication réelles sur GitHub à effectuer lors d’une livraison publique décidée par Charles.
+
+## 31 décembre 2026 — V1.4.13-oneui.5, marges en haut et en bas de l’accueil
+
+Recette utilisateur de V1.4.12-oneui.4 sur S25. L’entrée d’accessibilité mène à une liste ou une autre page. La seconde lecture fonctionne après une minute sans repasser par les réglages. Charles valide le curseur, le retour à zéro et l’annulation. Le réglage à 16 % lui convient. Deux cellules du premier rang et quatre raccourcis de la dernière ligne ont été ignorés. Adoption du libellé « Marges des icônes » pour toutes les mentions de ce réglage.
+
+Le détecteur demandait un triplet consécutif à pas régulier. Un binôme seul échouait donc systématiquement. Des cases de favoris plus petites ou plus espacées pouvaient également être exclues. Les mesures d’origine et les choix du profil restent distincts. Reprise des cellules brutes et du groupe déjà réglé en une action réversible. L’absence d’un rectangle dans les données d’Android ne peut être compensée par les marges.
+
+Tests sur Mac. 209 tests applicatifs réussis, dont 41 pour les repères. Tests de paires, rangées discontinues, anciennes cases à zéro et mesures déjà à 16 %, widgets, protection d’une retouche individuelle et libellé visible et accessible. Chrome à 360 × 780 px sur mire synthétique et pont simulé propose onze cases sur douze, incluant la rangée de deux et les quatre favoris à pas variable. Le widget conserve sa largeur. Retour à zéro, réapplication à 16 % sans cumul puis application contrôlés. Les coordonnées de la page personnelle restent à vérifier par Charles.
+
+APK local complet signé et vérifié avec le certificat épinglé, version 1.4.13-oneui.5, code 73. Mise à jour ADB de la seule installation .oneui sur le S25 identifié, contrôle SHA-256 commun entre le Mac et le téléphone. La version principale du S25 reste en V1.4.8.
 
 ## Convention d'ajout au journal
 

@@ -2,9 +2,14 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.4.13-oneui.5 — 31 décembre 2026 (branche des repères)
+
+- **Actualiser → Marges des icônes** reconnaît les rangées incomplètes et le bandeau des favoris avec des intervalles irréguliers. Le libellé est commun au menu et au curseur.
+- Les cases encore à zéro rejoignent le pourcentage commun lors du prochain réglage, à partir du relevé déjà disponible. Les repères déplacés à la main gardent leur position.
+
 ## V1.4.12-oneui.4 — 31 décembre 2026 (branche des repères)
 
-- Dans une grille d’accueil reconnue, « Actualiser → Retrait des icônes » donne un aperçu en direct avant application en une seule action annulable.
+- Dans une grille d’accueil reconnue, « Actualiser → Marges des icônes » donne un aperçu en direct avant application en une seule action annulable.
 - Une fois activé, Repères One UI reste disponible pour la prochaine demande. Une mesure dispose de 60 secondes. Le système peut ouvrir directement les détails du service.
 - Les builds de travail sont complets. La préparation explicite des futures releases GitHub produit deux brouillons publics interchangeables, classique et complet.
 

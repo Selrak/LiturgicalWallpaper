@@ -310,3 +310,67 @@ test('completing a session leaves accessibility under Android control and clears
  assert.match(java,/android.settings.ACCESSIBILITY_DETAILS_SETTINGS/);
  assert.match(java,/Settings.ACTION_ACCESSIBILITY_SETTINGS/);
 });
+
+// Four independent favourites after a sparse row and a regular launcher page.
+test('home margins include two separated top cells and four differently spaced dock shortcuts',()=>{
+ const width=1080,height=2340;
+ const region=(x,y,w,h)=>G.rect({x:x/width,y:y/height},{x:(x+w)/width,y:(y+h)/height});
+ const first=[region(0,175,216,267),region(864,175,216,267)];
+ const grid=[0,1,2,3,4].map(i=>region(i*216,640,216,267));
+ // Shortcuts have a smaller hit box and a different pitch from the launcher grid.
+ const dock=[region(24,1984,141,163),region(330,2003,154,144),region(624,1991,148,160),region(919,1989,138,150)];
+ const widget=region(25,1140,1000,375),longWidget=region(765,1100,212,694);
+ const items=[...first,...grid,...dock,widget,longWidget];
+ const indexes=G.iconGrid(items,width,height);
+ assert.deepEqual(indexes,[0,1,2,3,4,5,6,7,8,9,10]);
+ const adjusted=G.insetIcons(items,items,indexes,16,width,height);
+ for(let i=0;i<11;i++){
+  const before=items[i],after=adjusted[i];
+  assert.ok(after.x>before.x&&after.y>before.y);
+  assert.ok(Math.abs((after.x-before.x)*width-.16*Math.min(before.w*width,before.h*height))<1e-8);
+ }
+ assert.equal(adjusted[11],widget);
+ assert.equal(adjusted[12],longWidget);
+ assert.deepEqual(G.insetIcons(adjusted,items,indexes,0,width,height),items);
+});
+
+test('margins carry a former 16 percent grid across the two previously skipped rows without touching hand edits',()=>{
+ const width=1080,height=2340;
+ const cells=[.01,.26,.51,.76].map(x=>({x,y:.22,w:.225,h:.115}));
+ const top=[.01,.51].map(x=>({x,y:.064,w:.225,h:.115}));
+ const dock=[.03,.295,.58,.835].map(x=>({x,y:.84,w:.124,h:.060}));
+ const raw=[...top,...cells,...dock];
+ const home={regions:raw,measuredAt:1712345678000,width,height};
+ const {ctx}=oneUiEditor('home',{home});
+ const before=G.insetIcons(raw,raw,[2,3,4,5],16,width,height);
+ const moved={...before[2],y:.31};
+ before[2]=moved;
+ ctx.guideEdit(before);
+ // History normalizes fractional widths and heights when a manual edit is recorded.
+ const prior=ctx.guideHistory.current;
+ const options=ctx.availableInsets(home);
+ assert.equal(options.pct,16);
+ const after=G.insetIcons(ctx.guideHistory.current,options.original,options.indexes,options.pct,width,height);
+ assert.ok(after[0].x>top[0].x&&after[1].y>top[1].y);
+ assert.ok(after.slice(6).every((r,i)=>r.w<dock[i].w));
+ assert.equal(after[2],prior[2]);
+ assert.equal(after[2].y,.31);
+ for(let i=3;i<6;i++)for(const key of ['x','y','w','h'])assert.ok(Math.abs(after[i][key]-prior[i][key])<1e-8);
+});
+
+test('a top pair can form a row without an existing middle row, singletons retain their size',()=>{
+ const cells=[{x:.02,y:.11,w:.24,h:.16},{x:.26,y:.11,w:.24,h:.16}];
+ assert.deepEqual(G.iconGrid(cells,1000,2300),[0,1]);
+ assert.deepEqual(G.iconGrid(cells.slice(0,1),1000,2300),[]);
+ assert.deepEqual(G.iconGrid([{x:.01,y:.07,w:.76,h:.12},...cells.slice(0,1)],1000,2300),[]);
+});
+
+test('the margins menu and its range use the same accessible name',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const read=f=>fs.readFileSync(path.join(__dirname,'app/src/main/assets',f),'utf8');
+ const html=read('index.html'),js=read('app.js');
+ assert.match(html,/aria-label="Marges des icônes"/);
+ assert.match(html,/for="guideInsetRange">Marges des icônes/);
+ assert.match(js,/\['inset','Marges des icônes'\]/);
+ assert.equal((html.match(/Marges des icônes/g)||[]).length,2);
+});

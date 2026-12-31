@@ -1055,19 +1055,27 @@ function sameGuide(a,b){
 function availableInsets(data){
  if(!guideDraft||draft.dest.screen!=='home'||!data||!G.compatible(data.width,data.height,sw,sh))return null;
  const raw=data.regions,detected=G.iconGrid(raw,data.width,data.height);
- if(!detected.length)return null;
- // Only adjust cells which are still present in the draft and have not been retouched by hand.
+ if(detected.length<2)return null;
+ // Find the previous common percentage before adding cells that older builds
+ // left at zero. A manually moved or resized guide keeps its own geometry.
  const current=guideHistory.current;
- let best=null;
- for(let pct=0;pct<=30;pct++){
+ const matches=pct=>{
   const refs=G.insetIcons(raw,raw,detected,pct,data.width,data.height);
-  const pairs=detected.map(i=>[current.findIndex(r=>sameGuide(r,refs[i])),raw[i]]).filter(([index])=>index>=0);
-  if(!best||pairs.length>best.pairs.length)best={pct,pairs};
+  return detected.map(i=>[current.findIndex(r=>sameGuide(r,refs[i])),i]).filter(([index])=>index>=0);
+ };
+ const untouched=matches(0);
+ let pairs=[];
+ let pct=0;
+ for(let value=1;value<=30;value++){
+  const group=matches(value);
+  if(group.length>=2&&group.length>pairs.length){pct=value;pairs=group;}
  }
- if(best.pairs.length<2)return null;
+ const seen=new Set(pairs.map(([,i])=>i));
+ for(const item of untouched)if(!seen.has(item[1]))pairs.push(item);
+ if(pairs.length<2)return null;
  const original=current.slice();
- for(const [index,box] of best.pairs)original[index]=box;
- return {original,indexes:best.pairs.map(([i])=>i),pct:best.pct,width:data.width,height:data.height};
+ for(const [index,i] of pairs)original[index]=raw[i];
+ return {original,indexes:pairs.map(([index])=>index),pct,width:data.width,height:data.height};
 }
 function previewInset(){
  if(!iconInset)return;
@@ -1176,9 +1184,9 @@ async function requestOneUi(){
   const prefix=compatible?'Dernier relevé du ':'Format incompatible pour le relevé du ';
   const inset=compatible&&screen==='home'?availableInsets(last):null;
   const options=[];
-  if(inset)options.push(['inset','Retrait des icônes']);
+  if(inset)options.push(['inset','Marges des icônes']);
   options.push(['fresh','Mesurer à nouveau'],['forget','Oublier ce relevé']);
-  const answer=await choose('Relevé '+(screen==='lock'?'du verrouillage':'de l’accueil'),prefix+oneUiDate(last)+'. '+(inset?'Le retrait réduit les cases de la grille sans refaire la mesure. ':'')+'Pour le remplacer, il faudra '+step+'. '+instructions,
+  const answer=await choose('Relevé '+(screen==='lock'?'du verrouillage':'de l’accueil'),prefix+oneUiDate(last)+'. '+(inset?'Les marges dégagent les espaces entre les icônes sans refaire la mesure. ':'')+'Pour le remplacer, il faudra '+step+'. '+instructions,
    options);
   if(guideDraft!==owner||!answer)return;
   if(answer==='inset'){showInset(inset);return;}

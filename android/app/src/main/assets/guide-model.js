@@ -47,23 +47,33 @@
   }
   return {regions:out,hasNotifications};
  }
- // Detect a repeated row of similar launcher cells. Do not apply a blanket
- // inset to every guide: the dock, widgets and shortcuts have other bounds.
+ // One UI can expose the whole launcher cell, a compact shortcut or a dock
+ // icon without its label. Compare centres in pixels rather than assuming
+ // three contiguous equal-width cells and a single pitch for the entire page.
  function iconGrid(regions,width,height){
-  const cells=regions.map((r,i)=>({i,x:r.x*width,y:r.y*height,w:r.w*width,h:r.h*height}))
-   .filter(c=>c.w>=.065*width&&c.w<=.30*width&&c.h>=.065*width&&c.h<=.33*width&&
-    c.w/c.h>=.55&&c.w/c.h<=1.55);
-  const hits=new Set();
+  const cells=regions.map(({x,y,w,h},i)=>({
+   i,cx:(x+w/2)*width,cy:(y+h/2)*height,w:w*width,h:h*height
+  })).filter(c=>c.w>=.065*width&&c.w<=.30*width&&c.h>=.065*width&&c.h<=.39*width&&
+   c.w/c.h>=.44&&c.w/c.h<=1.55);
+  // Gaps in a short row are justified by the same column centres elsewhere.
+  const aligned=c=>cells.some(k=>Math.abs(k.cy-c.cy)>.7*c.h&&
+   Math.abs(c.cx-k.cx)<=.16*c.w&&Math.min(k.w,c.w)>=.76*Math.max(k.w,c.w));
+  const hits=[];
   for(const a of cells){
-   const row=cells.filter(b=>Math.abs(a.w-b.w)<=.09*a.w&&Math.abs(a.h-b.h)<=.09*a.h&&
-    Math.abs(a.y-b.y)<=.08*a.h).sort((b,c)=>b.x-c.x);
-   for(let i=1;i<row.length-1;i++){
-    const dx=row[i].x-row[i-1].x,next=row[i+1].x-row[i].x;
-    if(dx<.9*a.w||dx>1.55*a.w||Math.abs(dx-next)>.11*a.w)continue;
-    for(const n of row.slice(i-1,i+2))hits.add(n.i);
-   }
+   const row=cells.filter(b=>Math.abs(a.cy-b.cy)<=.16*Math.max(a.h,b.h)&&
+    Math.min(a.w,b.w)>=.72*Math.max(a.w,b.w)&&Math.min(a.h,b.h)>=.72*Math.max(a.h,b.h));
+   const peer=row.some(b=>{
+    const distance=Math.abs(a.cx-b.cx),mean=(a.w+b.w)/2;
+    if(distance<.88*mean)return false;
+    // The favourites row has its own pitch. It can leave wide gaps near the edges.
+    if(row.length>=3)return true;
+    if(distance<=1.60*mean)return true;
+    // A sparse row can have vacant cells. Confirm its columns in another row.
+    return aligned(a)&&aligned(b);
+   });
+   if(peer)hits.push(a.i);
   }
-  return [...hits];
+  return hits;
  }
  function insetIcons(current,original,indexes,percent,width,height){
   const adjusted=current.slice();
