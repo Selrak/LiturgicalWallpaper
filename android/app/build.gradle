@@ -1,4 +1,5 @@
 plugins { id 'com.android.application' }
+def oneUiTrial = providers.gradleProperty('oneUiTrial').orNull == 'true'
 android {
     namespace 'fr.selrak.liturgicalwallpaper'
     compileSdk 36
@@ -6,12 +7,30 @@ android {
         applicationId 'fr.selrak.liturgicalwallpaper'
         minSdk 28
         targetSdk 36
-        versionCode 68
-        versionName '1.4.8'
+        versionCode 69
+        versionName '1.4.9'
+    }
+    buildTypes {
+        debug {
+            if (oneUiTrial) {
+                applicationIdSuffix '.oneui'
+                versionNameSuffix '-oneui.1'
+            }
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    sourceSets { main { assets.srcDir layout.buildDirectory.dir('generated/romcalAssets') } }
+    sourceSets {
+        release.java.srcDir 'src/standard/java'
+        if (oneUiTrial) {
+            debug.java.srcDir 'src/oneui/java'
+            debug.manifest.srcFile 'src/oneui/AndroidManifest.xml'
+            debug.res.srcDir 'src/oneui/res'
+        } else {
+            debug.java.srcDir 'src/standard/java'
+        }
+        main { assets.srcDir layout.buildDirectory.dir('generated/romcalAssets') }
+    }
 }

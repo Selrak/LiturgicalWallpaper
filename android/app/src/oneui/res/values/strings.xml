@@ -1,0 +1,3 @@
+<resources>
+    <string name="one_ui_description">Sur demande, relève une fois les rectangles exposés par One UI sur l’écran choisi. Le service se désactive après la lecture ou après 60 secondes. Les textes et les images ne sont pas collectés.</string>
+</resources>

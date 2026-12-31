@@ -34,7 +34,7 @@ test('view zoom clamps and resets, focus stays under fingers when not clipped',(
 
 test('occupied slots reject drop without moving either button; free slots move one only',()=>{const p=G.toolLayout({guideImport:4,guideUndo:0,guideRedo:0});assert.equal(new Set(Object.values(p)).size,G.tools.length);assert.ok(Object.values(p).every(n=>n<3||n>=30||n%3!==1));assert.equal(G.snapTool(p,'guideImport',p.guideUndo),p);assert.equal(G.snapTool(p,'guideImport',4),p);const free=G.grid({width:360,height:780}).points.find(x=>!Object.values(p).includes(x.i)).i,q=G.snapTool(p,'guideImport',free);assert.equal(q.guideImport,free);assert.equal(q.guideUndo,p.guideUndo);});
 test('perimeter grid fits S25 portrait view and has no button overlaps',()=>{for(const width of [320,360,384,412]){const height=width*2340/1080,g=G.grid({width,height});for(const p of g.points){assert.ok(p.x-g.width/2>=0&&p.x+g.width/2<=width);assert.ok(p.y-g.height/2>=0&&p.y+g.height/2<=height);assert.equal(G.nearestSlot(g.points,p.x,p.y),p.i);for(const q of g.points)if(q!==p)assert.ok(Math.abs(p.x-q.x)+1e-8>=g.width||Math.abs(p.y-q.y)+1e-8>=g.height);}}});
-test('full screen guide controls have no zoom or removal button and visibility is outside panel',()=>{const fs=require('node:fs'),path=require('node:path'),main=path.join(__dirname,'app/src/main');const html=fs.readFileSync(path.join(main,'assets/index.html'),'utf8'),panel=html.slice(html.indexOf('<div id="guidePanel"'),html.indexOf('<div id="picker"'));assert.doesNotMatch(panel,/guideVisible|guideZoom|guidePan\b|guideNew|guideNext|guideRemoveReference|guideHeader/);assert.equal((panel.match(/class="guideTool"/g)||[]).length,G.tools.length);assert.ok(html.includes('<div class="menuPanel" id="menuGuides" hidden><button id="guideOpen">Modifier les repères</button><label class="guideVisibility"><input id="guideVisible" type="checkbox"> Afficher les repères'));assert.doesNotMatch(fs.readFileSync(path.join(main,'java/fr/selrak/liturgicalwallpaper/AppActivity.java'),'utf8'),/removeSavedGuideReference/);});
+test('full screen guide controls have no zoom or removal button and visibility is outside panel',()=>{const fs=require('node:fs'),path=require('node:path'),main=path.join(__dirname,'app/src/main');const html=fs.readFileSync(path.join(main,'assets/index.html'),'utf8'),panel=html.slice(html.indexOf('<div id="guidePanel"'),html.indexOf('<div id="picker"'));assert.doesNotMatch(panel,/guideVisible|guideZoom|guidePan\b|guideNew|guideNext|guideRemoveReference|guideHeader/);assert.equal((panel.match(/class="guideTool(?: iconBtn)?"/g)||[]).length,G.tools.length);assert.ok(html.includes('<div class="menuPanel" id="menuGuides" hidden><button id="guideOpen">Modifier les repères</button><label class="guideVisibility"><input id="guideVisible" type="checkbox"> Afficher les repères'));assert.doesNotMatch(fs.readFileSync(path.join(main,'java/fr/selrak/liturgicalwallpaper/AppActivity.java'),'utf8'),/removeSavedGuideReference/);});
 
 test('denser grid leaves Android navigation strip free',()=>{const g=G.grid({width:360,height:780},48);assert.equal(g.points.length,24);const left=g.points.filter(p=>p.i%3===0);for(let i=1;i<left.length;i++)assert.ok(left[i].y-left[i-1].y<75);assert.ok(g.points.every(p=>p.y+g.height/2<=780-48));});
 test('dashes and outline keep visual width at every zoom',()=>{function capture(z){const lines=[],dashes=[];const ctx={save(){},restore(){},setLineDash(v){dashes.push(v.map(x=>x*z));},fillRect(){},strokeRect(){lines.push(this.lineWidth*z);}};G.draw(ctx,1080,2340,[{x:.1,y:.1,w:.2,h:.2}],z);return {lines,dashes};}assert.deepEqual(capture(1),capture(2));assert.deepEqual(capture(1),capture(8));});
@@ -64,4 +64,48 @@ test('magnetic strokes cover the guide fill and outline, then release restores t
  profile.visible=true;env.cropMode=true;
  draw([{axis:'x',pos:90,start:25,end:300,kind:'content'}],1);
  assert.deepEqual(marks,['clear','#231000','#ffdf00']);
+});
+
+test('movable history tools use the framing buttons, even while inactive',()=>{
+ const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'app/src/main/assets/index.html'),'utf8');
+ const css=require('node:fs').readFileSync(require('node:path').join(__dirname,'app/src/main/assets/style.css'),'utf8');
+ assert.match(css,/\.editorHistory button,#guideTools \.iconBtn\{pointer-events:auto;width:52px/);
+ assert.match(css,/#guideTools \.guideTool:not\(\.iconBtn\)\{width:var/);
+ for(const id of ['undo','redo']){
+  const tool='guide'+id[0].toUpperCase()+id.slice(1);
+  const button=name=>html.split('<button id="'+name+'"')[1].split('</button>')[0];
+  assert.equal(button(tool),button(id).replace('class="iconBtn"','class="guideTool iconBtn"').replace(' disabled>', ' aria-disabled="true">'));
+  assert.equal(G.snapTool(G.toolLayout({}),tool,15)[tool],15);
+ }
+});
+
+test('One UI keeps the launcher cell bounds including its label and skips empty grid cells',()=>{
+ const boxes=[[0,0,1000,2000],[100,300,300,580,false,true],[130,310,270,440],[110,470,290,540],[700,300,900,580,false,true]];
+ const {regions:out}=G.oneUiRegions({width:1000,height:2000,boxes},'home');
+ assert.equal(out.length,2);
+ assert.deepEqual(out[0],{x:.1,y:.15,w:.3-.1,h:.29-.15});
+ assert.equal(out[1].x,.7);
+});
+
+test('one notification zone, independent of the number of rows, with separate lock shortcuts',()=>{
+ const data={width:1000,height:2000,boxes:[
+  [0,0,1000,2000,true],[30,1770,150,1890,false,true],[850,1770,970,1890,false,true],
+  [50,650,950,840,true],[50,850,950,1040,true],[140,700,390,750,false,true]
+ ]};
+ const {regions:marks,hasNotifications}=G.oneUiRegions(data,'lock');
+ assert.equal(hasNotifications,true);
+ assert.equal(marks.length,3);
+ assert.deepEqual(marks[0],G.rect({x:.05,y:.325},{x:.95,y:.52}));
+ data.boxes.push([40,635,960,1080,true]);
+ assert.deepEqual(G.oneUiRegions(data,'lock').regions[0],G.rect({x:.04,y:.3175},{x:.96,y:.54}));
+ const past=G.history([marks[1]]);
+ const next=G.change(past,marks);
+ assert.deepEqual(G.undo(next).current,past.current);
+ assert.deepEqual(G.redo(G.undo(next)).current,marks);
+});
+
+test('an empty or incompatible tree never creates a fictional notification band',()=>{
+ for(const data of [{width:0,height:0,boxes:[]},{width:1000,height:2000,boxes:[null,[0,0,1000,2000,true],[0,20,400,21],[0,0,NaN,500]]}]){
+  assert.deepEqual(G.oneUiRegions(data,'lock'),{regions:[],hasNotifications:false});
+ }
 });

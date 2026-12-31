@@ -2,6 +2,11 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.4.9-oneui.1 — 31 décembre 2026 (branche expérimentale)
+
+- Annuler et Rétablir reprennent les boutons du cadreur et restent déplaçables à tout moment.
+- L’application d’essai distincte demande à Android les positions des éléments de l’écran choisi. Elle propose une seule zone pour les notifications exposées au verrouillage. Le résultat est modifiable et annulable en bloc.
+
 ## V1.4.8 — 31 décembre 2026 (développement)
 
 - Dans **Modifier les repères**, **Détecter** propose des rectangles à partir de la capture choisie. L’accueil et le verrouillage utilisent des critères différents. On peut retoucher les propositions ou les annuler en bloc avant validation.

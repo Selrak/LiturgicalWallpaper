@@ -122,6 +122,7 @@ public class AppActivity extends Activity {
         web.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.setWebChromeClient(new android.webkit.WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "Native");
+        GuideExperiment.attach(this, web);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) { return true; }
             @Override public WebResourceResponse shouldInterceptRequest(WebView w, WebResourceRequest r) {

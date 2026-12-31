@@ -296,6 +296,14 @@ Charles souhaite reprendre l’extraction automatique et autorise une installati
 
 **Livraison locale.** APK signé avec le certificat épinglé, installé par ADB sur le S25 en mise à jour de la V1.4.7. Version 1.4.8, code 68 et empreinte SHA-256 identique sur Mac et téléphone. Charles effectue les essais fonctionnels sur son téléphone.
 
+## 31 décembre 2026 — essai V1.4.9-oneui.1 sur la branche essai/reperes-one-ui
+
+Retour de Charles sur V1.4.8. Accueil peu utilisable, trois oublis sur vingt-cinq et des rectangles approximatifs. Sur le verrouillage, seuls l’horloge et la date sont probantes, avec des faux positifs dus au tableau. Notifications et raccourcis téléphone et appareil photo absents. Une seule zone pour les notifications suffit.
+
+Reprise à sa demande de la piste native en application d’essai distincte. L’activation d’accessibilité reste manuelle. L’API LauncherApps énumère des activités lançables, les positions dépendent de ce que le lanceur et le système publient dans l’arbre. Le lanceur est résolu via CATEGORY_HOME. La reconnaissance des notifications par identifiant de vue nécessite une validation One UI.
+
+Contrôles sur Mac. Une comparaison dans Chrome a détecté 6 px de différence de largeur entre les commandes des deux éditeurs. Après correction, les dimensions mesurées à 360 px sont de 52 × 46 px pour les quatre boutons. Même géométrie des flèches, même opacité, déplacement d’une commande inactive simulé avec enregistrement de l’emplacement. Tests sur rectangles synthétiques, regroupement des notifications et annulation. Workflow complet, lint et signature réussis. APK 1.4.9-oneui.1 installé par ADB à côté de la V1.4.8, code 69 et empreinte SHA-256 vérifiés sur le S25. La compilation et le lint de la variante standard ont ensuite réussi. Contrôle croisé des deux APK sur le manifeste, les classes DEX et la ressource XML du service. Seule la variante .oneui embarque le service et sa déclaration. Charles garde la main sur les réglages d’accessibilité et les essais physiques.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

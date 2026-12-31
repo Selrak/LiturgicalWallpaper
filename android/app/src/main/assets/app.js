@@ -964,12 +964,17 @@ function guideTravel(direction){
 function openGuides(){
  if(!draft||busy||guideDraft)return;finishRollback();
  guideDraft=G.profile(guides[draft.dest.screen]);guideHistory=G.history(guideDraft.regions);guideSelected=-1;guideSelectionId=null;guidePinch=null;guideSkip=false;guidePointers.clear();guideReference=null;guideDrag=null;guideLoading=false;
+ if(window.OneUi){
+  $('guideSuggest').title='Lire les positions One UI';
+  $('guideSuggest').textContent='Lire One UI';
+ }
  $('guidePanel').hidden=false;
  for(const el of document.querySelectorAll('#editor > .editorTop,#editor > .editorBottom'))el.inert=true;
  canvas.inert=true;resetGuideView();placeGuideTools();guideToast('');guideControls();loadSavedGuideReference();
 }
 function closeGuides(){
  finishRollback();guideReturn=null;
+ if(oneUiRequest){window.OneUi.cancel(oneUiRequest);oneUiRequest=0;}
  ++guideEpoch;guideRequest=0;guideSuggestRequest=0;guideDraft=null;guideHistory=null;guideSelected=-1;guideSelectionId=null;guidePinch=null;guideSkip=false;guidePointers.clear();guideReference=null;guideDrag=null;guideLoading=false;
  guideToolDrag=null;for(const id of G.tools)$(id).classList.remove('dragging');guideToast('');guideTrace.getContext('2d').clearRect(0,0,guideTrace.width,guideTrace.height);
  $('guidePanel').hidden=true;
@@ -1038,6 +1043,28 @@ function suggestGuides(){
   finally{c.width=c.height=0;guideLoading=false;guideControls();}
  },40);
 }
+let oneUiRequest=0;
+async function requestOneUi(){
+ const owner=guideDraft,screen=draft.dest.screen;
+ const step=screen==='lock'?'Verrouillez le téléphone puis réveillez l’écran sans le déverrouiller.':'Affichez la page d’accueil souhaitée.';
+ const text='Dans Accessibilité → Applications installées, activez « Repères One UI · Essai ». '+step+
+  ' Restez sur cet écran 3 secondes puis revenez ici par les applications récentes. Le service lit les rectangles, sans lire les textes. Il se coupe après la mesure ou au bout de 60 s. Les propositions remplaceront le brouillon en une action annulable.';
+ if(!await askAction('Lire les positions One UI ?',text,'Ouvrir les réglages')||guideDraft!==owner)return;
+ guideLoading=true;oneUiRequest=++guideEpoch;guideControls('En attente de One UI…');
+ try{window.OneUi.begin(screen,oneUiRequest);}catch{window.onOneUiBounds(oneUiRequest,null,'Service indisponible.');}
+}
+window.onOneUiBounds=(id,data,message)=>{
+ if(!guideDraft||!oneUiRequest||id!==oneUiRequest)return;
+ oneUiRequest=0;guideLoading=false;
+ if(!data){guideControls(message||'Lecture impossible.');return;}
+ if(!G.compatible(data.width,data.height,sw,sh)){guideControls('Écran incompatible. Utilisez le mode portrait.');return;}
+ const screen=draft.dest.screen,{regions,hasNotifications}=G.oneUiRegions(data,screen);
+ if(!regions.length){guideControls('One UI ne fournit aucun rectangle exploitable.');return;}
+ guideEdit(regions.slice(0,G.MAX),-1);
+ const count=regions.length>G.MAX?G.MAX+' sur '+regions.length:String(regions.length);
+ const missing=screen==='lock'?(hasNotifications?' · Notifications regroupées':' · Zone de notifications indisponible'):'';
+ guideControls(count+(regions.length===1?' zone':' zones')+' One UI'+missing+' · Annuler rétablit vos repères.');
+};
 let guideSuggestRequest=0;
 function importGuideReference(analyze){
  if(!guideDraft||guideLoading||guideDrag)return;guideLoading=true;guideRequest=++guideEpoch;guideSuggestRequest=analyze?guideRequest:0;guideControls('Choix de la capture…');
@@ -1046,6 +1073,7 @@ function importGuideReference(analyze){
 $('guideImport').addEventListener('click',()=>importGuideReference(false));
 $('guideSuggest').addEventListener('click',async()=>{
  if(!guideDraft||guideLoading||guideDrag||guidePointers.size)return;
+ if(window.OneUi){await requestOneUi();return;}
  if(guideReference){suggestGuides();return;}
  const owner=guideDraft,screen=draft.dest.screen;
  const text='Choisissez une capture complète de l’écran '+screenWord[screen]+'. Un fond uni facilite la détection. La capture restera dans l’application. Les propositions seront modifiables avant validation.';

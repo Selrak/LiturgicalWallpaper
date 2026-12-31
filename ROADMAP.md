@@ -32,14 +32,15 @@ Les points rognage non destructif, magnétisme géométrique et détection de fr
 - La persistance des captures de référence est déjà implémentée : vérifier après fermeture/annulation, relance, reboot, restauration et changement de ratio. Ne pas effacer silencieusement une référence incompatible ; ne pas la traiter comme orpheline.
 - Le sélecteur manuel repose sur les dégradés CSS et le curseur natif. Le choix technique et la comparaison avec iro.js sont consignés dans le journal.
 
-### Repères de cadrage automatiques — suite de la V1.4.8
+### Repères de cadrage automatiques
 
-**À vérifier sur S25.** Dans Modifier les repères, essayer Détecter sur une capture complète de chaque écran. Vérifier les zones oubliées ou superflues, la lisibilité de l’icône et le retrait des propositions en un seul Annuler. Comparer les résultats sur un fond uni et sur une œuvre détaillée.
+**Retour S25, V1.4.8.** Détection sur pixels écartée pour cet usage. Au verrouillage, l’heure et la date sont trouvées mais le tableau provoque des faux positifs et il manque les notifications et les deux raccourcis. À l’accueil, trois oublis sur vingt-cinq et des limites imprécises.
 
-- **Accueil.** Si les widgets sans cadre ou les rangées incomplètes échappent à la détection, comparer deux captures de la même page avec des fonds différents. Évaluer aussi sur une variante de test distincte les limites des éléments que le lanceur Samsung expose à un service d’accessibilité activé volontairement. Ne relever que les coordonnées utiles, à la demande.
-- **Verrouillage.** Comparer deux captures choisies sur des fonds différents pour isoler les éléments fixes, en tolérant les chiffres qui changent. Étudier les horloges atypiques, les widgets et les raccourcis asymétriques.
+**Essai isolé V1.4.9-oneui.1, branche `essai/reperes-one-ui`.** Charles vérifie la précision sur la même page de 25 éléments, les raccourcis téléphone et appareil photo, l’horloge et la date. Une seule zone pour les notifications suffit. Vérifier également l’aspect, le déplacement et la mémorisation des deux boutons d’historique grisés. L’intégration du service à la version principale reste à décider après essais.
 
-**Historique et sécurité.** Le [prototype V0.11.1](https://github.com/Selrak/LiturgicalWallpaper/commit/2b1b2db5b518332b649f793c0caab15d7d328993) lisait ponctuellement les coordonnées exposées par le service d’accessibilité, sans capture automatique. Play Protect a bloqué l’installation. La déclaration du service est la cause probable, sans diagnostic confirmé de Google. La [V0.11.2](https://github.com/Selrak/LiturgicalWallpaper/commit/9555940972481e699bd33efad9fff188b873fd5a) a retiré le service et conservé le tracé sur capture importée. Voir [l’historique, §§36–38](docs/archive/SPEC-2026-12-28.md). Toute reprise de la piste native exige une nouvelle décision et une solution compatible avec les protections Android. Conserver l’APK sans service d’accessibilité dormant, sans surveillance permanente et sans demander de désactiver Play Protect.
+**Portabilité à explorer.** Vérifier la résolution du lanceur par défaut et les rectangles sur un second lanceur. Évaluer séparément les variantes de l’interface de verrouillage. Si le système masque la zone de notifications, envisager de tracer sa hauteur une fois, puis d’en conserver les limites relatives aux repères voisins. Pour les écrans sans structure accessible, comparer deux captures de même disposition sur des fonds distincts afin d’isoler les éléments fixes. Conserver le tracé manuel.
+
+**Historique et sécurité.** Le [prototype V0.11.1](https://github.com/Selrak/LiturgicalWallpaper/commit/2b1b2db5b518332b649f793c0caab15d7d328993) lisait ponctuellement les coordonnées exposées par le service d’accessibilité, sans capture automatique. Play Protect a bloqué l’installation. La déclaration du service est la cause probable, sans diagnostic confirmé de Google. La [V0.11.2](https://github.com/Selrak/LiturgicalWallpaper/commit/9555940972481e699bd33efad9fff188b873fd5a) a retiré le service et conservé le tracé sur capture importée. Voir [l’historique, §§36–38](docs/archive/SPEC-2026-12-28.md). Charles autorise un essai par ADB sur une branche dédiée. Toute généralisation exige une nouvelle décision et une solution compatible avec les protections Android. Conserver l’APK sans service d’accessibilité dormant, sans surveillance permanente et sans demander de désactiver Play Protect.
 
 ### 48.3. Couleur de remplissage — évolutions restantes
 
@@ -182,7 +183,7 @@ Compléter la troisième contribution amont déjà prévue (« Impediments/trans
 
 - Widget LockStar sous l'horloge : A/B maintenus en test, pas de réintroduction généralisée sans décision ; l'intitulé incrusté est la solution actuelle.
 - Now Bar / notification promue : essai sans intérêt retenu, retiré ; aucun développement prévu.
-- [Repères de cadrage automatiques](#repères-de-cadrage-automatiques) : piste facultative détaillée dans la rubrique Cadrage. La réintroduction du service retiré en V0.11.2 reste suspendue.
+- [Repères de cadrage automatiques](#repères-de-cadrage-automatiques) : piste facultative détaillée dans la rubrique Cadrage. Le service fait l’objet d’un essai séparé. Sa diffusion dans l’APK principal reste suspendue.
 - Icône vraiment indépendante du lanceur et du thème global de One UI : objectif facultatif non atteint de façon universelle ; le compromis V0.12.8 est accepté, aucune nouvelle tentative automatique.
 - Fond post-Épiphanie : suggestion facultative non demandée. Antiennes Ô déjà traitées dans les intitulés, pas comme subdivision.
 - Diffusion et portabilité : vérifier les autres appareils et dimensions ; ne pas publier de release ni promettre une compatibilité non vérifiée.

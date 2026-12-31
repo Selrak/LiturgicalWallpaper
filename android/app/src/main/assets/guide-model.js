@@ -7,6 +7,46 @@
   const w=clamp(Math.max(a.x,b.x))-x,h=clamp(Math.max(a.y,b.y))-y;
   return w>=.008-1e-10&&h>=.008-1e-10?{x,y,w,h}:null;
  }
+ // Keep the OS coordinates. Only container selection and notification grouping change the set.
+ function oneUiRegions(data,screen){
+  if(!data)return {regions:[],hasNotifications:false};
+  const {width:w,height:h,boxes}=data;
+  if(!['home','lock'].includes(screen)||!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<w||!Array.isArray(boxes))return {regions:[],hasNotifications:false};
+  const nodes=[],alerts=[];
+  for(const entry of boxes){
+   if(!Array.isArray(entry))continue;
+   const [l,t,r,b,notification,clickable]=entry;
+   if(![l,t,r,b].every(Number.isFinite)||l<0||t<0||r>w||b>h||r<=l||b<=t)continue;
+   const region=rect({x:l/w,y:t/h},{x:r/w,y:b/h});
+   if(!region||region.h>.55||region.w*region.h>.42)continue;
+   const cell={l,t,r,b,region,clickable};
+   if(screen==='lock'&&notification)alerts.push(cell);
+   else nodes.push(cell);
+  }
+  const contains=(a,b)=>a.l<=b.l&&a.t<=b.t&&a.r>=b.r&&a.b>=b.b;
+  const area=a=>(a.r-a.l)*(a.b-a.t);
+  const out=[];
+  let hasNotifications=false;
+  if(alerts.length){
+   // Prefer the stack itself. If only rows are available, take their union.
+   const band={l:Math.min(...alerts.map(a=>a.l)),t:Math.min(...alerts.map(a=>a.t)),
+    r:Math.max(...alerts.map(a=>a.r)),b:Math.max(...alerts.map(a=>a.b))};
+   if(band.b-band.t<=h*.55){
+    out.push(rect({x:band.l/w,y:band.t/h},{x:band.r/w,y:band.b/h}));
+    hasNotifications=true;
+    for(let i=nodes.length-1;i>=0;i--)if(contains(band,nodes[i])||contains(nodes[i],band))nodes.splice(i,1);
+   }
+  }
+  // Prefer one clickable cell to its subviews. Otherwise retain leaf geometry.
+  nodes.sort((a,b)=>Number(!!b.clickable)-Number(!!a.clickable)||(a.clickable?area(b)-area(a):area(a)-area(b)));
+  const kept=[];
+  for(const n of nodes){
+   if(kept.some(k=>contains(k,n)||contains(n,k)))continue;
+   kept.push(n);
+   out.push(n.region);
+  }
+  return {regions:out,hasNotifications};
+ }
  function profile(raw){
   const regions=Array.isArray(raw?.regions)?raw.regions.slice(0,MAX).flatMap(r=>{
    if(!r||![r.x,r.y,r.w,r.h].every(finite)||r.w<=0||r.h<=0)return [];
@@ -109,5 +149,5 @@
  const RETURN_MS=100;
  function returnProgress(elapsed){const t=Math.max(0,Math.min(1,elapsed/RETURN_MS));return 1-(1-t)**3;}
  function interpolate(from,to,t,keys=['x','y','z']){const out={...to};for(const k of keys)out[k]=from[k]+(to[k]-from[k])*t;return out;}
- return {MAX,rect,profile,normalize,point,inside,compatible,draw,history,change,undo,redo,move,resize,corners,hit,preview,viewport,zoomView,tools,toolLayout,grid,snapTool,nearestSlot,RETURN_MS,returnProgress,interpolate};
+ return {MAX,rect,oneUiRegions,profile,normalize,point,inside,compatible,draw,history,change,undo,redo,move,resize,corners,hit,preview,viewport,zoomView,tools,toolLayout,grid,snapTool,nearestSlot,RETURN_MS,returnProgress,interpolate};
 });

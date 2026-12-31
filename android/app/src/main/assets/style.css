@@ -122,9 +122,10 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #guidePanel .guideStage{position:absolute;inset:0;min-height:0;overflow:hidden;touch-action:none}
 #guideTrace{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;touch-action:none;transform-origin:center center;will-change:transform}
 #guideTools{position:absolute;inset:0;z-index:2;pointer-events:none}
-#guideTools .guideTool{position:absolute;transform:translate(-50%,-50%);width:var(--guide-button-width,100px);height:44px;min-height:44px;margin:0;padding:4px 5px;font-size:12px;line-height:1.15;white-space:normal;overflow-wrap:anywhere;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;background:var(--editor);color:var(--editorInk);border:1px solid var(--accent);border-radius:9px;backdrop-filter:blur(4px)}
-#guideTools .guideTool[aria-disabled=true]{opacity:.42}
-#guideTools .guideTool.dragging{z-index:5;opacity:.95;border:2px solid #e6bc57}
+#guideTools .guideTool{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+#guideTools .guideTool:not(.iconBtn){width:var(--guide-button-width,100px);height:44px;min-height:44px;margin:0;padding:4px 5px;font-size:12px;line-height:1.15;white-space:normal;overflow-wrap:anywhere;background:var(--editor);color:var(--editorInk);border:1px solid var(--accent);border-radius:9px;backdrop-filter:blur(4px)}
+#guideTools .guideTool:not(.iconBtn)[aria-disabled=true]{opacity:.42}
+#guideTools .guideTool.dragging{z-index:5;opacity:.95;outline:2px solid #e6bc57}
 #guideTools #guideSave{font-weight:700}
 #guideStatus{position:absolute;left:12%;right:12%;top:45%;z-index:3;pointer-events:none;background:#000c;color:#fff;text-align:center;padding:8px;border-radius:8px;font-size:13px;margin:0}
 .guideEntry{flex:1;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:4px;pointer-events:none}
@@ -179,14 +180,14 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #editor{--glass:color-mix(in srgb,var(--editor) 55%,transparent)}
 .editorTop{display:flex;flex-wrap:nowrap;gap:0;align-items:flex-start;justify-content:space-between}
 .editorMenu{flex:none;min-width:0;position:relative;pointer-events:none}
-.editorTop .menuToggle,.editorMenu .menuPanel button,.editorBottom button,.editorLink button,.guideVisibility{background:var(--glass);color:var(--editorInk);border:1px solid color-mix(in srgb,var(--accent) 70%,transparent);backdrop-filter:blur(6px)}
+.editorTop .menuToggle,.editorMenu .menuPanel button,.editorBottom button,#guideTools .iconBtn,.editorLink button,.guideVisibility{background:var(--glass);color:var(--editorInk);border:1px solid color-mix(in srgb,var(--accent) 70%,transparent);backdrop-filter:blur(6px)}
 .editorTop .menuToggle{width:100%;margin:0;pointer-events:auto;padding:9px 6px;font-size:13px}.editorTop .menuToggle[aria-expanded=true]{background:color-mix(in srgb,var(--accent) 60%,transparent);color:var(--ink)}
 .menuPanel{position:absolute;top:calc(100% + 4px);left:0;min-width:100%;width:max-content;max-width:calc(100vw - 32px);display:flex;flex-direction:column;gap:4px;pointer-events:auto;z-index:3}.menuPanel[hidden]{display:none}
 .menuPanel button{margin:0;padding:10px 12px;font-size:13px;text-align:left;width:100%}.menuPanel .guideVisibility{justify-content:flex-start;padding:9px 12px;font-size:13px;border-radius:var(--radius,8px)}
 .editorBottom #validate{background:color-mix(in srgb,var(--accent) 70%,transparent);color:var(--ink)}
 .editorLink{top:calc(max(22px,env(safe-area-inset-top)) + 46px)}.editorLink button.active{background:color-mix(in srgb,var(--accent) 70%,transparent);color:var(--ink)}
 .linkChain.small{width:24px;height:24px;padding:3px}
-.editorHistory{display:flex;gap:8px;pointer-events:none}.editorHistory button{pointer-events:auto;width:52px;padding:9px;display:grid;place-items:center}.editorHistory svg{width:24px;height:24px}.editorHistory button:disabled{opacity:.35}
+.editorHistory{display:flex;gap:8px;pointer-events:none}.editorHistory button,#guideTools .iconBtn{pointer-events:auto;width:52px}.editorHistory button:disabled,#guideTools .iconBtn[aria-disabled=true]{opacity:.35}
 /* Editor V0.14: compact icon buttons, all controls translucent (framing stays visible). */
 #editor{--glass:color-mix(in srgb,var(--editor) 50%,transparent);--glassAccent:color-mix(in srgb,var(--accent) 55%,transparent);--glassLine:color-mix(in srgb,var(--accent) 60%,transparent)}
 #editor button,#editor .guideVisibility{background:var(--glass)!important;border-color:var(--glassLine)!important;backdrop-filter:blur(6px)}
@@ -201,7 +202,7 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #editor .editorScreens button.active{background:var(--glassAccent)!important;color:var(--ink)}
 #editor .editorScreens[hidden]{display:none}
 @media(max-width:304px){
- .editorHistory{gap:4px}.editorHistory button,#editor .editorScreens button{width:44px}
+ .editorHistory{gap:4px}.editorHistory button,#guideTools .iconBtn,#editor .editorScreens button{width:44px}
 }
 @media(max-width:279px){
  .editorTop,.editorBottom{left:4px;right:4px;gap:0}
