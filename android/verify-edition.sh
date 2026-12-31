@@ -11,7 +11,6 @@ version=$(sed -n "s/^ *versionName '\([^']*\)'.*/\1/p" "$root/android/app/build.
 code=$(sed -n 's/^ *versionCode \([0-9][0-9]*\).*/\1/p' "$root/android/app/build.gradle")
 [[ -n "$package" && -n "$version" && -n "$code" ]] || exit 1
 case "$edition" in
-  local) package+=.oneui; version+=$(sed -n "s/^ *versionNameSuffix '\(-oneui\.[0-9]*\)'.*/\1/p" "$root/android/app/build.gradle") ;;
   complete) version+=-complete ;;
   standard) ;;
   *) exit 2 ;;

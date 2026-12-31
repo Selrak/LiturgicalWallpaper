@@ -2,6 +2,15 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.5.0 — 1er janvier 2027
+
+- Repères One UI rejoint l’application principale. « Mesurer » place les repères d’après la position réelle des éléments de l’accueil ou du verrouillage. Dernier relevé daté pour chaque écran et réglage des marges des icônes.
+- Deux éditions, complète et classique. La classique ne contient aucun service d’accessibilité. Elles s’installent l’une sur l’autre sans perdre les albums.
+- L’application d’essai séparée « Essai One UI » n’est plus mise à jour. Les étapes V1.4.9 à V1.4.15 ci-dessous en faisaient partie.
+- Politique de confidentialité complétée pour le service facultatif.
+- Tests automatiques de l’application réelle et des mises à jour sur émulateur Android 17.
+- [Notes de mise à jour depuis la V1.4.0](RELEASE-NOTES-v1.5.0.md).
+
 ## V1.4.15-oneui.7 — 31 décembre 2026 (branche des repères)
 
 - À l’ouverture des réglages Samsung, l’application rappelle « Applications installées → Repères One UI » et demande à One UI de surligner « Applications installées ». Le téléphone décide de l’affichage du surlignage.

@@ -1,5 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <queries>
         <intent><action android:name="android.settings.ACCESSIBILITY_DETAILS_SETTINGS"/></intent>
         <intent>
@@ -7,7 +6,7 @@
             <category android:name="android.intent.category.HOME"/>
         </intent>
     </queries>
-    <application android:label="${trialLabel}" tools:replace="android:label">
+    <application>
         <service android:name=".GuideExperiment"
             android:label="Repères One UI"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"

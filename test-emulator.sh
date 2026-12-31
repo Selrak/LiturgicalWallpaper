@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Installs an APK on an Android emulator and drives the real app (about two minutes).
 # Usage: bash test-emulator.sh [--window] [APK]     (default: most recent APK in out/)
+#        bash test-emulator.sh [--window] --upgrade OLD.apk NEW.apk...   (data kept by each update)
 # Reuses the emulator if it already runs, otherwise starts it and stops it at the end.
 # Never touches a phone. The app is reinstalled: its data on the emulator is erased.
 set -euo pipefail
 HERE=$(cd -- "$(dirname -- "$0")" && pwd)
 WINDOW=(-no-window)
 if [[ "${1:-}" == --window ]]; then WINDOW=(); shift; fi
-APK=${1:-$(ls -t "$HERE"/out/LiturgicalWallpaper-v*.apk 2>/dev/null | head -1)}
-[[ -f "$APK" ]] || { echo "APK absent : ${APK:-aucun dans out/}" >&2; exit 1; }
+SUITE=emulator
+if [[ "${1:-}" == --upgrade ]]; then SUITE=upgrade; shift; [[ $# -ge 2 ]] || { echo "Au moins deux APK attendus." >&2; exit 2; }; fi
+[[ $# -gt 0 ]] || set -- "$(ls -t "$HERE"/out/LiturgicalWallpaper-v*.apk 2>/dev/null | head -1)"
+for apk in "$@"; do [[ -f "$apk" ]] || { echo "APK absent : ${apk:-aucun dans out/}" >&2; exit 1; }; done
 [[ -d "$HERE/work/toolchain/bin" ]] && export PATH="$HERE/work/toolchain/bin:$PATH"
 AVD=${LW_AVD:-s25_android17}
 SDK=
@@ -35,7 +38,7 @@ if ! ready; then
   done
   ready || { echo "Émulateur non prêt après 120 s." >&2; exit 1; }
 fi
-echo "Tests sur $ANDROID_SERIAL ($AVD) : $(basename "$APK")"
+echo "Tests sur $ANDROID_SERIAL ($AVD) : $(for apk in "$@"; do basename "$apk"; done | paste -sd' ' -)"
 # Keep the Mac from idle sleep, which would freeze the emulator (a closed lid still does).
 AWAKE=(); command -v caffeinate >/dev/null && AWAKE=(caffeinate -i)
-LW_APK=$APK ${AWAKE[@]+"${AWAKE[@]}"} node --test "$HERE/android/test-tools/emulator.test.mjs"
+LW_APK=$1 LW_APKS=$(printf '%s\n' "$@") ${AWAKE[@]+"${AWAKE[@]}"} node --test "$HERE/android/test-tools/$SUITE.test.mjs"

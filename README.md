@@ -28,13 +28,13 @@
 
 Version publique : [V1.4.0 (60)](https://github.com/Selrak/LiturgicalWallpaper/releases/tag/v1.4.0) · [Notes de version](RELEASE-NOTES-v1.4.0.md).
 
-## Éditions et mises à jour à partir de la prochaine publication double
+## Éditions et mises à jour à partir de la V1.5.0
 
 Les deux APK publics d’une même livraison ont le même identifiant, le même code de version et la même clé de signature. Installer la variante choisie sur la version en place pour conserver les albums. L’édition **classique** est destinée aux installations sans service d’accessibilité. Elle contient les repères manuels et la détection sur capture. L’édition **complète** ajoute la mesure ponctuelle des repères. Si Android ou Play Protect en refuse l’installation ou l’activation, choisir l’édition classique. Une installation réussie par ADB ne prédit pas l’installation depuis un navigateur.
 
 Pour **Obtainium**, filtrer les noms des APK selon l’édition désirée afin de conserver le même choix lors des mises à jour. La complète se termine par `-complete.apk`. La classique se termine par le numéro de version suivi de `.apk`.
 
-Sur cette branche, les compilations habituelles produisent uniquement l’édition complète de travail, installée séparément avec le suffixe `.oneui`. Les albums d’essai sont propres à cette installation.
+Les compilations habituelles produisent l’édition complète. Jusqu’à la V1.4.15, les essais des repères utilisaient une application séparée, « Fond liturgique · Essai One UI », qui ne reçoit plus de mises à jour et peut être désinstallée.
 
 ## Développement
 
@@ -56,9 +56,7 @@ Depuis le Mac, avec le téléphone connecté via ADB (USB ou Wi-Fi) :
 
     bash install-local.sh
 
-Dans cette branche, le script cible l’application complète de travail avec le suffixe .oneui. Il lance les tests, compile, signe avec la clé stable et installe avec `adb install -r` sans désinstaller ni effacer les données. Les émulateurs connectés sont ignorés. Utiliser ANDROID_SERIAL si plusieurs téléphones sont visibles (`adb devices -l`). Après la signature, il teste l’APK sur l’émulateur ; un échec empêche l’installation sur le téléphone (`--no-emulator` pour s’en passer). Option `--no-install` pour produire l'APK signé sans l'installer. `--probe` vise la sonde de notification, si disponible dans le checkout correspondant.
-
-Sur `essai/reperes-one-ui`, chaque installation locale complète désactive uniquement « Repères One UI » de l’édition .oneui pour reprendre le parcours d’activation. Si l’APK produit avec `--no-install` est installé manuellement par ADB, exécuter ensuite `python3 -B android/test-tools/reset_trial_accessibility.py "$ANDROID_SERIAL"` avec le numéro de série ciblé. Charles réactive le service sur le téléphone pour la première mesure.
+Le script produit l’édition complète et met à jour l’application principale. Il lance les tests, compile, signe avec la clé stable et installe avec `adb install -r` sans désinstaller ni effacer les données. Les émulateurs connectés sont ignorés. Utiliser ANDROID_SERIAL si plusieurs téléphones sont visibles (`adb devices -l`). Après la signature, il teste l’APK sur l’émulateur ; un échec empêche l’installation sur le téléphone (`--no-emulator` pour s’en passer). Option `--no-install` pour produire l'APK signé sans l'installer. `--probe` vise la sonde de notification, si disponible dans le checkout correspondant.
 
 Pour une compilation/lint interne uniquement, sans livraison :
 
@@ -69,6 +67,10 @@ Le résultat `out/internal-build.apk` est interne, non destiné à être install
 ### Tester sur l’émulateur
 
     bash test-emulator.sh
+
+Pour vérifier que des mises à jour successives conservent les données, donner les APK signés dans l’ordre :
+
+    bash test-emulator.sh --upgrade ancien.apk nouveau.apk
 
 Sans argument, le script prend l’APK le plus récent de `out/`. Il réutilise l’émulateur s’il tourne, sinon il le démarre et l’arrête à la fin (`--window` pour afficher celui qu’il démarre). Compter environ deux minutes, dont une d’attente réelle pour la fin de l’essai. L’application est réinstallée sur l’émulateur, donc ses données y sont effacées ; le téléphone n’est jamais touché. Journal et capture finale vont dans `work/emulator/`. Le Mac doit rester ouvert : en veille, l’émulateur se fige.
 

@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' }
-// Normal builds are full. Only the GitHub release workflow sets githubEdition.
-def edition = providers.gradleProperty('githubEdition').orElse('local').get()
-if (!(edition in ['local', 'complete', 'standard'])) throw new GradleException('Édition Android inconnue')
+// complete (default): on-demand guide measurement. standard: no accessibility service.
+def edition = providers.gradleProperty('githubEdition').orElse('complete').get()
+if (!(edition in ['complete', 'standard'])) throw new GradleException('Édition Android inconnue')
 def measured = edition != 'standard'
 android {
     namespace 'fr.selrak.liturgicalwallpaper'
@@ -10,19 +10,12 @@ android {
         applicationId 'fr.selrak.liturgicalwallpaper'
         minSdk 28
         targetSdk 36
-        manifestPlaceholders = [trialLabel: 'Fond liturgique']
-        versionCode 75
-        versionName '1.4.15'
+        versionCode 76
+        versionName '1.5.0'
     }
     buildTypes {
         debug {
-            if (edition == 'local') {
-                applicationIdSuffix '.oneui'
-                versionNameSuffix '-oneui.7'
-            } else if (edition == 'complete') {
-                versionNameSuffix '-complete'
-            }
-            manifestPlaceholders = [trialLabel: edition == 'local' ? 'Fond liturgique · Essai One UI' : 'Fond liturgique']
+            if (measured) versionNameSuffix '-complete'
         }
     }
     compileOptions {

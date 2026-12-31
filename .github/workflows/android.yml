@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        edition: ${{ fromJSON(inputs.prepare_releases && '["standard","complete"]' || '["local"]') }}
+        edition: ${{ fromJSON(inputs.prepare_releases && '["standard","complete"]' || '["complete"]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -61,7 +61,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        edition: ${{ fromJSON(inputs.prepare_releases && '["standard","complete"]' || '["local"]') }}
+        edition: ${{ fromJSON(inputs.prepare_releases && '["standard","complete"]' || '["complete"]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

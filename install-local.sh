@@ -30,8 +30,4 @@ if $INSTALL; then
   fi
   # -r keeps the app data; Android refuses the update if the certificate differs.
   adb -s "$ANDROID_SERIAL" install -r "$APK"
-  if ! $PROBE && [[ "$APK" == *-oneui.*.apk && "$(git -C "$HERE" branch --show-current)" == essai/reperes-one-ui ]]; then
-    # Charles retests activation on this branch after every ADB delivery.
-    python3 -B "$HERE/android/test-tools/reset_trial_accessibility.py" "$ANDROID_SERIAL"
-  fi
 fi

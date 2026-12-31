@@ -373,6 +373,24 @@ Essais sur l’APK V1.4.15-oneui.7 :
 
 Limites : l’enchaînement complet d’`install-local.sh` n’a pas été exécuté ; seul le choix du téléphone a été vérifié sur des listes ADB simulées. La fenêtre de 45 s n’a pas été mesurée sur le S25.
 
+## 1er janvier 2027 — V1.5.0, deux éditions sur émulateur
+
+Charles demande la préparation de la V1.5.0 et sa fusion locale sur `main`, sans envoi sur GitHub ni installation sur le S25. L’édition complète devient le build habituel, sous l’identifiant public. L’identifiant d’essai `.oneui` et le script de remise à zéro de son service sont retirés. Les albums de l’application d’essai n’étaient que des tests, sans reprise à prévoir.
+
+Compilation locale des deux éditions (versionCode 76) avec les tests, le lint, le contrôle d’édition et la signature épinglée. Installations successives sur l’émulateur Android 17 : V1.4.0 publique, V1.5.0 classique, complète, puis classique. Albums, cadrages, repères, préférences, notification et octets des images sont restés identiques.
+
+**Correction de l’explication du 31 décembre sur la fin d’essai.** La fenêtre de 45 s de l’alarme n’explique pas les retours manqués. Relevé toutes les 12 s : l’alarme part peu après l’échéance, mais JobScheduler laisse la tâche en attente. Le retour n’était pas fait après 5 minutes.
+
+- Application laissée à l’accueil : retour en 61 à 62 s, effectué par l’interface encore en mémoire.
+- Processus fermé par `am kill`, émulateur inactif : retour bloqué, puis exécuté 2 s après l’ouverture des Réglages.
+- Une variante sans échéance maximale reste bloquée trois fois sur trois. Elle est abandonnée.
+
+La planification est la même qu’en V1.4.0. L’application n’est pas modifiée : Charles accepte une durée imprécise. Le test distingue maintenant les deux cas. Sur le S25, le journal de l’application V1.4.8 montre les passages de minuit et des vêpres exécutés avec 0 à 4 minutes de retard. Il ne contient aucun retour d’essai application fermée.
+
+**Partage pendant un changement de palette.** Android 17 retarde la nouvelle palette jusqu’à la transition suivante et recrée alors l’interface. Un partage reçu à cet instant perd sa fenêtre. Le test passe d’abord par l’accueil. Le cas n’a pas été cherché sur le S25.
+
+Résultat final sur les deux APK signés : 11 tests sur 11 pour la classique, 11 sur 11 pour la complète, 4 sur 4 pour les mises à jour. Non fait : installation sur le S25, essai de Play Protect, workflow GitHub de préparation des brouillons, enchaînement complet d’`install-local.sh`.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.
