@@ -1146,8 +1146,13 @@ function stopOneUi(message){
  oneUiPhaseChange('',message);
  try{window.OneUi.cancel(id);}catch{}
 }
+const oneUiReturnHint='Restez sur cet écran 3 secondes puis revenez ici par les applications récentes. Vous pourrez annuler le remplacement des repères.';
+function oneUiScreenStep(lock){
+ return lock?'Verrouillez puis réveillez l’écran sans le déverrouiller.':
+  'Android va recevoir la commande Accueil. Si le tiroir reste ouvert, faites le geste Accueil. Affichez la page à mesurer.';
+}
 function beginOneUiRead(id,lock){
- oneUiPhaseChange('reading',lock?'Affichez l’écran verrouillé pendant 3 secondes.':'Affichez l’accueil pendant 3 secondes.');
+ oneUiPhaseChange('reading',lock?'Affichez l’écran verrouillé pendant 3 secondes.':'Si besoin, faites le geste Accueil. Restez 3 secondes sur la page souhaitée.');
  try{window.OneUi.measure(id);}catch{stopOneUi('Mesure impossible. Relancez Mesurer.');}
 }
 async function requestOneUi(){
@@ -1161,8 +1166,8 @@ async function requestOneUi(){
    return;
   }
   const lock=screen==='lock';
-  const step=lock?'Verrouillez puis réveillez l’écran sans le déverrouiller.':'Votre page d’accueil va s’ouvrir. Affichez la page souhaitée.';
-  if(!await askAction('Mesurer maintenant ?',step+' Restez sur cet écran 3 secondes puis revenez ici par les applications récentes. Vous pourrez annuler le remplacement des repères.','Mesurer','Arrêter')){
+  const step=oneUiScreenStep(lock);
+  if(!await askAction('Mesurer maintenant ?',step+' '+oneUiReturnHint,'Mesurer','Annuler')){
    if(id===oneUiRequest)stopOneUi('Demande annulée.');
    return;
   }
@@ -1178,7 +1183,7 @@ async function requestOneUi(){
  }
  const step=screen==='lock'?'afficher l’écran verrouillé sans le déverrouiller':'afficher la page d’accueil souhaitée';
  const active=!!window.OneUi.connected?.();
- const instructions=active?'Le service est déjà actif. Affichez cet écran 3 secondes, puis revenez ici par les applications récentes.':
+ const instructions=active?oneUiScreenStep(screen==='lock')+' '+oneUiReturnHint:
   'Activez « Repères One UI », puis revenez ici et touchez « Mesurer ». Si nécessaire, suivez Accessibilité → Applications installées → Repères One UI. Ce service reste activé jusqu’à désactivation dans les réglages. Il ne lit les positions que sur demande, pendant 60 secondes au maximum.';
  if(last){
   const prefix=compatible?'Dernier relevé du ':'Format incompatible pour le relevé du ';
@@ -1186,7 +1191,7 @@ async function requestOneUi(){
   const options=[];
   if(inset)options.push(['inset','Marges des icônes']);
   options.push(['fresh','Mesurer à nouveau'],['forget','Oublier ce relevé']);
-  const answer=await choose('Relevé '+(screen==='lock'?'du verrouillage':'de l’accueil'),prefix+oneUiDate(last)+'. '+(inset?'Les marges dégagent les espaces entre les icônes sans refaire la mesure. ':'')+'Pour le remplacer, il faudra '+step+'. '+instructions,
+  const answer=await choose('Relevé '+(screen==='lock'?'du verrouillage':'de l’accueil'),prefix+oneUiDate(last)+'. '+(inset?'Les marges dégagent les espaces entre les icônes sans refaire la mesure. ':'')+(active?'':'Pour le remplacer, il faudra '+step+'. ')+instructions,
    options);
   if(guideDraft!==owner||!answer)return;
   if(answer==='inset'){showInset(inset);return;}
@@ -1196,7 +1201,7 @@ async function requestOneUi(){
    return;
   }
  }else{
-  const text='Aucun relevé pour cet écran. Pour le créer, il faudra '+step+' pendant 3 secondes. '+instructions+
+  const text='Aucun relevé pour cet écran. '+(active?'':'Pour le créer, il faudra '+step+' pendant 3 secondes. ')+instructions+
    ' Seuls les rectangles et la date du dernier relevé seront conservés sur ce téléphone.';
   if(!await askAction('Première mesure One UI',text,active?'Mesurer':'Ouvrir les réglages')||guideDraft!==owner)return;
  }
@@ -1769,6 +1774,20 @@ function toggleFillAdjust(){
   $('fillAdjust').focus({preventScroll:true});
  }
 }
+// Back and Cancel step out of exactly one layer. Tools keeps the preview.
+function cancelFillLevel(){
+ const t=fillSession;
+ if(!t)return;
+ if(t.inspect){setFillInspection(false);return;}
+ if(t.mode!=='adjust'){closeFill();return;}
+ // A late pointerup must never recolour the tools panel or the next adjustment.
+ const pointer=t.drag?.id;
+ t.drag=null;
+ const wheel=$('fillWheel');
+ if(pointer!=null&&wheel.hasPointerCapture?.(pointer))wheel.releasePointerCapture(pointer);
+ t.color=t.before;
+ toggleFillAdjust();
+}
 function resetFillAdjust(){
  const t=fillSession;
  if(t?.mode!=='adjust'||t.inspect||t.drag)return;
@@ -1982,7 +2001,7 @@ for(const event of ['pointerup','pointercancel','lostpointercapture'])fillStage.
  fillSession.drag=null;
 });
 $('fillOpen').onclick=openFill;
-$('fillCancel').onclick=()=>closeFill();
+$('fillCancel').onclick=cancelFillLevel;
 $('fillApply').onclick=()=>closeFill(true);
 $('fillBlack').onclick=()=>fillAction('black');
 $('fillContour').onclick=()=>fillAction('contour');
@@ -2055,7 +2074,7 @@ async function leaveEditor(){
 }
 function backInEditor(){
  if(draft&&!$('fillPanel').hidden){
-  if(fillSession?.inspect)setFillInspection(false);else closeFill();
+  cancelFillLevel();
   return true;
  }
  if(draft&&document.querySelector('#editor .menuToggle[aria-expanded=true]')){closeEditorMenus(null);return true;}

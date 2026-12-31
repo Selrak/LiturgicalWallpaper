@@ -134,15 +134,21 @@ public final class GuideExperiment extends AccessibilityService {
                     }
                     if (request.measuring) return;
                     request.measuring = true;
+                    // Returning to the previous task can bring back Samsung's app drawer.
+                    // Send one Home action, only on the user's explicit home measurement.
                     if (!request.lock) {
+                        boolean opened;
                         try {
-                            activity.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME));
-                        } catch (RuntimeException e) {
-                            finish(null, "Impossible d’afficher l’accueil.");
-                            return;
+                            opened = service.performGlobalAction(GLOBAL_ACTION_HOME);
+                        } catch (RuntimeException unavailable) {
+                            opened = false;
+                        }
+                        if (!opened) {
+                            Toast.makeText(activity, "Faites le geste Accueil et restez 3 secondes sur la page souhaitée.",
+                                    Toast.LENGTH_LONG).show();
                         }
                     }
-                    MAIN.postDelayed(service.read, 350);
+                    MAIN.postDelayed(service.read, CHECK_MS);
                 });
             }
 
@@ -184,6 +190,7 @@ public final class GuideExperiment extends AccessibilityService {
         if (service != null) {
             MAIN.removeCallbacks(service.read);
             service.readyAt = 0;
+            service.readyWindow = -1;
             service.pauseEvents();
             service.target = null;
         }
@@ -264,6 +271,9 @@ public final class GuideExperiment extends AccessibilityService {
         return answer.activityInfo.packageName;
     }
 
+    private static final long CHECK_MS = 350;
+    private static final long STABLE_MS = 1800;
+    private int readyWindow = -1;
     private long readyAt;
     private final Runnable read = new Runnable() {
         @Override public void run() {
@@ -273,16 +283,19 @@ public final class GuideExperiment extends AccessibilityService {
                 return;
             }
             try {
-                if (!ready(request.lock)) {
+                int window = readyWindowId(request.lock);
+                if (window < 0) {
                     readyAt = 0;
-                } else if (readyAt == 0) {
+                    readyWindow = -1;
+                } else if (window != readyWindow || readyAt == 0) {
+                    readyWindow = window;
                     readyAt = SystemClock.elapsedRealtime();
-                } else if (SystemClock.elapsedRealtime() - readyAt >= 1800) {
+                } else if (SystemClock.elapsedRealtime() - readyAt >= STABLE_MS) {
                     JSONObject result = measure(request.lock);
                     finish(result, "");
                     return;
                 }
-                MAIN.postDelayed(this, 350);
+                MAIN.postDelayed(this, CHECK_MS);
             } catch (Exception e) {
                 finish(null, "One UI n’a pas fourni de géométrie exploitable.");
             }
@@ -290,12 +303,13 @@ public final class GuideExperiment extends AccessibilityService {
     };
 
     @SuppressWarnings("deprecation")
-    private boolean ready(boolean lock) {
+    private int readyWindowId(boolean lock) {
         if (!getSystemService(PowerManager.class).isInteractive()
-                || getSystemService(KeyguardManager.class).isKeyguardLocked() != lock) return false;
+                || getSystemService(KeyguardManager.class).isKeyguardLocked() != lock) return -1;
         AccessibilityNodeInfo active = getRootInActiveWindow();
-        return active != null && target.contentEquals(
-            active.getPackageName() == null ? "" : active.getPackageName());
+        if (active == null || active.getPackageName() == null
+                || !target.contentEquals(active.getPackageName())) return -1;
+        return active.getWindowId();
     }
 
     @SuppressWarnings("deprecation")
@@ -310,7 +324,7 @@ public final class GuideExperiment extends AccessibilityService {
             if (android.os.Build.VERSION.SDK_INT >= 30 && window.getDisplayId() != 0) continue;
             if (window.getType() != AccessibilityWindowInfo.TYPE_APPLICATION
                     && window.getType() != AccessibilityWindowInfo.TYPE_SYSTEM) continue;
-            if (!lock && !window.isActive()) continue;
+            if (!lock && (!window.isActive() || window.getId() != readyWindow)) continue;
             AccessibilityNodeInfo root = window.getRoot();
             if (root == null || !target.equals(root.getPackageName())) continue;
             List<AccessibilityNodeInfo> nodes = new ArrayList<>();

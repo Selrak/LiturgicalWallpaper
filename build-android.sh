@@ -39,7 +39,7 @@ java -cp "$TIMING_TEST_DIR" fr.selrak.liturgicalwallpaper.StoragePolicyTest
 javac -d "$TIMING_TEST_DIR" "$HERE/android/app/src/main/java/fr/selrak/liturgicalwallpaper/WallpaperRulePolicy.java" "$HERE/android/WallpaperRulePolicyTest.java"
 java -cp "$TIMING_TEST_DIR" fr.selrak.liturgicalwallpaper.WallpaperRulePolicyTest
 javac -d "$TIMING_TEST_DIR" "$HERE/android/app/src/main/java/fr/selrak/liturgicalwallpaper/FramingEdges.java" "$HERE/android/FramingEdgesTest.java"
-python3 -B -m unittest discover -s "$HERE/android/test-tools" -p 'test_framing_adb.py'
+python3 -B -m unittest discover -s "$HERE/android/test-tools" -p 'test_*.py'
 python3 "$HERE/android/test-tools/framing_adb.py" fixture "$TIMING_TEST_DIR/framing.png"
 java -cp "$TIMING_TEST_DIR" fr.selrak.liturgicalwallpaper.FramingEdgesTest "$TIMING_TEST_DIR/framing.png"
 npm ci --prefix "$HERE/android/calendar-vendor" --ignore-scripts --no-audit --no-fund

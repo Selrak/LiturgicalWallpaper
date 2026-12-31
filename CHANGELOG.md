@@ -2,6 +2,12 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.4.14-oneui.6 — 31 décembre 2026 (branche des repères)
+
+- Une nouvelle mesure de l’accueil déclenche la commande système Accueil. En cas de refus, un message indique le geste à faire.
+- Dans Ajuster, Annuler et Retour Android reviennent au menu des couleurs avec la teinte d’entrée dans la roue. Outils conserve la teinte en cours.
+- Le script d’installation locale désactive le service d’essai après chaque mise à jour sur cette branche. L’activation reste valable entre deux mesures.
+
 ## V1.4.13-oneui.5 — 31 décembre 2026 (branche des repères)
 
 - **Actualiser → Marges des icônes** reconnaît les rangées incomplètes et le bandeau des favoris avec des intervalles irréguliers. Le libellé est commun au menu et au curseur.

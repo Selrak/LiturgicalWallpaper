@@ -342,6 +342,16 @@ Tests sur Mac. 209 tests applicatifs réussis, dont 41 pour les repères. Tests 
 
 APK local complet signé et vérifié avec le certificat épinglé, version 1.4.13-oneui.5, code 73. Mise à jour ADB de la seule installation .oneui sur le S25 identifié, contrôle SHA-256 commun entre le Mac et le téléphone. La version principale du S25 reste en V1.4.8.
 
+## 31 décembre 2026 — V1.4.14-oneui.6, Accueil et annulation de la couleur
+
+Charles valide à 16 % les marges de la V1.4.13 sur le Galaxy S25. Il signale un retour à Toutes les applis lors d’une mesure et la fermeture du panneau des couleurs depuis Ajuster.
+
+Le lancement du paquet d’accueil par MAIN et CATEGORY_HOME pouvait retrouver le tiroir. Passage à [la commande système Accueil](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService#GLOBAL_ACTION_HOME), une fois sur confirmation. Vérification de l’identité de la fenêtre pendant la stabilisation. La distinction des vues du lanceur reste à vérifier sur One UI. Annuler et Retour remontent d’un niveau en restaurant la couleur d’entrée dans la roue.
+
+Contrôles locaux réussis sur Mac avec 215 tests Node de l’application, 9 tests de transformation, 63 tests Jest, 10 tests Python, compilation et lint. Dans Chrome, Annuler et le gestionnaire de Retour depuis le noir rétablissent successivement #B03070 dans les outils puis #102030 dans le cadreur, avec retour du focus sur Ajuster puis Couleurs.
+
+APK complet signé avec la clé stable, code 74, installé par ADB sur le S25. Empreinte SHA-256 vérifiée. Désactivation ciblée du service .oneui et contrôle des autres services à la demande de Charles. Le paquet principal reste en V1.4.8. Essais fonctionnels sur téléphone confiés à Charles.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

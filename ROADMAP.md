@@ -27,6 +27,10 @@ L'ancienne spécification et l'ancienne feuille de route sont conservées à l'i
 
 **État et recette.** Le dialogue partagé empile actuellement les boutons, place Annuler en premier, lui donne le style secondaire transparent et le focus initial. Le focus initial et l’ordre visuel sont deux décisions distinctes. Vérifier toucher, clavier, TalkBack, geste Retour, thèmes et cohérence des dialogues HTML et natifs. Examiner à part les listes de choix sans action principale évidente.
 
+### Annuler et Retour Android dans les menus imbriqués
+
+À chaque ajout de menu, vérifier le retour depuis chaque niveau, y compris les aperçus. Préciser quelle modification est abandonnée, quelle sélection est conservée et où revient le focus. Comparer Annuler, Retour Android et la commande qui remonte en gardant les modifications. Cas de référence pour le cadreur, le parcours Aperçu → Ajuster → Couleurs → cadrage.
+
 ### Priorité moyenne à élevée · Retour Android et navigateur
 
 Rejouer Recherche d’image, Google Lens et TinEye, par fichier et par lien, depuis l’album et depuis le navigateur intégré. Documenter où mène le bouton système Retour après ouverture d’un résultat, changement de page, redirection, aperçu et passage éventuel par une application externe. Décider quand remonter l’historique du navigateur, fermer une fenêtre ou retrouver la sélection initiale. Vérifier la préservation du brouillon, de la position de défilement et du contexte de l’album.
@@ -58,11 +62,13 @@ Les points rognage non destructif, magnétisme géométrique et détection de fr
 
 **Retour S25, V1.4.8.** Détection sur pixels écartée pour cet usage. Au verrouillage, l’heure et la date sont trouvées mais le tableau provoque des faux positifs et il manque les notifications et les deux raccourcis. À l’accueil, trois oublis sur vingt-cinq et des limites imprécises.
 
-**Essai isolé V1.4.13-oneui.5, branche `essai/reperes-one-ui`.** Charles valide les mesures One UI, leur réouverture datée et leur renouvellement. Il confirme sur S25 qu’après plus d’une minute la lecture à la demande fonctionne sans repasser par les réglages. Le raccourci ouvre une liste ou un écran intermédiaire. Poursuivre la piste d’un accès plus direct seulement si Samsung expose une destination autorisée et plus précise.
+**Essai isolé V1.4.14-oneui.6, branche `essai/reperes-one-ui`.** Charles valide les mesures One UI, leur réouverture datée et leur renouvellement. Il confirme sur S25 qu’après plus d’une minute la lecture à la demande fonctionne sans repasser par les réglages. Le raccourci ouvre une liste ou un écran intermédiaire. Poursuivre la piste d’un accès plus direct seulement si Samsung expose une destination autorisée et plus précise.
 
 **Priorité basse · Variante de disposition des outils des repères — exploration.** Comparer la palette actuelle de boutons translucides déplaçables à une barre regroupée en bas, avec des pictogrammes standards pour les actions qui en ont un. Essayer à zoom initial puis zoomé. Mesurer la hauteur sacrifiée, les parties de l’image dégagées, le nombre de manipulations et la lisibilité des cibles tactiles. Charles garde la décision ouverte, y compris la possibilité de conserver la palette actuelle.
 
-**Marges des icônes.** Sur S25, Charles juge 16 % satisfaisant au centre et valide Zéro et Annuler. La V1.4.12 omettait les deux icônes de la première ligne et les quatre du bandeau de favoris. Sur la V1.4.13, contrôler à 16 % ces six cases avec le relevé existant, les widgets et les repères ajustés à la main. Si une case reste immobile, distinguer son absence du relevé brut à 0 % d’une exclusion par le réglage des marges. Évaluer des marges verticales indépendantes suivant l’usage.
+**Marges des icônes.** Charles valide sur le S25 à 16 % les deux rangées corrigées en V1.4.13, ainsi que Zéro et Annuler. Évaluer des marges verticales indépendantes suivant l’usage.
+
+**Mesure depuis Toutes les applis.** En V1.4.14, vérifier sur S25 si la commande Accueil affiche la page souhaitée lorsque l’application a été lancée depuis le tiroir One UI. Vérifier la réactivation du service à la première demande après installation, puis une seconde mesure sans repasser par les réglages.
 
 **Accessibilité et diffusion.** Charles demande que l’utilisateur puisse garder son activation entre deux mesures. La lecture reste explicite. Une actualisation autonome aux affichages successifs est conditionnée à l’installabilité et reste différée. Avant publication, vérifier les deux APK publics par-dessus une installation de même signature sur un téléphone de test, dans les deux sens, avec des albums, des repères et des préférences. Relever séparément le résultat de l’installation hors ADB, l’accès au service et les avertissements de protection. Voir le [guide Play Protect](https://developers.google.com/android/play-protect/warning-dev-guidance). Garder une édition classique sans ce service.
 
@@ -71,6 +77,10 @@ Les points rognage non destructif, magnétisme géométrique et détection de fr
 **Historique et sécurité.** Le [prototype V0.11.1](https://github.com/Selrak/LiturgicalWallpaper/commit/2b1b2db5b518332b649f793c0caab15d7d328993) lisait ponctuellement les coordonnées exposées par le service d’accessibilité, sans capture automatique. Play Protect a bloqué l’installation. La déclaration du service est la cause probable, sans diagnostic confirmé de Google. La [V0.11.2](https://github.com/Selrak/LiturgicalWallpaper/commit/9555940972481e699bd33efad9fff188b873fd5a) a retiré le service et conservé le tracé sur capture importée. Voir [l’historique, §§36–38](docs/archive/SPEC-2026-12-28.md). Les deux éditions doivent être essayées en conservant les protections Android.
 
 ### 48.3. Couleur de remplissage — évolutions restantes
+
+**Priorité moyenne · Contour flouté.** Proposer une transition douce entre les bords de l’image et la couleur de fond. L’emplacement de cette option dans le cadreur reste à discuter pour limiter l’encombrement.
+
+**Priorité basse · Irradiation.** Essayer un dégradé giratoire qui rayonne autour de l’image. Chaque rayon reprend la couleur du bord au point où il le rencontre. Juger le rendu sur plusieurs images avant de décider de son intégration aux choix de couleur.
 
 La pipette, la couleur du contour et le raccourci Noir figurent dans [la spécification du cadreur](SPEC.MD#éditeur-de-cadrage). Charles a validé ce premier lot sur le S25 en V1.4.5. Il a validé la roue, le curseur et l’aperçu en V1.4.6. La baguette magique et le déplacement de Reprendre sont décrits dans la même spécification depuis la V1.4.7.
 

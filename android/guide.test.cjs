@@ -374,3 +374,73 @@ test('the margins menu and its range use the same accessible name',()=>{
  assert.match(js,/\['inset','Marges des icônes'\]/);
  assert.equal((html.match(/Marges des icônes/g)||[]).length,2);
 });
+
+test('manual measurement uses a single Home action, never Back or a launcher activity',async()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const folder=path.join(__dirname,'app/src/oneui/java');
+ const file=fs.readdirSync(folder,{recursive:true}).find(n=>n.endsWith('GuideExperiment.java'));
+ const java=fs.readFileSync(path.join(folder,file),'utf8');
+ const measure=java.slice(java.indexOf('@JavascriptInterface public void measure(int'),java.indexOf('@JavascriptInterface public void cancel(int'));
+ assert.doesNotMatch(measure,/startActivity|moveTaskToBack|GLOBAL_ACTION_BACK|\bfinishAffinity\(/);
+ assert.match(measure,/if \(request\.measuring\) return;[\s\S]*request\.measuring = true;[\s\S]*if \(!request\.lock\)/);
+ assert.equal(measure.match(/performGlobalAction\(GLOBAL_ACTION_HOME\)/g)?.length,1);
+ assert.match(java,/if \(window != readyWindow \|\| readyAt == 0\)/);
+ assert.match(java,/request == null \|\| !request.measuring/);
+ assert.equal(java.match(/JSONObject result = measure\(request\.lock\)/g)?.length,1);
+ for(const screen of ['home','lock']){
+  for(const active of [false,true]){
+   const {ctx,window,tap,calls}=oneUiEditor(screen);
+   const prompts=[];
+   window.OneUi.connected=()=>active;
+   ctx.askAction=async(title,message)=>{prompts.push(message);return true;};
+   await tap();window.onOneUiReady(1);if(!active)await tap();
+   if(screen==='home'){
+    assert.match(prompts.at(-1),/commande Accueil/);
+    assert.match(prompts.at(-1),/geste Accueil/);
+   }else{
+    assert.doesNotMatch(prompts.at(-1),/commande Accueil/);
+    assert.match(prompts.at(-1),/Verrouillez/);
+   }
+   assert.deepEqual(calls.at(-1),['measure',1]);
+  }
+ }
+});
+
+test('refusing the measurement stops before any navigation to the launcher',async()=>{
+ const {window,ctx,tap,calls}=oneUiEditor('home');
+ await tap();window.onOneUiReady(1);
+ ctx.askAction=async()=>false;
+ await tap();
+ assert.equal(ctx.guideLoading,false);
+ assert.equal(calls.some(([kind])=>kind==='measure'),false);
+ assert.deepEqual(calls.at(-1),['cancel',1]);
+});
+
+test('manual readings explain which page to show from a cached and an empty editor',async()=>{
+ for(const screen of ['home','lock']){
+  for(const known of [false,true]){
+   const entry={regions:[{x:.08,y:.08,w:.21,h:.12}],width:1080,height:2340,measuredAt:1712345600000};
+   const {ctx,window,tap,calls}=oneUiEditor(screen,known?{[screen]:entry}:{});
+   const dialogs=[];
+   window.OneUi.connected=()=>true;
+   ctx.askAction=async(title,message)=>{dialogs.push(message);return true;};
+   ctx.choose=async(title,message)=>{dialogs.push(message);return 'fresh';};
+   if(known)await tap();
+   await tap();
+   assert.match(dialogs[0],/3 secondes/);
+   assert.match(dialogs[0],/applications récentes/);
+   if(screen==='home'){
+    assert.match(dialogs[0],/commande Accueil/);
+    assert.doesNotMatch(dialogs[0],/page d’accueil va s’ouvrir|[Aa]ppuyez sur Retour/);
+   }else{
+    assert.match(dialogs[0],/Verrouillez/);
+    assert.doesNotMatch(dialogs[0],/commande Accueil/);
+   }
+   window.onOneUiReady(1);
+   await tap();
+   window.onOneUiReady(1);
+   assert.equal(calls.filter(([op])=>op==='measure').length,1);
+   assert.deepEqual(calls.at(-1),['cancel',1]);
+  }
+ }
+});

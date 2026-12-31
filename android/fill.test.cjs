@@ -217,6 +217,10 @@ test('manual cancellation and Android Back preserve the saved colour, crop and r
   assert.equal(c.preview,'#000000');
   cancel();
   assert.equal(c.preview,previous.fillColor);assert.equal(d.record,saved);
+  assert.equal(c.$('fillPanel').hidden,false);
+  cancel();
+  assert.equal(c.$('fillPanel').hidden,true);
+  assert.equal(d.record,saved);
   assert.equal(d.redo.length,1);assert.equal(d.undo.length,0);
  }
 });
@@ -296,4 +300,67 @@ test('dragging Reprendre clamps it inside the screen and consumes the following 
  assert.ok(c.backInEditor());assert.equal(c.preview,'#000000');
  assert.ok(c.backInEditor());assert.equal(c.preview,'#102030');
  c.openFill();c.$('fillPeek').onclick();assert.equal(b.style.top,'');
+});
+
+test('Cancel and Android Back restore the colour on entering Adjust before leaving the main menu',async()=>{
+ for(const exit of [c=>c.$('fillCancel').onclick(),c=>c.backInEditor()]){
+  const c=editor(),d=c.draft,$=c.$;
+  const start=d.record;
+  c.openFill();
+  c.previewFill('#E9703A','');
+  $('fillAdjust').onclick();
+  $('fillLight').oninput({target:{valueAsNumber:0}});
+  assert.equal(c.preview,'#000000');
+  $('fillPeek').onclick();
+  c.backInEditor();
+  assert.equal(c.preview,'#000000');
+  assert.equal($('fillPeek').textContent,'Aperçu');
+  exit(c);
+  assert.equal($('fillPanel').hidden,false);
+  assert.equal(c.preview,'#E9703A');
+  assert.equal($('fillHex').textContent,'#E9703A');
+  assert.equal(d.record,start);
+  assert.equal(d.undo.length,0);
+  exit(c);
+  assert.equal($('fillPanel').hidden,true);
+  assert.equal(c.preview,start.fillColor);
+  assert.equal(d.undo.length,0);
+ }
+});
+
+test('Back during a wheel drag drops the pending sample, then Apply only commits the previous choice',async()=>{
+ const c=editor(),d=c.draft,$=c.$;
+ c.openFill();await c.fillAction('black');
+ $('fillAdjust').onclick();
+ const e={isPrimary:true,button:0,pointerId:19,clientX:200,clientY:100};
+ $('fillWheel').pointerdown(e);
+ assert.notEqual(c.preview,'#000000');
+ assert.ok(c.backInEditor());
+ $('fillWheel').pointerup(e);
+ assert.equal(c.preview,'#000000');
+ assert.equal($('fillPanel').hidden,false);
+ $('fillApply').onclick();
+ assert.equal(d.record.fillColor,'#000000');
+ assert.equal(d.undo.length,1);
+ $('undo').click();
+ assert.equal(d.record.fillColor,'#102030');
+});
+
+test('returning to the colour tools keeps wheel edits only via Tools and restores the last accepted preview on re-entry',async()=>{
+ const c=editor(),d=c.draft,$=c.$;
+ c.openFill();
+ c.previewFill('#FF0000','');
+ $('fillAdjust').onclick();
+ $('fillLight').oninput({target:{valueAsNumber:128}});
+ $('fillToolsBack').onclick();
+ assert.equal(c.preview,'#800000');
+ $('fillAdjust').onclick();
+ $('fillLight').oninput({target:{valueAsNumber:18}});
+ assert.equal(c.preview,'#120000');
+ assert.ok(c.backInEditor());
+ assert.equal(c.preview,'#800000');
+ assert.equal($('fillPanel').hidden,false);
+ $('fillApply').onclick();
+ assert.equal(d.record.fillColor,'#800000');
+ assert.equal(d.undo.length,1);
 });

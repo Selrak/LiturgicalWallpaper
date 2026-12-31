@@ -58,6 +58,8 @@ Depuis le Mac, avec le téléphone connecté via ADB (USB ou Wi-Fi) :
 
 Dans cette branche, le script cible l’application complète de travail avec le suffixe .oneui. Il lance les tests, compile, signe avec la clé stable et installe avec `adb install -r` sans désinstaller ni effacer les données. Utiliser ANDROID_SERIAL si plusieurs appareils sont visibles (`adb devices -l`). Option `--no-install` pour produire l'APK signé sans l'installer. `--probe` vise la sonde de notification, si disponible dans le checkout correspondant.
 
+Sur `essai/reperes-one-ui`, chaque installation locale complète désactive uniquement « Repères One UI » de l’édition .oneui pour reprendre le parcours d’activation. Si l’APK produit avec `--no-install` est installé manuellement par ADB, exécuter ensuite `python3 -B android/test-tools/reset_trial_accessibility.py "$ANDROID_SERIAL"` avec le numéro de série ciblé. Charles réactive le service sur le téléphone pour la première mesure.
+
 Pour une compilation/lint interne uniquement, sans livraison :
 
     bash build-android.sh --compile-only
