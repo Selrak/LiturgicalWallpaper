@@ -3,6 +3,7 @@ package fr.selrak.liturgicalwallpaper;
 import android.accessibilityservice.AccessibilityService;
 import android.app.KeyguardManager;
 import android.content.Intent;
+import android.content.ComponentName;
 import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
@@ -23,13 +24,13 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Test APK only. The settings toggle and an outstanding editor request are both required. */
+/** Bound by Android until user revocation. Read only for a live editor request. */
 public final class GuideExperiment extends AccessibilityService {
     private String target;
     private static final String SYSTEM = "com.android.systemui";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     // WebView bridge calls and the service serialize session changes on the main thread.
-    private static GuideExperiment service;
+    private static volatile GuideExperiment service;
     private static Request request;
 
     private static final class Request {
@@ -94,6 +95,10 @@ public final class GuideExperiment extends AccessibilityService {
                 }
             }
 
+            @JavascriptInterface public boolean connected() {
+                return service != null;
+            }
+
             @JavascriptInterface public void begin(String screen, int id) {
                 if (!"home".equals(screen) && !"lock".equals(screen)) return;
                 MAIN.post(() -> {
@@ -102,7 +107,11 @@ public final class GuideExperiment extends AccessibilityService {
                     request = new Request(web, "lock".equals(screen), id);
                     MAIN.postDelayed(request.timeout, 60000);
                     try {
-                        activity.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                        if (service != null) {
+                            service.prepare(false);
+                            return;
+                        }
+                        openServiceSettings(activity);
                     } catch (RuntimeException e) {
                         finish(null, "Réglages d’accessibilité indisponibles.");
                     }
@@ -153,13 +162,30 @@ public final class GuideExperiment extends AccessibilityService {
         });
     }
 
+    private static void openServiceSettings(AppActivity activity) {
+        String component = new ComponentName(activity, GuideExperiment.class).flattenToString();
+        // AOSP Settings supports this optional destination. Vendors may only offer the list.
+        Intent details = new Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+                .putExtra("android.intent.extra.COMPONENT_NAME", component);
+        try {
+            if (details.resolveActivity(activity.getPackageManager()) != null) {
+                activity.startActivity(details);
+                return;
+            }
+        } catch (android.content.ActivityNotFoundException | SecurityException ignored) {
+            // Fall through to the public entry point.
+        }
+        activity.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+    }
+
     private static void finish(JSONObject result, String message) {
         Request r = request;
         request = null;
         if (service != null) {
             MAIN.removeCallbacks(service.read);
-            service.disableSelf();
-            service = null;
+            service.readyAt = 0;
+            service.pauseEvents();
+            service.target = null;
         }
         if (r == null) return;
         MAIN.removeCallbacks(r.timeout);
@@ -172,6 +198,18 @@ public final class GuideExperiment extends AccessibilityService {
 
     @Override protected void onServiceConnected() {
         service = this;
+        if (request != null) prepare(true);
+        else pauseEvents();
+    }
+
+    private void pauseEvents() {
+        android.accessibilityservice.AccessibilityServiceInfo info = getServiceInfo();
+        if (info == null) return;
+        info.eventTypes = 0;
+        setServiceInfo(info);
+    }
+
+    private void prepare(boolean fromSettings) {
         if (request == null || SystemClock.elapsedRealtime() >= request.deadline) {
             finish(null, "Relancez la mesure depuis l’éditeur.");
             return;
@@ -182,9 +220,10 @@ public final class GuideExperiment extends AccessibilityService {
             return;
         }
         android.accessibilityservice.AccessibilityServiceInfo info = getServiceInfo();
+        info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
         info.packageNames = new String[]{target};
         setServiceInfo(info);
-        Toast.makeText(this, "Revenez dans l’essai et touchez Mesurer.", Toast.LENGTH_LONG).show();
+        if (fromSettings) Toast.makeText(this, "Revenez dans Fond liturgique et touchez Mesurer.", Toast.LENGTH_LONG).show();
         notifyReady();
     }
 
@@ -200,6 +239,13 @@ public final class GuideExperiment extends AccessibilityService {
     @Override public void onAccessibilityEvent(AccessibilityEvent ignored) {}
     @Override public void onInterrupt() {
         if (service == this) finish(null, "Lecture interrompue.");
+    }
+    @Override public boolean onUnbind(Intent intent) {
+        if (service == this) {
+            service = null;
+            finish(null, "Service désactivé.");
+        }
+        return super.onUnbind(intent);
     }
     @Override public void onDestroy() {
         MAIN.removeCallbacks(read);

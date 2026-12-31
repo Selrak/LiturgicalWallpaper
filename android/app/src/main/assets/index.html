@@ -123,6 +123,11 @@
   <button id="guideCancel" class="guideTool">Abandonner</button>
   <button id="guideSave" class="guideTool">Valider</button>
  </div>
+ <div id="guideInset" hidden role="group" aria-label="Retrait des icônes">
+  <label for="guideInsetRange">Retrait des icônes <output id="guideInsetNumber" for="guideInsetRange"></output></label>
+  <input id="guideInsetRange" type="range" min="0" max="30" step="1" value="0">
+  <div><button id="guideInsetZero">Zéro</button><button id="guideInsetCancel">Annuler</button><button id="guideInsetApply">Appliquer</button></div>
+ </div>
  <div id="guideStatus" role="status" hidden></div>
 </div></div>
 <dialog id="webDialog" class="dialog">

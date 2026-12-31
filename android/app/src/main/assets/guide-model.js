@@ -47,6 +47,34 @@
   }
   return {regions:out,hasNotifications};
  }
+ // Detect a repeated row of similar launcher cells. Do not apply a blanket
+ // inset to every guide: the dock, widgets and shortcuts have other bounds.
+ function iconGrid(regions,width,height){
+  const cells=regions.map((r,i)=>({i,x:r.x*width,y:r.y*height,w:r.w*width,h:r.h*height}))
+   .filter(c=>c.w>=.065*width&&c.w<=.30*width&&c.h>=.065*width&&c.h<=.33*width&&
+    c.w/c.h>=.55&&c.w/c.h<=1.55);
+  const hits=new Set();
+  for(const a of cells){
+   const row=cells.filter(b=>Math.abs(a.w-b.w)<=.09*a.w&&Math.abs(a.h-b.h)<=.09*a.h&&
+    Math.abs(a.y-b.y)<=.08*a.h).sort((b,c)=>b.x-c.x);
+   for(let i=1;i<row.length-1;i++){
+    const dx=row[i].x-row[i-1].x,next=row[i+1].x-row[i].x;
+    if(dx<.9*a.w||dx>1.55*a.w||Math.abs(dx-next)>.11*a.w)continue;
+    for(const n of row.slice(i-1,i+2))hits.add(n.i);
+   }
+  }
+  return [...hits];
+ }
+ function insetIcons(current,original,indexes,percent,width,height){
+  const adjusted=current.slice();
+  for(const i of indexes){
+   const r=original[i];
+   const pixels=Math.min(r.w*width,r.h*height)*Math.max(0,Math.min(30,percent))/100;
+   const dx=pixels/width,dy=pixels/height;
+   adjusted[i]={x:r.x+dx,y:r.y+dy,w:r.w-2*dx,h:r.h-2*dy};
+  }
+  return adjusted;
+ }
  function profile(raw){
   const regions=Array.isArray(raw?.regions)?raw.regions.slice(0,MAX).flatMap(r=>{
    if(!r||![r.x,r.y,r.w,r.h].every(finite)||r.w<=0||r.h<=0)return [];
@@ -149,5 +177,5 @@
  const RETURN_MS=100;
  function returnProgress(elapsed){const t=Math.max(0,Math.min(1,elapsed/RETURN_MS));return 1-(1-t)**3;}
  function interpolate(from,to,t,keys=['x','y','z']){const out={...to};for(const k of keys)out[k]=from[k]+(to[k]-from[k])*t;return out;}
- return {MAX,rect,oneUiRegions,profile,normalize,point,inside,compatible,draw,history,change,undo,redo,move,resize,corners,hit,preview,viewport,zoomView,tools,toolLayout,grid,snapTool,nearestSlot,RETURN_MS,returnProgress,interpolate};
+ return {MAX,rect,oneUiRegions,iconGrid,insetIcons,profile,normalize,point,inside,compatible,draw,history,change,undo,redo,move,resize,corners,hit,preview,viewport,zoomView,tools,toolLayout,grid,snapTool,nearestSlot,RETURN_MS,returnProgress,interpolate};
 });

@@ -322,6 +322,16 @@ Tests sur Mac avec données synthétiques : réouverture sans nouvelle demande, 
 
 Feuille de route mise à jour sur les fenêtres de choix, Retour Android et la navigation Web, la source des partages entrants, Ajuster pour les nouveaux cadrages, les actions de l’album et les retraits horizontaux.
 
+## 31 décembre 2026 — V1.4.12-oneui.4, retrait des icônes et diffusion en deux éditions
+
+Charles valide la V1.4.11-oneui.3 sur les trois points de mesure. Il souhaite une seule activation, une lecture sur demande et un retrait pour les interstices entre les icônes. Il retient un identifiant public commun aux deux APK et un essai local indépendant. L’installation hors Play Store prime sur l’option d’actualisation automatique. Chaque nouvelle demande cesse après 60 s ou à la fin de la lecture. Le masque des événements passe à zéro au repos. L’activation d’accessibilité reste sous le contrôle de Charles.
+
+Le S25 annonce une activité pour la fiche individuelle et les réglages généraux lors des résolutions d’intentions ADB. Le comportement effectif du raccourci reste à valider par Charles. Les repères du lanceur privilégient les cases accessibles cliquables. Les limites des dessins peuvent être plus étroites. Le retrait intervient après la mesure. L’autre présentation proposée par Charles, icônes conventionnelles en bandeau inférieur, reste une étude de priorité basse. La convention Material pour les confirmations simples passe en décision de priorité élevée.
+
+Contrôles Mac. 205 tests applicatifs, compilation, lint, certificat unique et contenu APK vérifiés. Dans Chrome, une grille de quatre cellules sur mire et un pont simulé permettent de prévisualiser puis appliquer le retrait à 12 %. Les tests protègent l’annulation, le retour à zéro et les cellules retouchées manuellement. La mise à jour locale ADB de la seule variante .oneui est vérifiée sur le S25 en code 72 avec SHA-256 identique. Aucune modification de l’activation par ADB.
+
+Pour les futures releases, compilation Java et inspection des manifestes fusionnés des deux éditions publiques sur Mac, même identifiant et même code. Le service est absent dans la classique et présent dans la complète. Le script de création des deux brouillons a été testé hors ligne avec une commande gh factice sur cinq jeux de fichiers. Préparation et publication réelles sur GitHub à effectuer lors d’une livraison publique décidée par Charles.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

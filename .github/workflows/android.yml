@@ -2,12 +2,22 @@ name: Android prototype
 # main: manual builds only. Fast-forward compil_auto to the version to compile remotely.
 on:
   workflow_dispatch:
+    inputs:
+      prepare_releases:
+        description: Préparer les deux brouillons GitHub sur main (classique et complète)
+        type: boolean
+        default: false
   push:
     branches: [compil_auto]
 permissions:
   contents: read
 jobs:
   apk:
+    if: ${{ !inputs.prepare_releases || github.ref == 'refs/heads/main' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: ${{ fromJSON(inputs.prepare_releases && '["standard","complete"]' || '["local"]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -27,22 +37,31 @@ jobs:
         with:
           packages: "platform-tools platforms;android-36 build-tools;36.0.0"
       - name: Build and verify APK
+        env:
+          ORG_GRADLE_PROJECT_githubEdition: ${{ matrix.edition }}
         run: |
           set -o pipefail
           bash build-android.sh --compile-only work/romcal 2>&1 | tee android-build.log
+      - name: Check packaged edition before signing
+        if: success()
+        run: bash android/verify-edition.sh "${{ matrix.edition }}" out/internal-build.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-build-log
+          name: android-build-log-${{ matrix.edition }}
           path: android-build.log
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: internal-build-not-for-install
+          name: internal-build-not-for-install-${{ matrix.edition }}
           path: out/internal-build.apk
           retention-days: 1
   sign:
     needs: apk
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: ${{ fromJSON(inputs.prepare_releases && '["standard","complete"]' || '["local"]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -55,7 +74,7 @@ jobs:
           packages: "platform-tools build-tools;36.0.0"
       - uses: actions/download-artifact@v4
         with:
-          name: internal-build-not-for-install
+          name: internal-build-not-for-install-${{ matrix.edition }}
           path: input
       - name: Sign and verify fixed project certificate on isolated runner
         env:
@@ -69,3 +88,47 @@ jobs:
         with:
           name: ${{ env.APK_NAME }}-stable
           path: signed/${{ env.APK_NAME }}.apk
+  drafts:
+    name: Préparer les deux releases GitHub
+    if: github.event_name == 'workflow_dispatch' && inputs.prepare_releases && github.ref == 'refs/heads/main'
+    needs: sign
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-stable'
+          merge-multiple: true
+          path: pair
+      - name: Préparer deux brouillons signés sur le même commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          all=(pair/*.apk)
+          full=(pair/*-v[0-9]*-complete.apk)
+          if (( ${#all[@]} != 2 || ${#full[@]} != 1 )); then
+            echo "Deux APK signés attendus, dont une seule édition complète." >&2
+            exit 1
+          fi
+          apk=${full[0]%-complete.apk}.apk
+          [[ -f "$apk" ]] || { echo "APK classique correspondant introuvable." >&2; exit 1; }
+          tag=${apk##*-v}
+          tag=v${tag%.apk}
+          [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Tag de version invalide." >&2; exit 1; }
+          for t in "$tag" "$tag-complete"; do
+            if gh release view "$t" >/dev/null 2>&1; then
+              echo "Une release $t existe déjà. Vérifier la paire avant de poursuivre." >&2
+              exit 1
+            fi
+          done
+          gh release create "$tag" "$apk" --draft --target "$GITHUB_SHA" \
+            --title "Fond liturgique $tag · Classique" \
+            --notes "Édition classique sans service d’accessibilité. Les repères manuels et la détection sur capture sont disponibles. La variante complète porte le même numéro et la même signature. Installer par-dessus pour conserver les albums."
+          gh release create "$tag-complete" "${full[0]}" --draft --target "$GITHUB_SHA" \
+            --title "Fond liturgique $tag · Complète" \
+            --notes "Mesure à la demande via un service d’accessibilité facultatif. Android ou Play Protect peut bloquer l’installation ou l’activation. Dans ce cas, choisir l’édition classique $tag. Installer par-dessus pour conserver les albums."

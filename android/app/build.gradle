@@ -1,5 +1,8 @@
 plugins { id 'com.android.application' }
-def oneUiTrial = providers.gradleProperty('oneUiTrial').orNull == 'true'
+// Normal builds are full. Only the GitHub release workflow sets githubEdition.
+def edition = providers.gradleProperty('githubEdition').orElse('local').get()
+if (!(edition in ['local', 'complete', 'standard'])) throw new GradleException('Édition Android inconnue')
+def measured = edition != 'standard'
 android {
     namespace 'fr.selrak.liturgicalwallpaper'
     compileSdk 36
@@ -7,15 +10,19 @@ android {
         applicationId 'fr.selrak.liturgicalwallpaper'
         minSdk 28
         targetSdk 36
-        versionCode 71
-        versionName '1.4.11'
+        manifestPlaceholders = [trialLabel: 'Fond liturgique']
+        versionCode 72
+        versionName '1.4.12'
     }
     buildTypes {
         debug {
-            if (oneUiTrial) {
+            if (edition == 'local') {
                 applicationIdSuffix '.oneui'
-                versionNameSuffix '-oneui.3'
+                versionNameSuffix '-oneui.4'
+            } else if (edition == 'complete') {
+                versionNameSuffix '-complete'
             }
+            manifestPlaceholders = [trialLabel: edition == 'local' ? 'Fond liturgique · Essai One UI' : 'Fond liturgique']
         }
     }
     compileOptions {
@@ -23,13 +30,11 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
     sourceSets {
-        release.java.srcDir 'src/standard/java'
-        if (oneUiTrial) {
-            debug.java.srcDir 'src/oneui/java'
+        main.java.srcDir(measured ? 'src/oneui/java' : 'src/standard/java')
+        if (measured) {
+            main.res.srcDir 'src/oneui/res'
             debug.manifest.srcFile 'src/oneui/AndroidManifest.xml'
-            debug.res.srcDir 'src/oneui/res'
-        } else {
-            debug.java.srcDir 'src/standard/java'
+            release.manifest.srcFile 'src/oneui/AndroidManifest.xml'
         }
         main { assets.srcDir layout.buildDirectory.dir('generated/romcalAssets') }
     }

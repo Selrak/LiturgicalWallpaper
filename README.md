@@ -28,6 +28,14 @@
 
 Version publique : [V1.4.0 (60)](https://github.com/Selrak/LiturgicalWallpaper/releases/tag/v1.4.0) · [Notes de version](RELEASE-NOTES-v1.4.0.md).
 
+## Éditions et mises à jour à partir de la prochaine publication double
+
+Les deux APK publics d’une même livraison ont le même identifiant, le même code de version et la même clé de signature. Installer la variante choisie sur la version en place pour conserver les albums. L’édition **classique** est destinée aux installations sans service d’accessibilité. Elle contient les repères manuels et la détection sur capture. L’édition **complète** ajoute la mesure ponctuelle des repères. Si Android ou Play Protect en refuse l’installation ou l’activation, choisir l’édition classique. Une installation réussie par ADB ne prédit pas l’installation depuis un navigateur.
+
+Pour **Obtainium**, filtrer les noms des APK selon l’édition désirée afin de conserver le même choix lors des mises à jour. La complète se termine par `-complete.apk`. La classique se termine par le numéro de version suivi de `.apk`.
+
+Sur cette branche, les compilations habituelles produisent uniquement l’édition complète de travail, installée séparément avec le suffixe `.oneui`. Les albums d’essai sont propres à cette installation.
+
 ## Développement
 
 Le moteur Romcal sous licence MIT est fixé par [romcal-revision.txt](romcal-revision.txt) (candidat de la PR [#1274](https://github.com/romcal/romcal/pull/1274)). Sept corrections locales sont décrites dans [audit.json](audit.json). Le calendrier est compilé et embarqué, pas interrogé sur Internet.
@@ -48,7 +56,7 @@ Depuis le Mac, avec le téléphone connecté via ADB (USB ou Wi-Fi) :
 
     bash install-local.sh
 
-Le script lance les tests, compile, signe avec la clé stable et installe avec `adb install -r` sans désinstaller ni effacer les données. Utiliser ANDROID_SERIAL si plusieurs appareils sont visibles (`adb devices -l`). Option `--no-install` pour produire l'APK signé sans l'installer. `--probe` vise la sonde de notification, si disponible dans le checkout correspondant.
+Dans cette branche, le script cible l’application complète de travail avec le suffixe .oneui. Il lance les tests, compile, signe avec la clé stable et installe avec `adb install -r` sans désinstaller ni effacer les données. Utiliser ANDROID_SERIAL si plusieurs appareils sont visibles (`adb devices -l`). Option `--no-install` pour produire l'APK signé sans l'installer. `--probe` vise la sonde de notification, si disponible dans le checkout correspondant.
 
 Pour une compilation/lint interne uniquement, sans livraison :
 
@@ -90,6 +98,12 @@ Pour mesurer une migration, exporter juste avant et après la mise à jour, sans
 
 - Le bouton Run workflow / `gh workflow run android.yml --ref main` permet également le déclenchement manuel.
 - Attendre le succès des jobs de build et signature, télécharger l'artefact suffixé `stable`. La GitHub Release publique est une étape séparée, sur décision explicite de l'utilisateur.
+
+### Préparer une double release GitHub
+
+Après décision de livraison publique, ouvrir le workflow Android sur `main` et cocher `prepare_releases`. Le workflow commun prépare alors deux éditions sur le même commit. Le contrôle [verify-edition.sh](android/verify-edition.sh) vérifie le paquet et la présence ou l’absence du service dans le manifeste de l’APK avant la signature sur un runner isolé. Le job final crée les deux brouillons GitHub Releases sur `vX.Y.Z` pour la classique et `vX.Y.Z-complete` pour la complète. Les artefacts de CI ordinaires et ceux du Mac restent complets et isolés des installations publiques.
+
+Comparer les deux signatures, contrôler une mise à jour croisée et compléter les notes. Vérifier la paire avant de publier manuellement, avec l’édition classique en dernière version pour le lien de téléchargement par défaut. Si un brouillon existe déjà, examiner les deux entrées avant de relancer.
 
 ### Signature et livraison
 

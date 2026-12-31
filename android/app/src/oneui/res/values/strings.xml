@@ -1,3 +1,3 @@
 <resources>
-    <string name="one_ui_description">Sur demande, relève une fois les rectangles exposés par One UI sur l’écran choisi. Le service se désactive après la lecture ou après 60 secondes. Les textes et les images ne sont pas collectés.</string>
+    <string name="one_ui_description">Sur demande, mesure les rectangles de l’accueil ou du verrouillage. Le service reste activé jusqu’à désactivation dans Accessibilité. Chaque lecture s’arrête après la mesure ou après 60 secondes. Seuls les rectangles et la date du dernier relevé de chaque écran restent sur le téléphone. Aucun texte ni image collectés.</string>
 </resources>

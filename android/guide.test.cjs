@@ -120,6 +120,7 @@ function oneUiEditor(screen,cache={}){
  }
  const buttons={},calls=[],nodes={},listeners={};
  const $=id=>nodes[id]??={
+  classList:{add(){},remove(){}},
   setAttribute(k,v){this[k]=v;},
   addEventListener(type,cb){if(type==='click')buttons[id]=cb;}
  };
@@ -127,7 +128,7 @@ function oneUiEditor(screen,cache={}){
   last:s=>JSON.stringify(cache[s]||null),
   remember:(s,json)=>{cache[s]=JSON.parse(json);return true;},
   forget:s=>{delete cache[s];},
-  begin:(s,id)=>calls.push(['settings',s,id]),
+  begin:(s,id)=>calls.push([window.OneUi.connected?.()?'begin':'settings',s,id]),
   refresh:id=>calls.push(['refresh',id]),
   measure:id=>calls.push(['measure',id]),
   cancel:id=>calls.push(['cancel',id])
@@ -135,11 +136,12 @@ function oneUiEditor(screen,cache={}){
  const window={OneUi:bridge,addEventListener:(name,fn)=>listeners[name]=fn};
  const ctx={window,document:{addEventListener:(name,fn)=>listeners[name]=fn},$,G,guideDraft:{},draft:{dest:{screen}},
   guideEpoch:0,guideLoading:false,guideDrag:null,guideSelected:-1,guidePointers:new Set(),
+  finishRollback(){},selectGuide(){},placeGuideTools(){},drawGuideTrace(){},resetGuideView(){},
   guideHistory:G.history(),guideEdit:regions=>{ctx.guideHistory=G.change(ctx.guideHistory,regions);},
   guideToast:message=>{$('guideStatus').textContent=message;},guideToastTimer:0,sw:1080,sh:2340,
   choose:async()=>'fresh',askAction:async()=>true,setTimeout:fn=>{ctx.expire=fn;return 1;},clearTimeout:()=>{}};
  vm.runInNewContext(section('function guideControls(','function drawGuideTrace(')+
-  section('let displayedOneUi=', 'window.onGuideReference='),ctx);
+  section('let iconInset=', 'window.onGuideReference='),ctx);
  async function tap(){
   assert.notEqual($('guideSuggest')['aria-disabled'],'true');
   await buttons.guideSuggest();
@@ -235,4 +237,76 @@ test('incompatible geometry or a failed refresh preserves both the last reading 
  assert.equal(cache.home,home);
  assert.equal(editor.ctx.guideHistory.current.length,0);
  assert.ok(editor.calls.some(([op])=>op==='measure'));
+});
+
+test('only similar aligned grid cells shrink, with square pixel insets and no cumulative drift',()=>{
+ const row=[0,.25,.5,.75].map(x=>({x,y:.16,w:.25,h:.1}));
+ const widget={x:.05,y:.02,w:.9,h:.13};
+ const regions=[...row,widget,{x:.18,y:.55,w:.065,h:.036}];
+ const cells=G.iconGrid(regions,1080,2340);
+ assert.deepEqual(cells,[0,1,2,3]);
+ const next=G.insetIcons(regions,regions,cells,10,1080,2340);
+ assert.ok(Math.abs((next[0].x+next[0].w/2)-.125)<1e-8);
+ assert.ok(Math.abs(next[0].x*1080-(next[0].y-.16)*2340)<1e-8);
+ assert.ok(next[0].x+next[0].w<next[1].x);
+ assert.equal(widget,next[4]);
+ assert.equal(regions[5],next[5]);
+ assert.deepEqual(G.insetIcons(next,regions,cells,10,1080,2340),next);
+ assert.deepEqual(G.insetIcons(next,regions,cells,0,1080,2340),regions);
+ assert.deepEqual(G.iconGrid([widget,regions[5]],1080,2340),[]);
+});
+
+test('one slider gesture is one undo operation and protects individually adjusted rectangles',async()=>{
+ const raw=[0,.25,.5,.75].map(x=>({x,y:.21,w:.25,h:.105}));
+ const home={regions:raw,measuredAt:1712345678000,width:1080,height:2340};
+ const {ctx,$,tap}=oneUiEditor('home',{home});
+ await tap();
+ const original=ctx.guideHistory.current;
+ const edited=original.map((r,i)=>i===1?{...r,y:.54}:r);
+ ctx.guideEdit(edited);
+ const options=ctx.availableInsets(home);
+ assert.deepEqual(Array.from(options.indexes),[0,2,3]);
+ ctx.showInset(options);
+ $('guideInsetRange').value='10';
+ ctx.previewInset();
+ const draft=ctx.guideHistory;
+ assert.equal(draft.current[0].x,0);
+ ctx.endInset(false);
+ assert.equal(ctx.guideHistory,draft);
+ ctx.showInset(ctx.availableInsets(home));
+ $('guideInsetRange').value='15';ctx.previewInset();
+ $('guideInsetRange').value='20';ctx.previewInset();
+ ctx.endInset(true);
+ assert.ok(ctx.guideHistory.current[0].x>0);
+ assert.equal(ctx.guideHistory.current[1].y,.54);
+ assert.deepEqual(G.undo(ctx.guideHistory).current,draft.current);
+ assert.equal(ctx.availableInsets(home).pct,20);
+ assert.equal(raw[0].x,0);
+ const lock=oneUiEditor('lock',{lock:home});
+ assert.equal(lock.ctx.availableInsets(home),null);
+});
+
+test('an already connected service skips Settings and takes a single explicitly confirmed reading',async()=>{
+ const {window,tap,calls,ctx}=oneUiEditor('home');
+ window.OneUi.connected=()=>true;
+ ctx.askAction=async(title,content,label)=>{
+  assert.match(content,/3 secondes/);
+  assert.equal(label,'Mesurer');
+  return true;
+ };
+ await tap();window.onOneUiReady(1);window.onOneUiReady(1);
+ assert.deepEqual(calls,[['begin','home',1],['measure',1]]);
+});
+
+test('completing a session leaves accessibility under Android control and clears the pending read',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const folder=path.join(__dirname,'app/src/oneui/java');
+ const file=fs.readdirSync(folder,{recursive:true}).find(n=>n.endsWith('GuideExperiment.java'));
+ const java=fs.readFileSync(path.join(folder,file),'utf8');
+ assert.doesNotMatch(java,/disableSelf\(|Settings\.Secure\.put/);
+ assert.match(java,/removeCallbacks\(service\.read\)/);
+ assert.match(java,/info.eventTypes = 0/);
+ assert.match(java,/void onAccessibilityEvent\(AccessibilityEvent ignored\) \{\}/);
+ assert.match(java,/android.settings.ACCESSIBILITY_DETAILS_SETTINGS/);
+ assert.match(java,/Settings.ACTION_ACCESSIBILITY_SETTINGS/);
 });

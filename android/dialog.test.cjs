@@ -18,7 +18,7 @@ function ui(){
   showModal(){assert.ok(!this.open);this.open=true;},close(){this.open=false;}
  };
  const ctx={window:{},$,M,document:{createElement:()=>({}),querySelector:()=>null},
-  calendarOpen:()=>false,picker:null,draft:null,guideDraft:null,cropMode:false,importWork:null,storageBusy:false,
+  calendarOpen:()=>false,picker:null,draft:null,guideDraft:null,iconInset:null,cropMode:false,importWork:null,storageBusy:false,
   state:{},slotKey:()=>slot,slotName:()=> 'Avent',busy:false,menu:{slot,screen:'home'},
   albumSelection:new Set(),setAlbumMulti(){ctx.albumSelection.clear();},
   albumCommit(next){ctx.state=next;return true;},closeEditor(){ctx.draft=null;},
