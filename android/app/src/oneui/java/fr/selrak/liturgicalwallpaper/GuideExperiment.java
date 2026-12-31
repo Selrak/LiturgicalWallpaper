@@ -41,8 +41,8 @@ public final class GuideExperiment extends AccessibilityService {
         final Runnable timeout = this::expire;
         private void expire() {
             if (request != this) return;
-            if (service == null) finish(null, "Activation non confirmée par Android. Relancez Lire One UI.");
-            else if (!measuring) finish(null, "Délai écoulé avant la mesure. Relancez Lire One UI.");
+            if (service == null) finish(null, "Activation non confirmée par Android. Relancez la mesure.");
+            else if (!measuring) finish(null, "Délai écoulé avant la mesure. Relancez la mesure.");
             else finish(null, lock ? "Écran verrouillé non reconnu par Android." : "Page d’accueil non reconnue par Android.");
         }
         Request(WebView web, boolean lock, int id) {
@@ -54,6 +54,46 @@ public final class GuideExperiment extends AccessibilityService {
 
     static void attach(AppActivity activity, WebView web) {
         web.addJavascriptInterface(new Object() {
+            // The editor calls this only after a successful explicit measurement.
+            // Two private slots, independent of guide profiles and their undo history.
+            @JavascriptInterface public String last(String screen) {
+                if (!"home".equals(screen) && !"lock".equals(screen)) return "";
+                return activity.getSharedPreferences("one_ui_last", MODE_PRIVATE).getString(screen, "");
+            }
+
+            @JavascriptInterface public boolean remember(String screen, String json) {
+                if (!"home".equals(screen) && !"lock".equals(screen)) return false;
+                if (json == null || json.length() > 32768) return false;
+                try {
+                    JSONObject data = new JSONObject(json);
+                    JSONArray regions = data.getJSONArray("regions");
+                    if (regions.length() == 0 || regions.length() > 80) return false;
+                    JSONArray clean = new JSONArray();
+                    for (int i = 0; i < regions.length(); i++) {
+                        JSONObject r = regions.getJSONObject(i);
+                        double x = r.getDouble("x"), y = r.getDouble("y");
+                        double w = r.getDouble("w"), h = r.getDouble("h");
+                        if (!(x >= 0 && y >= 0 && w > 0 && h > 0 && x+w <= 1.000001 && y+h <= 1.000001)) return false;
+                        clean.put(new JSONObject().put("x",x).put("y",y).put("w",w).put("h",h));
+                    }
+                    JSONObject stored = new JSONObject().put("width",data.getInt("width"))
+                        .put("height",data.getInt("height")).put("regions",clean)
+                        .put("hasNotifications",data.optBoolean("hasNotifications"))
+                        .put("measuredAt",data.getLong("measuredAt"));
+                    activity.getSharedPreferences("one_ui_last", MODE_PRIVATE).edit()
+                        .putString(screen, stored.toString()).apply();
+                    return true;
+                } catch (org.json.JSONException e) {
+                    return false;
+                }
+            }
+
+            @JavascriptInterface public void forget(String screen) {
+                if ("home".equals(screen) || "lock".equals(screen)) {
+                    activity.getSharedPreferences("one_ui_last", MODE_PRIVATE).edit().remove(screen).apply();
+                }
+            }
+
             @JavascriptInterface public void begin(String screen, int id) {
                 if (!"home".equals(screen) && !"lock".equals(screen)) return;
                 MAIN.post(() -> {
@@ -80,7 +120,7 @@ public final class GuideExperiment extends AccessibilityService {
                 MAIN.post(() -> {
                     if (request == null || request.id != id || request.owner.get() != web) return;
                     if (service == null || SystemClock.elapsedRealtime() >= request.deadline) {
-                        finish(null, "Service indisponible. Relancez Lire One UI.");
+                        finish(null, "Service indisponible. Relancez la mesure.");
                         return;
                     }
                     if (request.measuring) return;
@@ -133,7 +173,7 @@ public final class GuideExperiment extends AccessibilityService {
     @Override protected void onServiceConnected() {
         service = this;
         if (request == null || SystemClock.elapsedRealtime() >= request.deadline) {
-            finish(null, "Relancez Lire One UI depuis l’éditeur.");
+            finish(null, "Relancez la mesure depuis l’éditeur.");
             return;
         }
         target = request.lock ? SYSTEM : homePackage();
@@ -253,6 +293,6 @@ public final class GuideExperiment extends AccessibilityService {
                 }
             }
         }
-        return new JSONObject().put("width",width).put("height",height).put("boxes",boxes);
+        return new JSONObject().put("width",width).put("height",height).put("boxes",boxes).put("measuredAt",System.currentTimeMillis());
     }
 }

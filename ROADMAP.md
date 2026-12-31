@@ -19,6 +19,26 @@ L'ancienne spécification et l'ancienne feuille de route sont conservées à l'i
 | Recette ADB | Maintenir et renforcer les scripts non destructifs (dépôt de tests), timeouts/reconnexion, reprise sûre sur débogage Wi-Fi, distinctions publication/rendu visuel. Le protocole et résultats antérieurs sont dans le journal ; questions d'usage réelles seulement après installation d'un APK signé. |
 | Audit liturgique | Obtenir propre diocésain et ordo, vérifier report de Geneviève, décret Louise, Newman à Paris, cas nouveaux et PR #1274. |
 
+## Interface et parcours Android
+
+### Priorité élevée · Ordre et aspect des boutons dans les fenêtres de choix
+
+Revoir les confirmations, les sélections entre plusieurs actions, la sortie d’un brouillon et les demandes destructrices. Le dialogue partagé place actuellement Annuler en tête, lui donne le focus initial et le style secondaire. Distinguer visuellement l’action proposée, le focus clavier et les effets du bouton Retour. Vérifier le sens des couleurs des deux thèmes et la cohérence entre les dialogues HTML et Android. Examiner les conventions [Material pour les dialogues](https://m1.material.io/components/dialogs.html) en ligne et en colonne, ainsi que l’usage au pouce, au clavier et avec TalkBack. Déterminer le meilleur ordre selon le contexte avant de modifier les dialogues.
+
+### Priorité moyenne à élevée · Retour Android et navigateur
+
+Rejouer Recherche d’image, Google Lens et TinEye, par fichier et par lien, depuis l’album et depuis le navigateur intégré. Documenter où mène le bouton système Retour après ouverture d’un résultat, changement de page, redirection, aperçu et passage éventuel par une application externe. Décider quand remonter l’historique du navigateur, fermer une fenêtre ou retrouver la sélection initiale. Vérifier la préservation du brouillon, de la position de défilement et du contexte de l’album.
+
+### Priorité moyenne à élevée · Provenance d’une image partagée
+
+Charles ne voit pas la case « Mémoriser l’URL ou le chemin de la source » après un partage entrant. Distinguer un lien, un fichier accompagné d’une URL et une image transmise seule par une galerie ou un navigateur. Vérifier quelles informations sont réellement fournies à la réception, la présence de la case dans la première fenêtre et la provenance retrouvée après validation. Prévoir un moyen d’ajouter une source si l’expéditeur omet le lien. Une URI de partage temporaire peut expirer.
+
+### Autres évolutions à étudier
+
+- **Cadrage initial des nouvelles images — décision.** Sélectionner « Ajuster » à l’import. Vérifier les imports locaux, Web, les partages et les deux écrans liés. Conserver les cadrages existants à la réouverture.
+- **Album — piste de présentation.** Récupérer la place du bandeau inférieur lorsqu’aucune image n’est sélectionnée. Essayer à la fin de la collection une tuile Ajouter, avec contour pointillé et grand + centré, accessible aussi dans un album vide. Faire apparaître les actions en bas uniquement pendant une sélection simple ou multiple. Vérifier les transitions, le défilement et la place de Valider selon les parcours.
+- **Marges horizontales — étude.** Relever les cumuls page, conteneur et contenu sur les vues principales. Comparer à taille et police identiques des variantes avec une marge de page commune et moins de retraits imbriqués. Évaluer la largeur gagnée, les retours à la ligne, le confort de lecture, la séparation visuelle, les cibles tactiles et les gestes de bord sur téléphone étroit. À étudier également en cas de changement de technologie d’interface.
+
 ## Cadrage — évolutions différées et recette
 
 Les points rognage non destructif, magnétisme géométrique et détection de frontières (anciens §§48.2, 48.4, 48.5) sont implémentés en V1.2.0 ; leur comportement et contrats actuels sont dans SPEC.MD et ARCHITECTURE.md. Restent les repères automatiques à étudier, les compléments de couleur §48.3 et la recette des paramètres ci-dessous. Le cahier des charges d'origine reste dans l'archive historique §48.
@@ -36,7 +56,11 @@ Les points rognage non destructif, magnétisme géométrique et détection de fr
 
 **Retour S25, V1.4.8.** Détection sur pixels écartée pour cet usage. Au verrouillage, l’heure et la date sont trouvées mais le tableau provoque des faux positifs et il manque les notifications et les deux raccourcis. À l’accueil, trois oublis sur vingt-cinq et des limites imprécises.
 
-**Essai isolé V1.4.10-oneui.2, branche `essai/reperes-one-ui`.** Charles vérifie la précision sur la même page de 25 éléments, les raccourcis téléphone et appareil photo, l’horloge et la date. Une seule zone pour les notifications suffit. Charles valide les deux flèches déplaçables. Contrôler le retour des réglages, l’apparition de « Mesurer », la lecture et le bouton « Arrêter ». L’intégration du service à la version principale reste à décider après essais.
+**Essai isolé V1.4.11-oneui.3, branche `essai/reperes-one-ui`.** Charles valide la mesure One UI de la V1.4.10-oneui.2. Vérifier la proposition des trois secondes quand le relevé manque, la réouverture datée sans nouvelle activation, la séparation des écrans et le renouvellement des coordonnées. Les choix validés de l’album doivent rester indépendants du relevé mémorisé.
+
+**Interstices de la grille d’accueil — proposition à évaluer.** Charles utilise les espaces visibles entre icônes pour placer de petits détails d’un tableau. Vérifier sur son lanceur l’écart entre les cellules exposées et le dessin des icônes avec leurs libellés. Essayer une commande de retrait réglable à l’aperçu, d’abord horizontal puis vertical séparément si nécessaire. Partir d’une géométrie brute intacte, revenir à zéro et isoler les cellules répétées de la grille. Préserver les widgets, raccourcis et l’écran verrouillé. Vérifier ensemble dessin et aimantation.
+
+**Actualisation automatique — condition de diffusion.** Charles souhaite préserver l’installation hors Play Store. L’essai conserve la dernière mesure volontaire datée de chaque écran. Le mode de mise à jour à chaque affichage reste suspendu. Évaluer séparément l’installation hors ADB et l’activation sur les appareils visés avant toute généralisation. La [documentation Play Protect](https://developers.google.com/android/play-protect/warning-dev-guidance) signale que la déclaration de l’accessibilité peut suffire à bloquer certains APK installés depuis Internet. L’activation fait également partie des [paramètres restreints](https://support.google.com/android/answer/12623953?hl=fr). Préserver la version principale dépourvue de service.
 
 **Portabilité à explorer.** Vérifier la résolution du lanceur par défaut et les rectangles sur un second lanceur. Évaluer séparément les variantes de l’interface de verrouillage. Si le système masque la zone de notifications, envisager de tracer sa hauteur une fois, puis d’en conserver les limites relatives aux repères voisins. Pour les écrans sans structure accessible, comparer deux captures de même disposition sur des fonds distincts afin d’isoler les éléments fixes. Conserver le tracé manuel.
 

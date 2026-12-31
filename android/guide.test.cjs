@@ -110,7 +110,7 @@ test('an empty or incompatible tree never creates a fictional notification band'
  }
 });
 
-function oneUiEditor(screen){
+function oneUiEditor(screen,cache={}){
  const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
  const js=fs.readFileSync(path.join(__dirname,'app/src/main/assets/app.js'),'utf8');
  function section(from,to){
@@ -124,6 +124,9 @@ function oneUiEditor(screen){
   addEventListener(type,cb){if(type==='click')buttons[id]=cb;}
  };
  const bridge={
+  last:s=>JSON.stringify(cache[s]||null),
+  remember:(s,json)=>{cache[s]=JSON.parse(json);return true;},
+  forget:s=>{delete cache[s];},
   begin:(s,id)=>calls.push(['settings',s,id]),
   refresh:id=>calls.push(['refresh',id]),
   measure:id=>calls.push(['measure',id]),
@@ -134,9 +137,9 @@ function oneUiEditor(screen){
   guideEpoch:0,guideLoading:false,guideDrag:null,guideSelected:-1,guidePointers:new Set(),
   guideHistory:G.history(),guideEdit:regions=>{ctx.guideHistory=G.change(ctx.guideHistory,regions);},
   guideToast:message=>{$('guideStatus').textContent=message;},guideToastTimer:0,sw:1080,sh:2340,
-  askAction:async()=>true,setTimeout:fn=>{ctx.expire=fn;return 1;},clearTimeout:()=>{}};
+  choose:async()=>'fresh',askAction:async()=>true,setTimeout:fn=>{ctx.expire=fn;return 1;},clearTimeout:()=>{}};
  vm.runInNewContext(section('function guideControls(','function drawGuideTrace(')+
-  section('let oneUiRequest=', 'window.onGuideReference='),ctx);
+  section('let displayedOneUi=', 'window.onGuideReference='),ctx);
  async function tap(){
   assert.notEqual($('guideSuggest')['aria-disabled'],'true');
   await buttons.guideSuggest();
@@ -163,7 +166,7 @@ test('return from accessibility settings keeps the action tappable until explici
   assert.equal(ctx.guideHistory.current.length,1);
   assert.equal(ctx.guideLoading,false);
   assert.equal($('guideSave')['aria-disabled'],'false');
-  assert.equal($('guideSuggest').textContent,'Lire One UI');
+  assert.equal($('guideSuggest').textContent,'Actualiser');
  }
 });
 
@@ -183,5 +186,53 @@ test('missing Android callback, cancel and late callbacks leave the editor usabl
  assert.equal(ctx.guideLoading,false);
  window.onOneUiBounds(2,{width:1080,height:2340,boxes:[[40,600,800,860,true]]},'');
  assert.equal(ctx.guideHistory.current.length,0);
- assert.equal($('guideSuggest').textContent,'Lire One UI');
+ assert.equal($('guideSuggest').textContent,'Mesurer');
+});
+
+test('a manual reading survives reopening, stays on its own screen and is undoable',async()=>{
+ const saved={};
+ const first=oneUiEditor('home',saved);
+ await first.tap();
+ first.window.onOneUiReady(1);
+ await first.tap();
+ first.window.onOneUiBounds(1,{width:1080,height:2340,measuredAt:1704200000000,boxes:[[40,600,800,860,false,true]]},'');
+ assert.equal(saved.home.measuredAt,1704200000000);
+ assert.equal(saved.home.regions.length,1);
+ assert.equal(saved.home.boxes,undefined);
+ const next=oneUiEditor('home',saved);
+ next.ctx.guideHistory=G.history([{x:0,y:.1,w:.1,h:.2}]);
+ await next.tap();
+ assert.deepEqual(next.calls,[]);
+ assert.match(next.$('guideStatus').textContent,/2024/);
+ assert.equal(next.$('guideSuggest').textContent,'Actualiser');
+ assert.equal(next.ctx.guideHistory.current[0].x,40/1080);
+ assert.equal(G.undo(next.ctx.guideHistory).current[0].x,0);
+ const lock=oneUiEditor('lock',saved);
+ lock.ctx.askAction=async(title,message)=>{assert.match(message,/3 secondes/);return false;};
+ await lock.tap();
+ assert.deepEqual(lock.calls,[]);
+ assert.equal(lock.ctx.guideHistory.current.length,0);
+ assert.equal(saved.lock,undefined);
+ next.ctx.choose=async()=>'forget';
+ await next.tap();
+ assert.equal(saved.home,undefined);
+ assert.equal(next.ctx.guideHistory.current.length,1);
+});
+
+test('incompatible geometry or a failed refresh preserves both the last reading and the draft',async()=>{
+ const home={width:1920,height:1080,regions:[{x:0,y:.3,w:.1,h:.3}],measuredAt:1704200000000};
+ const cache={home};
+ const editor=oneUiEditor('home',cache);
+ editor.ctx.choose=async(title,message)=>{
+  assert.match(message,/incompatible/);
+  return 'fresh';
+ };
+ await editor.tap();
+ assert.equal(editor.ctx.guideHistory.current.length,0);
+ editor.window.onOneUiReady(1);
+ await editor.tap();
+ editor.window.onOneUiBounds(1,{width:1080,height:2340,boxes:[]},'');
+ assert.equal(cache.home,home);
+ assert.equal(editor.ctx.guideHistory.current.length,0);
+ assert.ok(editor.calls.some(([op])=>op==='measure'));
 });

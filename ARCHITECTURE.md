@@ -1,6 +1,6 @@
 # Fond liturgique — architecture et choix techniques
 
-Ce document décrit l'architecture **effectivement implémentée** de Fond liturgique et les invariants à conserver lorsqu'on la fait évoluer. État de référence : essai V1.4.10-oneui.2 (versionCode 70). Il n'est ni un catalogue d'API ni un historique des versions.
+Ce document décrit l'architecture **effectivement implémentée** de Fond liturgique et les invariants à conserver lorsqu'on la fait évoluer. État de référence : essai V1.4.11-oneui.3 (versionCode 71). Il n'est ni un catalogue d'API ni un historique des versions.
 
 - [SPEC.MD](SPEC.MD) : comportement attendu, règles liturgiques et fonctionnalités actuelles.
 - [ROADMAP.md](ROADMAP.md) : décisions non réalisées, questions et recettes ouvertes.
@@ -163,6 +163,8 @@ Les **repères** sont, eux, des zones écran normalisées (`x,y,w,h` dans [0,1])
 `oneUiRegions` normalise les limites, conserve les cellules cliquables en priorité, élimine leurs descendants redondants et prend l’enveloppe commune des zones de notification. Un échec préserve le brouillon. Une réponse tardive est ignorée. La génération passe par l’historique existant. Les boutons d’historique des repères utilisent les SVG et les règles de style du cadreur. Leur état `aria-disabled` bloque l’action tout en laissant passer le déplacement.
 
 **Retour des réglages en V1.4.10-oneui.2.** Le pont OneUi garde une demande identifiée pendant 60 secondes. Après connexion du service, `notifyReady` notifie l’éditeur. Un retour de visibilité ou de focus demande à nouveau l’état disponible si le premier signal est arrivé en arrière-plan. Seul l’appel explicite à `measure` démarre la lecture. Pendant la demande, le bouton d’action et la commande de sortie restent utilisables. Le message persiste jusqu’au changement d’état. Un délai de secours côté WebView libère l’éditeur même en cas de perte du retour natif. Un identifiant périmé ne peut modifier le brouillon suivant.
+
+**Dernier relevé manuel en V1.4.11-oneui.3.** Dans la variante d’essai, `GuideExperiment` horodate la géométrie à la mesure. L’éditeur contrôle écran, identifiant, format portrait et rectangles exploitables avant de transmettre les zones normalisées au pont. La préférence privée `one_ui_last` contient deux entrées, `home` et `lock`. Chaque entrée contient les dimensions, `measuredAt` en millisecondes Unix, les coordonnées normalisées et l’indication de regroupement des notifications. Le pont limite les propriétés conservées et vérifie les bornes. Ces relevés locaux sont distincts des profils de repères sauvegardés et de leur export. La réutilisation passe par `guideEdit`, comme une mesure nouvelle. Le service reste ponctuel. Une lecture incompatible ou sans résultat conserve le dernier relevé exploitable.
 
 **Reproduction locale.** Sur le Mac du projet, `ORG_GRADLE_PROJECT_oneUiTrial=true bash install-local.sh --no-install` passe par le workflow commun. Vérifier la présence de `.oneui` dans le nom et dans le paquet avant installation ADB ciblée. Le paquet standard dispose de sa bibliothèque, de ses automatismes et de ses préférences propres. Sur l’appareil, Charles seul active le service à la demande via les paramètres Android.
 

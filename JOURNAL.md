@@ -312,6 +312,16 @@ Cause établie dans l’éditeur : le chargement bloquait Lire One UI avec les a
 
 Tests Node sur le code de l’éditeur et le pont simulé. Accueil et verrouillage, confirmation, résultat, annulation pendant la mesure, expiration sans réponse et rejet d’une ancienne requête. Contrôle complémentaire avec Chrome à 360 px sur Mac, clics sur le vrai bouton de l’éditeur et pont simulé. Activation… → Mesurer → Arrêter → Lire One UI. Compilation locale, lint, 199 tests applicatifs réussis et certificat unique vérifié. Mise à jour ADB du seul paquet .oneui sur S25, code 70 et empreinte SHA-256 contrôlés. La version principale installée reste la V1.4.8. Charles assure les essais physiques.
 
+## 31 décembre 2026 — V1.4.11-oneui.3, réutilisation des mesures validées
+
+Charles valide la V1.4.10-oneui.2. La mesure One UI donne satisfaction. Il signale les rectangles contigus sur les icônes de l’accueil. Les dimensions proviennent de getBoundsInScreen et la sélection privilégie la cellule cliquable. Les marges visuelles restent à étudier en gardant la géométrie d’origine disponible.
+
+Charles souhaite retrouver la dernière géométrie et sa date sans quitter l’éditeur, ou afficher l’écran pendant trois secondes à défaut. Il conditionne une activité persistante aux conséquences de diffusion hors Play Store. La déclaration d’accessibilité est un critère de risque documenté par Google pour les installations depuis Internet. Conservation locale du dernier relevé ponctuel par écran. L’activation et la recette physique sont réservées à Charles.
+
+Tests sur Mac avec données synthétiques : réouverture sans nouvelle demande, séparation accueil et verrouillage, annulation de la proposition, oubli indépendant des repères édités, format incompatible et échec de renouvellement. Chrome à 360 px avec le code de l’éditeur et un pont simulé a réaffiché le rectangle daté avec un seul appel de mesure sur les deux ouvertures. 201 tests applicatifs réussis, build et lint réussis. APK signé et vérifié, mise à jour ADB du seul essai, versionCode 71 et SHA-256 relus sur le S25.
+
+Feuille de route mise à jour sur les fenêtres de choix, Retour Android et la navigation Web, la source des partages entrants, Ajuster pour les nouveaux cadrages, les actions de l’album et les retraits horizontaux.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.
