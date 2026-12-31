@@ -309,6 +309,12 @@ test('completing a session leaves accessibility under Android control and clears
  assert.match(java,/void onAccessibilityEvent\(AccessibilityEvent ignored\) \{\}/);
  assert.match(java,/android.settings.ACCESSIBILITY_DETAILS_SETTINGS/);
  assert.match(java,/Settings.ACTION_ACCESSIBILITY_SETTINGS/);
+ assert.match(java,/"samsung".equalsIgnoreCase.+MANUFACTURER/);
+ assert.match(java,/String installed = "accessibility_installed_services"/);
+ assert.match(java,/arguments.putString\(key, installed\)/);
+ assert.match(java,/settings.putExtra\(":settings:show_fragment_args", arguments\)/);
+ assert.match(java,/Applications installées → Repères One UI/);
+ assert.match(java,/activity.startActivity\(settings\)/);
 });
 
 // Four independent favourites after a sparse row and a regular launcher page.

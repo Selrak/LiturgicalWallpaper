@@ -5,6 +5,7 @@ import android.app.KeyguardManager;
 import android.content.Intent;
 import android.content.ComponentName;
 import android.graphics.Rect;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -181,7 +182,18 @@ public final class GuideExperiment extends AccessibilityService {
         } catch (android.content.ActivityNotFoundException | SecurityException ignored) {
             // Fall through to the public entry point.
         }
-        activity.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        Intent settings = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+        if ("samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER)) {
+            // One UI may honour Settings' optional preference highlight on the first page.
+            String key = ":settings:fragment_args_key";
+            String installed = "accessibility_installed_services";
+            Bundle arguments = new Bundle();
+            arguments.putString(key, installed);
+            settings.putExtra(key, installed);
+            settings.putExtra(":settings:show_fragment_args", arguments);
+            Toast.makeText(activity, "Applications installées → Repères One UI", Toast.LENGTH_LONG).show();
+        }
+        activity.startActivity(settings);
     }
 
     private static void finish(JSONObject result, String message) {

@@ -11,14 +11,14 @@ android {
         minSdk 28
         targetSdk 36
         manifestPlaceholders = [trialLabel: 'Fond liturgique']
-        versionCode 74
-        versionName '1.4.14'
+        versionCode 75
+        versionName '1.4.15'
     }
     buildTypes {
         debug {
             if (edition == 'local') {
                 applicationIdSuffix '.oneui'
-                versionNameSuffix '-oneui.6'
+                versionNameSuffix '-oneui.7'
             } else if (edition == 'complete') {
                 versionNameSuffix '-complete'
             }

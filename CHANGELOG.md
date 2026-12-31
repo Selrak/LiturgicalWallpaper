@@ -2,6 +2,10 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
+## V1.4.15-oneui.7 — 31 décembre 2026 (branche des repères)
+
+- À l’ouverture des réglages Samsung, l’application rappelle « Applications installées → Repères One UI » et demande à One UI de surligner « Applications installées ». Le téléphone décide de l’affichage du surlignage.
+
 ## V1.4.14-oneui.6 — 31 décembre 2026 (branche des repères)
 
 - Une nouvelle mesure de l’accueil déclenche la commande système Accueil. En cas de refus, un message indique le geste à faire.

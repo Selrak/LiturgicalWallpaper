@@ -352,6 +352,14 @@ Contrôles locaux réussis sur Mac avec 215 tests Node de l’application, 9 tes
 
 APK complet signé avec la clé stable, code 74, installé par ADB sur le S25. Empreinte SHA-256 vérifiée. Désactivation ciblée du service .oneui et contrôle des autres services à la demande de Charles. Le paquet principal reste en V1.4.8. Essais fonctionnels sur téléphone confiés à Charles.
 
+## 31 décembre 2026 — V1.4.15-oneui.7, orientation dans les réglages Samsung
+
+Sur V1.4.14, Charles confirme sur S25 l’activation manuelle, la sortie du tiroir vers Accueil, les rectangles de la bonne page et tout le parcours Annuler et Retour depuis Ajuster. L’entrée dans les réglages s’arrête sur Accessibilité.
+
+Vérifications ADB en lecture seule sur le S25. Le gestionnaire de paquets indique que la fiche de détail exige OPEN_ACCESSIBILITY_DETAILS_SETTINGS (signature ou installateur, voir [Android](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release/core/res/AndroidManifest.xml)). Le menu Samsung utilise la clé accessibility_installed_services dans sec_accessibility_settings.xml. La nouvelle version transmet cette clé aux réglages et rappelle le chemin par un message bref. L’effet visuel de cette indication facultative et le passage au second menu restent à apprécier sur le S25.
+
+Contrôles réussis, 215 tests Node de l’application, 9 tests de transformation, 63 tests Jest, 10 tests Python, compilation et lint. APK complet signé avec le certificat stable, code 75. Installation ADB sur S25, empreinte SHA-256 identique, service d’essai désactivé pour la prochaine activation manuelle.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

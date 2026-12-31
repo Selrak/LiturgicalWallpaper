@@ -1184,7 +1184,7 @@ async function requestOneUi(){
  const step=screen==='lock'?'afficher l’écran verrouillé sans le déverrouiller':'afficher la page d’accueil souhaitée';
  const active=!!window.OneUi.connected?.();
  const instructions=active?oneUiScreenStep(screen==='lock')+' '+oneUiReturnHint:
-  'Activez « Repères One UI », puis revenez ici et touchez « Mesurer ». Si nécessaire, suivez Accessibilité → Applications installées → Repères One UI. Ce service reste activé jusqu’à désactivation dans les réglages. Il ne lit les positions que sur demande, pendant 60 secondes au maximum.';
+  'Dans Accessibilité, touchez « Applications installées », puis « Repères One UI ». Activez le service, revenez ici et touchez « Mesurer ». Ce service reste activé jusqu’à désactivation dans les réglages. Il ne lit les positions que sur demande, pendant 60 secondes au maximum.';
  if(last){
   const prefix=compatible?'Dernier relevé du ':'Format incompatible pour le relevé du ';
   const inset=compatible&&screen==='home'?availableInsets(last):null;
@@ -1208,7 +1208,7 @@ async function requestOneUi(){
  guideLoading=true;oneUiRequest=++guideEpoch;
  const id=oneUiRequest;
  oneUiConfirmed=active?id:0;
- oneUiPhaseChange('settings',active?'Préparation de la mesure…':'Activez « Repères One UI » puis revenez ici. Touchez « Activation… » pour interrompre.');
+ oneUiPhaseChange('settings',active?'Préparation de la mesure…':'Applications installées → Repères One UI. Activez le service puis revenez ici. Touchez « Activation… » pour interrompre.');
  oneUiTimer=setTimeout(()=>{if(id===oneUiRequest)stopOneUi('Délai écoulé. Relancez Mesurer.');},62000);
  try{window.OneUi.begin(screen,id);}catch{stopOneUi('Service indisponible.');}
 }
