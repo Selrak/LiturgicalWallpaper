@@ -153,6 +153,7 @@ La confirmation « Restaurer une sauvegarde ? » décrit les données remplacée
 
 - Export ZIP version de format 1, manifeste avec version/date, préférences typées, bibliothèque et rotation réelles, images référencées par les associations, repères et captures de référence. Les préférences de notification (activation, importance, rappel, rendu et croix) sont sauvegardées. Aucun identifiant WallpaperManager, image personnelle récupérée de WallpaperManager, widget lié à un identifiant système, notification en cours, journal Android, test/débogage ou état du mode développeur portable. La sauvegarde contient les copies privées retenues, non les originaux Galerie.
 - Restauration intégrale, pas une fusion arbitraire. Validation du format, limites (60 Mio par fichier, 4 Gio total), chemins sûrs, images décodables et schémas de bibliothèque pris en charge ; création d'une sauvegarde de sécurité avant remplacement, protection des références personnelles et refus de collisions incompatibles, application des écritures avant nettoyage. Annuler/échouer ne doit pas sacrifier les références encore utilisées ; les opérations de sécurité restent indépendantes.
+- Pendant une restauration, l’interface encore ouverte sur l’ancienne bibliothèque ne peut plus l’enregistrer. Les albums restaurés sont affichés après le rechargement automatique.
 - Une restauration sur un autre téléphone peut demander de reconfigurer les fonds personnels et widgets, et de recadrer ; les coordonnées normalisées restent conservées.
 
 ## Préférences, diagnostic et diffusion

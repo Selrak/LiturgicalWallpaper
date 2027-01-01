@@ -7,6 +7,7 @@ Historique synthétique des versions de développement et de la première releas
 - Repères One UI rejoint l’application principale. « Mesurer » place les repères d’après la position réelle des éléments de l’accueil ou du verrouillage. Dernier relevé daté pour chaque écran et réglage des marges des icônes.
 - Deux éditions, complète et classique. La classique ne contient aucun service d’accessibilité. Elles s’installent l’une sur l’autre sans perdre les albums.
 - L’application d’essai séparée « Essai One UI » n’est plus mise à jour. Les étapes V1.4.9 à V1.4.15 ci-dessous en faisaient partie.
+- Correction : une restauration de sauvegarde pouvait laisser les albums vides, l’interface réenregistrant son état précédent. Le code en cause existait déjà dans les versions antérieures.
 - Politique de confidentialité complétée pour le service facultatif.
 - Tests automatiques de l’application réelle et des mises à jour sur émulateur Android 17.
 - [Notes de mise à jour depuis la V1.4.0](RELEASE-NOTES-v1.5.0.md).

@@ -3,7 +3,7 @@
 import {test,before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {shell,sleep,uptime,until,evaluate,click,open,idle,settle,wallpapers,automation,crashes,pixel,near,
- importChart,start,stop,evidence} from './emulator-app.mjs';
+ importChart,importColour,start,prepare,setClock,tap,nodes,userData,changeSettings,stop,evidence} from './emulator-app.mjs';
 
 let pkg,version;
 before(async()=>{({pkg,version}=await start(process.env.LW_APK));});
@@ -115,6 +115,92 @@ test('la notification de la célébration du jour est publiée',async()=>{
  await evaluate("(()=>{const c=$('notificationEnabled');c.checked=true;c.dispatchEvent(new Event('change'))})()");
  await until('notification active',()=>shell('dumpsys notification --noredact').includes('pkg='+pkg));
  assert.equal(await evaluate('JSON.parse(Native.notificationStatus()).active'),true);
+});
+
+// A hidden test page must not keep the previous screen or mode.
+async function today(){
+ await resume();await evaluate('location.reload()');await sleep(1000);await settle();
+ await evaluate("document.querySelector('[data-mode=real]').click()");await settle();
+}
+
+const GREEN=[30,140,60];
+// The shared album of the day, with a second image and an hourly rotation.
+async function hourlyAlbum(){
+ const count=()=>evaluate("M.album(state,'lock',slotKey()).photos.length");
+ if(await count()<2)await importColour(GREEN);
+ await evaluate("albumCommit(M.configure(state,'lock',slotKey(),{mode:'hours',hours:1,order:'sequential'}))");await settle();
+}
+test('un album tourne à l’heure prévue, application en arrière-plan',async()=>{
+ const green=shows(GREEN,GREEN);
+ await today();await hourlyAlbum();
+ for(const id of ['useHome','useLock'])if(!await evaluate(`$('${id}').checked`)){await click(id);await settle();}
+ await bothScreens('première image',chart);
+ // The clock change recomputes the current hour, then schedules the next one.
+ setClock('1059.35');await sleep(8000);
+ assert.ok(chart(),'La rotation ne doit pas avancer avant l’heure.');
+ while(shell('date +%H')!=='11')await sleep(1000);
+ shell('am start -W -a android.settings.SETTINGS');await sleep(1000);goHome();
+ await until('deuxième image à l’heure suivante',green,45);
+ await bothScreens('deuxième image',green);
+ await resume();
+});
+
+test('une sauvegarde restaure tout après effacement de l’application',async()=>{
+ shell('rm -f /sdcard/Download/fond-liturgique-*.zip');
+ await today();await hourlyAlbum();await changeSettings();
+ const all=async()=>({...await userData(),rotation:JSON.parse(await evaluate('Native.loadRotation()'))});
+ const reference=await all();
+ assert.equal(reference.images.length,2);assert.ok(Object.keys(reference.rotation).length);
+ await click('preferences');await click('backupExport');
+ await tap('bouton Enregistrer',n=>n.id==='android:id/button1');
+ await until('sauvegarde enregistrée',()=>evaluate("$('backupStatus').textContent==='Sauvegarde enregistrée.'"));
+ const file=shell('ls /sdcard/Download/').split('\n').find(n=>n.startsWith('fond-liturgique-'));
+ assert.ok(file);
+ // Same as a new phone: nothing of the application remains.
+ shell(`pm clear ${pkg}`);await prepare();
+ assert.deepEqual(await evaluate('Object.keys(state.associations)'),[]);
+ await click('preferences');await click('backupRestore');
+ await until('confirmation',()=>evaluate("$('choice').open"));
+ await evaluate("[...$('choice').querySelectorAll('button')].find(b=>b.textContent==='Choisir la sauvegarde').click()");
+ await tap('fichier de sauvegarde',n=>n.text===file);
+ await until('bibliothèque restaurée',()=>evaluate('ready&&Object.keys(state.associations).length>0'));
+ await settle();
+ assert.deepEqual(await all(),reference);
+ shell('rm -f /sdcard/Download/fond-liturgique-*.zip');
+});
+
+// Places a widget from the launcher's own catalogue (Launcher3, English emulator).
+async function placeWidget(name){
+ goHome();await sleep(1000);
+ shell('input swipe 540 1100 540 1100 1200');
+ await tap('menu de l’accueil',n=>n.text==='Widgets');
+ await tap('catalogue',n=>n.text==='Browse'||n.text==='Browse widgets');
+ // The application row opens below the fold.
+ const row=await tap('application',n=>n.text==='Fond liturgique');await sleep(1000);
+ shell(`input swipe 540 ${row.y} 540 700 600`);await sleep(1000);
+ await tap(name,n=>n.text===name);
+ await tap('ajout de '+name,n=>n.text.startsWith('Add')&&n.text.includes(name));
+ await until(name+' posé',()=>nodes().some(n=>n.id===pkg+':id/widget_title'));
+}
+test('les widgets de l’accueil suivent la célébration',async()=>{
+ await today();
+ await placeWidget('Liturgie · disque (accueil)');await placeWidget('Liturgie · bandeau (accueil)');
+ const colour=(n,x,y)=>pixel((n.x+(n.right-n.x)*x)/1080,(n.y+(n.bottom-n.y)*y)/2340);
+ // The date change alone must update them, through the background job.
+ for(const [day,title,matches] of [
+  ['0629',/Pierre/,([r,g,b])=>r>g+60&&r>b+60],
+  ['1101',/Saints|Toussaint/,p=>Math.min(...p)>200],
+ ]){
+  setClock('1020',day);
+  await until('widgets du '+day,()=>{
+   const all=nodes(),titles=all.filter(n=>n.id===pkg+':id/widget_title');
+   const disc=all.find(n=>n.id===pkg+':id/widget_disc'),band=all.find(n=>n.id===pkg+':id/widget_bg');
+   if(titles.length!==2||!disc||!band)throw new Error(JSON.stringify(titles));
+   const seen=[colour(disc,.5,.14),colour(band,.03,.5)];
+   if(titles.every(n=>title.test(n.text))&&seen.every(matches))return true;
+   throw new Error(JSON.stringify([titles.map(n=>n.text),seen]));
+  },30);
+ }
 });
 
 test('aucun plantage de l’application',()=>assert.deepEqual(crashes(),[]));

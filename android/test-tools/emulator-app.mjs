@@ -74,17 +74,21 @@ function pixel(x,y){
 }
 const near=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<=12);
 
+// Writes a plain image on the emulator.
+function pushColour(rgb,target){
+ const dir=mkdtempSync(join(tmpdir(),'lw-emulator-'));
+ try{
+  const png=join(dir,'colour.png');
+  exec('python3',['-c',`import struct,sys,zlib
+c=lambda k,d:struct.pack('>I',len(d))+k+d+struct.pack('>I',zlib.crc32(k+d))
+open(sys.argv[1],'wb').write(b'\\x89PNG\\r\\n\\x1a\\n'+c(b'IHDR',struct.pack('>IIBBBBB',540,1170,8,2,0,0,0))+c(b'IDAT',zlib.compress((b'\\0'+bytes((${rgb}))*540)*1170))+c(b'IEND',b''))`,png]);
+  adb('push',png,target);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+}
 // Known starting point whatever the emulator showed before: one plain blue personal image.
 // Set before granting file access, otherwise the app captures the current wallpaper first.
 async function personalReferences(){
- const dir=mkdtempSync(join(tmpdir(),'lw-emulator-'));
- try{
-  const png=join(dir,'blue.png');
-  exec('python3',['-c',`import struct,sys,zlib
-c=lambda k,d:struct.pack('>I',len(d))+k+d+struct.pack('>I',zlib.crc32(k+d))
-open(sys.argv[1],'wb').write(b'\\x89PNG\\r\\n\\x1a\\n'+c(b'IHDR',struct.pack('>IIBBBBB',540,1170,8,2,0,0,0))+c(b'IDAT',zlib.compress((b'\\0'+bytes((20,60,200))*540)*1170))+c(b'IEND',b''))`,png]);
-  adb('push',png,'/data/local/tmp/lw-blue.png');
- }finally{rmSync(dir,{recursive:true,force:true});}
+ pushColour([20,60,200],'/data/local/tmp/lw-blue.png');
  for(const screen of ['home','lock']){
   const id=crypto.randomUUID();
   shell(`cat /data/local/tmp/lw-blue.png | run-as ${pkg} sh -c 'cat > files/images/${id}'`);
@@ -93,7 +97,7 @@ open(sys.argv[1],'wb').write(b'\\x89PNG\\r\\n\\x1a\\n'+c(b'IHDR',struct.pack('>I
  }
 }
 
-// Shares the test chart with the app, frames it for both screens and saves the album.
+// Shares an image with the app, frames it for both screens and adds it to the album of the day.
 async function importChart(){
  const dir=mkdtempSync(join(tmpdir(),'lw-emulator-'));
  try{
@@ -101,17 +105,28 @@ async function importChart(){
   exec('python3',[join(here,'framing_adb.py'),'fixture',png]);
   adb('push',png,'/sdcard/Pictures/lw-mire.png');
  }finally{rmSync(dir,{recursive:true,force:true});}
- shell('content call --uri content://media --method scan_file --arg /sdcard/Pictures/lw-mire.png');
- const row=await until('image dans MediaStore',()=>shell("content query --uri content://media/external/images/media --projection _id --where \"_display_name='lw-mire.png'\"").match(/_id=(\d+)/));
+ await importImage('lw-mire.png');
+}
+async function importColour(rgb){
+ pushColour(rgb,'/sdcard/Pictures/lw-couleur.png');
+ await importImage('lw-couleur.png');
+}
+async function importImage(name){
+ const photos=()=>evaluate("state.associations['both|'+slotKey()]?.photos.length||0"),before=await photos();
+ shell(`content call --uri content://media --method scan_file --arg /sdcard/Pictures/${name}`);
+ const row=await until('image dans MediaStore',()=>shell(`content query --uri content://media/external/images/media --projection _id --where "_display_name='${name}'"`).match(/_id=(\d+)/));
  shell(`am start -W -a android.intent.action.SEND -t image/png --grant-read-uri-permission --eu android.intent.extra.STREAM content://media/external/images/media/${row[1]} -n ${pkg}/${BASE}.ShareActivity`);
  await until('fenêtre de partage',()=>evaluate("$('webDialog').open"));
- await evaluate("(()=>{$('webSlot').value=slotKey();$('webSlot').onchange();$('webScreen').value='both';$('webScreen').onchange()})()");
+ await evaluate(`(()=>{$('webSlot').value=slotKey();$('webSlot').onchange();$('webScreen').value='${before?'lock':'both'}';$('webScreen').onchange()})()`);
  await evaluate("$('webButtons').firstElementChild.click()");
  await until('cadreur ouvert',()=>evaluate('!!draft&&!busy'));
  // Fill both screens so the expected colours do not depend on the default margins.
- await click('fill');await click('editorHome');await until('cadrage de l’accueil',()=>evaluate("draft.dest.screen==='home'"));await click('fill');
- await click('validate');
- await until('album enregistré',()=>evaluate("!draft&&!!state.associations['both|'+slotKey()]"));
+ await click('fill');
+ // A new shared album is framed for both screens; a later image opens on one screen only.
+ if(!before){await click('editorHome');await until('cadrage de l’accueil',()=>evaluate("draft.dest.screen==='home'"));await click('fill');}
+ await until('validation possible',()=>evaluate("!busy&&!$('validate').disabled"));await click('validate');
+ await until('album enregistré',async()=>!await evaluate('!!draft')&&await photos()===before+1);
+ await settle(); // The new wallpaper recreates the interface.
 }
 
 function identity(apk){
@@ -127,7 +142,15 @@ async function start(apk){
  for(const line of shell('pm list packages '+BASE).split('\n').filter(Boolean))adb('uninstall',line.replace('package:',''));
  pkg=name;
  shell('logcat -c; logcat -b crash -c; svc power stayon true; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard');
+ // Same hour every time: no midnight or first Vespers in the middle of a test.
+ setClock('1020');
  adb('install',apk);
+ await prepare();
+ return {pkg,version};
+}
+// First opening: permissions and known personal wallpapers.
+async function prepare(){
+ shell(`appops set --uid ${pkg} MANAGE_EXTERNAL_STORAGE default`);
  shell(`pm grant ${pkg} android.permission.POST_NOTIFICATIONS`);
  open();
  await idle();
@@ -136,7 +159,41 @@ async function start(apk){
  await sleep(500);open();await settle();
  // Android 17 holds the new palette until the next transition: flush it before the tests.
  shell('input keyevent KEYCODE_HOME');await sleep(3000);open();await settle();
- return {pkg,version};
+}
+// Emulator clock, today by default: hhmm[.ss], or a date as MMDD. Restored by stop().
+function setClock(time,day=shell('date +%m%d')){
+ const year=shell('date +%Y');
+ shell(`settings put global auto_time 0; su 0 date ${day}${time.slice(0,4)}${year}${time.slice(4)}`);
+}
+// Android's own screens (file picker, launcher), read through the accessibility tree.
+function nodes(){
+ shell('uiautomator dump /data/local/tmp/lw-ui.xml');
+ return [...shell('cat /data/local/tmp/lw-ui.xml').matchAll(/<node ([^>]*)>/g)].map(([,raw])=>{
+  const get=k=>raw.match(new RegExp(`(?:^| )${k}="([^"]*)"`))?.[1]||'',[x,y,right,bottom]=get('bounds').match(/\d+/g).map(Number);
+  return {id:get('resource-id'),text:get('text')||get('content-desc'),x,y,right,bottom};
+ });
+}
+async function tap(what,match){
+ const n=await until(what,()=>nodes().find(match));
+ shell(`input tap ${Math.round((n.x+n.right)/2)} ${Math.round((n.y+n.bottom)/2)}`);
+ return n;
+}
+// Everything the user would lose: albums and framings, guides, settings, bytes of the album images.
+async function userData(){
+ const read=name=>evaluate(`Native.${name}()`).then(text=>JSON.parse(text||'{}'));
+ const library=await read('load'),notification=await read('notificationStatus');
+ const ids=new Set(Object.values(library.associations).flatMap(a=>(a.photos||[a]).map(p=>p.id)));
+ return {
+  associations:library.associations,prefs:library.ui?.prefs,use:library.ui?.use,
+  guides:await read('loadGuides'),
+  notification:Object.fromEntries(['enabled','importance','reminder','iconMode','emptyCross'].map(k=>[k,notification[k]])),
+  images:[...ids].sort().map(id=>shell(`run-as ${pkg} sha256sum files/images/${id}`)),
+ };
+}
+// Non-default guides and notification settings, so that losing them is visible.
+async function changeSettings(){
+ assert.equal(await evaluate("Native.saveGuides(JSON.stringify(G.normalize({home:{regions:[{x:.1,y:.2,w:.3,h:.1}]},lock:{regions:[{x:.2,y:.1,w:.5,h:.2}]}})))"),true);
+ assert.equal(await evaluate("Native.notificationConfigure(JSON.stringify({enabled:true,importance:3,reminder:8,iconMode:'disc',emptyCross:true}))"),true);
 }
 // Evidence stays local (work/ is ignored by Git); test images only, no private data.
 function evidence(name,content){
@@ -149,6 +206,7 @@ async function stop(){
   evidence('logcat.txt',adb('logcat','-d'));
   evidence('screen.png',execFileSync('adb',['-s',serial,'exec-out','screencap','-p'],{maxBuffer:64e6}));
  }catch{}
+ try{shell(`su 0 date @${Math.round(Date.now()/1000)}; settings put global auto_time 1`);}catch{}
  socket?.close();
  try{adb('forward','--remove',`tcp:${PORT}`);}catch{}
 }
@@ -160,4 +218,4 @@ async function update(apk){
 }
 
 export {BASE,adb,shell,sleep,uptime,until,evaluate,click,open,idle,settle,wallpapers,automation,crashes,pixel,near,
- importChart,identity,start,stop,update,evidence};
+ importChart,importColour,identity,start,prepare,setClock,tap,nodes,userData,changeSettings,stop,update,evidence};

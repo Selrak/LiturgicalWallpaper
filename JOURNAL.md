@@ -391,6 +391,18 @@ La planification est la même qu’en V1.4.0. L’application n’est pas modifi
 
 Résultat final sur les deux APK signés : 11 tests sur 11 pour la classique, 11 sur 11 pour la complète, 4 sur 4 pour les mises à jour. Non fait : installation sur le S25, essai de Play Protect, workflow GitHub de préparation des brouillons, enchaînement complet d’`install-local.sh`.
 
+## 1er janvier 2027 — Sauvegarde, rotation et widgets sur émulateur
+
+Charles retient la répartition durable : règles et cas particuliers dans les tests unitaires rapides, peu de tests complets sur émulateur. Il demande d’y ajouter la sauvegarde, la rotation des albums et les widgets de l’accueil.
+
+**Perte d’albums à la restauration, trouvée par le nouveau test.** Après effacement des données puis restauration du ZIP, les repères, la rotation et les réglages de notification revenaient, mais la bibliothèque était vide. L’archive contenait bien l’album et ses deux images. Au retour du sélecteur de fichiers, l’interface se rafraîchit et enregistre la bibliothèque qu’elle a en mémoire. Cet enregistrement attend la fin de la restauration sous le verrou commun, puis la remplace et supprime les images devenues inutilisées. Le même parcours existe dans le code des V1.0.0 et V1.4.0. Il n’a pas été reproduit sur ces versions ni sur le S25.
+
+Correction : une page chargée avant la restauration ne peut plus enregistrer bibliothèque ni rotation. Le test de restauration réussit ensuite trois fois sur trois sur l’édition complète.
+
+La V1.5.0 (76) n’avait été ni installée sur le S25 ni publiée. Elle est recompilée sous le même numéro. Les APK précédents de `out/` sont remplacés.
+
+Résultat sur les deux APK signés, Mac ouvert : 14 tests sur 14 pour la classique, 14 sur 14 pour la complète, 4 sur 4 pour les mises à jour depuis la V1.4.0 et entre éditions. Un passage précédent, faussé par la mise en veille du Mac capot fermé, a été interrompu et n’est pas retenu. Non fait : installation sur le S25, essai de Play Protect, brouillons GitHub.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

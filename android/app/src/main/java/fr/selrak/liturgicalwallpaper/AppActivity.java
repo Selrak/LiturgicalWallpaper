@@ -82,6 +82,10 @@ public class AppActivity extends Activity {
     private boolean applyPending;
     private boolean lightPalette;
     private final Object personalLock = WallpaperStore.LOCK;
+    // A restore replaces the library under a page that still holds the previous one. Until it reloads,
+    // that page must not save: its automatic refresh would erase the restored albums. Under LOCK.
+    private static int libraryGeneration=0;
+    private int pageGeneration=0;
     private WallpaperStore store;
     private ImageStorage storage;
     private final OriginalTrash originals=new OriginalTrash(this,worker);
@@ -450,12 +454,13 @@ public class AppActivity extends Activity {
             });
         }
         @JavascriptInterface public String load(){
-            try{return FramingData.migrateStored(AppActivity.this);}catch(Exception e){throw new IllegalStateException("Migration des cadrages refusée ; données conservées",e);}
+            try{synchronized(personalLock){pageGeneration=libraryGeneration;return FramingData.migrateStored(AppActivity.this);}}catch(Exception e){throw new IllegalStateException("Migration des cadrages refusée ; données conservées",e);}
         }
         @JavascriptInterface public boolean save(String json){
             if(json==null||json.length()>8000000)return false;
             try{JSONObject q=new JSONObject(json);if(q.optInt("version")!=4||q.optJSONObject("associations")==null)return false;json=FramingData.library(json);}catch(Exception e){return false;}
             synchronized(personalLock){
+                if(pageGeneration!=libraryGeneration)return false;
                 try{
                     java.util.Set<String> old=ImageStorage.refs(ImageStorage.library(AppActivity.this));
                     for(String id:ImageStorage.refs(json))if(storage.isStaged(id))return false;
@@ -511,7 +516,7 @@ public class AppActivity extends Activity {
         @JavascriptInterface public String loadRotation(){return AutomationSchedule.rotation(AppActivity.this);}
         /** Real rotation only (Aujourd’hui); also reschedules for an hourly album deadline. */
         @JavascriptInterface public boolean saveRotation(String json,String due){
-            synchronized(personalLock){boolean ok=AutomationSchedule.saveRotation(AppActivity.this,json,due);if(ok)AutomationSchedule.ensure(AppActivity.this,false);return ok;}
+            synchronized(personalLock){if(pageGeneration!=libraryGeneration)return false;boolean ok=AutomationSchedule.saveRotation(AppActivity.this,json,due);if(ok)AutomationSchedule.ensure(AppActivity.this,false);return ok;}
         }
         @JavascriptInterface public void pickMany(String method){pickImages(method,true);}
         @JavascriptInterface public void fullscreen(boolean full){runOnUiThread(()->AppActivity.this.fullscreen(full));}
@@ -660,7 +665,7 @@ public class AppActivity extends Activity {
     private String versionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "";}}
     private void restoreFrom(InputStream in) throws Exception {
         File staged=new File(getCacheDir(),"restore");
-        try{synchronized(personalLock){staged=Backup.stage(this,in);Backup.writeSafety(this,versionName());Backup.apply(this,staged);}}
+        try{synchronized(personalLock){staged=Backup.stage(this,in);Backup.writeSafety(this,versionName());Backup.apply(this,staged);libraryGeneration++;}}
         finally{Backup.deleteTree(staged);}
         runOnUiThread(()->{
             AutomationSchedule.ensure(this,false);

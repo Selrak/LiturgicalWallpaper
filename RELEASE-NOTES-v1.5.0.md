@@ -21,6 +21,7 @@ Les deux portent le même numéro et la même signature. Vous pouvez passer de l
 - **Repères sur capture.** **Détecter** propose des rectangles à partir d’une capture d’écran, à corriger avant de valider.
 - **Essai d’une minute.** Le thème de l’application suit la célébration essayée, puis retrouve la couleur du jour. Si Android a fermé l’application entre-temps, le retour peut attendre que vous utilisiez de nouveau le téléphone.
 - **Confirmations.** Les questions reprennent le thème de l’application et nomment l’action. Retour annule sans rien changer.
+- **Correction importante.** Restaurer une sauvegarde pouvait laisser les albums vides. Le fichier de sauvegarde n’était pas touché : si cela vous est arrivé, restaurez-le de nouveau après la mise à jour.
 - **Correction.** Quand une seule image reste active dans un album, c’est bien elle qui s’affiche.
 
 ## Mise à jour et confidentialité
