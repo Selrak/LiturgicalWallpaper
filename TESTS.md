@@ -62,15 +62,35 @@ Ce que l’émulateur a déjà trouvé : la perte des albums à la restauration 
 | **C. Socle, puis tout avant publication.** Le socle regroupe les huit tests courts : version, calendrier, partage, fonds, fond personnel, tâche du jour, notification, plantage | Environ 1 min, puis 8 min par publication | Simple et prévisible | Un défaut d’une fonction longue se découvre tard, juste avant de publier |
 | **D. Socle et zone modifiée, puis tout avant publication.** Combine B et C | 1 à 4 min, puis 8 min par publication | Rapide au quotidien, filet complet avant le public | Deux niveaux à connaître. Demande un petit ajout au script pour choisir les tests |
 | **E. Suite complète automatique**, chaque nuit ou après une série de changements | Aucun | Ne fait attendre personne | Le Mac doit rester ouvert et branché. Le défaut est connu le lendemain |
-| **F. Émulateur sur GitHub** | Aucun sur le Mac | Mac libre, passage dans un environnement neuf | Faisabilité et durée à vérifier pour Android 17. Workflow de plus à maintenir |
+| **F. Émulateur sur GitHub** | Aucun sur le Mac | Mac libre et même fermé, environnement neuf, tests répartis sur plusieurs machines en parallèle | Possible d’après les sources, pas encore essayé (voir ci-dessous). Workflow de plus à maintenir |
 
-**Recommandation : D.**
+### Proposition par évènement
 
-1. Modification : tests rapides.
-2. Avant une installation sur le S25 : socle et tests de la zone modifiée. En cas de doute sur la zone, tout lancer.
-3. Avant une publication : tout, sur l’APK à publier, avec la mise à jour depuis la dernière version publique.
-4. Édition classique : compilée et vérifiée seulement. Suite complète uniquement si on décide de la publier.
-5. Test qui échoue : chercher la cause, puis rejouer ce test seul. Ne pas relancer toute la suite pour une correction qui ne touche que le test.
+Plus le public est large, plus la vérification est complète.
+
+| Évènement | Qui est exposé | Tests proposés | Attente |
+| --- | --- | --- | --- |
+| Commit de code | Personne | Tous les tests JavaScript, et les tests Java, Python ou Romcal de la zone modifiée. Pas d’émulateur | Quelques secondes |
+| Commit de documentation | Personne | Aucun | Aucune |
+| Push sur `main` | Personne : aucun APK n’est distribué | Rien de plus en local. Suite complète sur GitHub si F est retenue | Aucune |
+| Installation sur le S25 de Charles | Charles et ses vrais albums | Compilation complète, socle, tests de la zone modifiée. Si le stockage, la sauvegarde ou le format des données change : toujours y ajouter sauvegarde et mise à jour depuis la version installée | 1 à 4 min après la compilation |
+| Release publique | Tous les utilisateurs | Toute la suite sur l’APK du brouillon lui-même, mise à jour depuis la dernière version publique, puis essai des nouveautés sur le S25 | 8 à 9 min, ou aucune sur le Mac avec F |
+
+Dans tous les cas :
+
+- En cas de doute sur la zone modifiée, lancer toute la suite.
+- Après un échec, chercher la cause et rejouer ce test seul. Ne pas relancer toute la suite pour une correction qui ne touche que le test.
+- L’édition classique est compilée et vérifiée seulement. Suite complète si on décide de la publier.
+
+C’est la stratégie D, rattachée aux évènements. F peut s’y ajouter pour le push et la release.
+
+### Faisabilité de F, vérifiée sur sources le 1er janvier 2027
+
+- L’image Android 17 (API 37.0) AOSP utilisée sur le Mac existe aussi en x86_64 dans le [dépôt officiel de Google](https://dl.google.com/android/repository/sys-img/android/sys-img2-3.xml). L’APK n’a aucune bibliothèque native : il n’y a rien à adapter pour ce processeur.
+- Les machines Linux de GitHub acceptent [l’accélération matérielle de l’émulateur](https://github.blog/changelog/2024-04-02-github-actions-hardware-accelerated-android-virtualization-now-available/), après une étape de configuration.
+- Pour un dépôt public comme celui-ci, elles ont [4 processeurs et 16 Go de mémoire, gratuitement et sans quota de minutes](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). L’émulateur du Mac utilise 4 cœurs et 3 Go.
+- Reste à prouver par un essai : durée réelle, stabilité de la pose des widgets et lecture des couleurs avec un affichage calculé par logiciel. Adapter aussi `test-emulator.sh`, qui attend un émulateur déjà créé.
+- Les journaux d’un dépôt public sont publics. Les tests n’utilisent que des images fabriquées.
 
 **Accélérations possibles, non mesurées.** Fusionner les deux fins d’essai en gardant celle où Android a fermé l’application : environ 70 s de moins. Répartir la suite sur deux émulateurs : peut-être deux fois moins de temps, avec une charge plus forte pour le Mac.
 
