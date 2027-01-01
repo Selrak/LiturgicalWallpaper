@@ -89,8 +89,8 @@ test('l’essai se termine seul après une minute, téléphone à l’accueil',a
 test('l’essai se termine aussi quand Android a fermé l’application',async t=>{
  const runs=trialRuns(),from=await trialFromHome();
  // The interface also ends the trial if it is still in memory: only the job must remain.
- shell(`am kill ${pkg}`);
- await until('processus fermé',()=>shell(`pidof ${pkg} || echo fermé`)==='fermé');
+ // Android ignores this command while it still considers the application recently visible.
+ await until('processus fermé',()=>shell(`am kill ${pkg}; pidof ${pkg} || echo fermé`)==='fermé');
  await until('essai à l’accueil',chart);
  while(uptime()-from<65000)await sleep(1000);
  // On an idle Android 17 emulator JobScheduler can leave the overdue job waiting until
@@ -177,8 +177,8 @@ test('une sauvegarde restaure tout après effacement de l’application',async()
 async function placeWidget(name,expected){
  const add=n=>n.text.startsWith('Add')&&n.text.includes(name),middle=n=>`${Math.round((n.x+n.right)/2)} ${Math.round((n.y+n.bottom)/2)}`;
  goHome();await sleep(1000);
- shell('input swipe 540 1100 540 1100 1200');
- await tap('menu de l’accueil',n=>n.text==='Widgets');
+ await until('menu de l’accueil',()=>{shell('input swipe 540 1100 540 1100 1200');return nodes().some(n=>n.text==='Widgets');});
+ await tap('entrée Widgets',n=>n.text==='Widgets');
  await tap('catalogue',n=>n.text==='Browse'||n.text==='Browse widgets');
  await tap('application',n=>n.text==='Fond liturgique');await sleep(1000);
  // The catalogue's bottom bar covers the last entries: bring the widget clear of it first.
