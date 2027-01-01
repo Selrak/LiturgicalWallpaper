@@ -80,7 +80,7 @@ Installation, une fois par ordinateur (environ 1,3 Go à télécharger), avec le
     sdkmanager --sdk_root="$HOME/Library/Android/sdk" emulator 'system-images;android-37.0;default;arm64-v8a'
     AVDMANAGER_OPTS="-Dcom.android.sdkmanager.toolsdir=$HOME/Library/Android/sdk/cmdline-tools/latest" avdmanager create avd -d pixel_8 -n s25_android17 -k 'system-images;android-37.0;default;arm64-v8a'
 
-Dans `~/.android/avd/s25_android17.avd/config.ini`, reprendre l’écran du S25 : `hw.lcd.width=1080`, `hw.lcd.height=2340`, `hw.lcd.density=480`. `LW_AVD` permet de choisir un autre appareil virtuel. Le workflow distant ne lance pas ces tests.
+Dans `~/.android/avd/s25_android17.avd/config.ini`, reprendre l’écran du S25 : `hw.lcd.width=1080`, `hw.lcd.height=2340`, `hw.lcd.density=480`. `LW_AVD` permet de choisir un autre appareil virtuel. Sur GitHub, le workflow Android crée le même appareil en x86_64, avant une release ou à la demande.
 
 ### Essayer une célébration pendant une minute
 
@@ -114,12 +114,12 @@ Pour mesurer une migration, exporter juste avant et après la mise à jour, sans
 
       git push origin main:compil_auto
 
-- Le bouton Run workflow / `gh workflow run android.yml --ref main` permet également le déclenchement manuel.
+- Le bouton Run workflow / `gh workflow run android.yml --ref main` permet également le déclenchement manuel. Ajouter `-f emulator=true` pour lancer aussi les tests sur émulateur.
 - Attendre le succès des jobs de build et signature, télécharger l'artefact suffixé `stable`. La GitHub Release publique est une étape séparée, sur décision explicite de l'utilisateur.
 
-### Préparer une double release GitHub
+### Préparer une release GitHub
 
-Après décision de livraison publique, ouvrir le workflow Android sur `main` et cocher `prepare_release`. Le contrôle [verify-edition.sh](android/verify-edition.sh) vérifie l’APK et la présence du service avant la signature sur un runner isolé. Le job final crée le brouillon `vX.Y.Z` avec les notes de `RELEASE-NOTES-vX.Y.Z.md`, obligatoires.
+Après décision de livraison publique, ouvrir le workflow Android sur `main` et cocher `prepare_release`. Le contrôle [verify-edition.sh](android/verify-edition.sh) vérifie l’APK et la présence du service avant la signature sur un runner isolé. L’APK signé passe ensuite toute la suite sur émulateur et la mise à jour depuis la dernière version publique ; un échec empêche le brouillon. Le job final crée le brouillon `vX.Y.Z` avec les notes de `RELEASE-NOTES-vX.Y.Z.md`, obligatoires.
 
 Télécharger l’APK du brouillon, vérifier sa signature et essayer une mise à jour avant de publier manuellement. Si un brouillon existe déjà pour cette version, l’examiner avant de relancer.
 

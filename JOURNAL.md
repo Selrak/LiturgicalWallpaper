@@ -419,6 +419,26 @@ Résultat sur les deux APK signés, Mac ouvert : 14 tests sur 14 pour la classiq
 
 **Stratégie de test.** Charles trouve longues les 20 minutes de tests, qui couvraient deux éditions dont une non publiée. Il demande un document dédié, tenu à jour, et plusieurs stratégies comparées : [TESTS.md](TESTS.md). Ce contenu est retiré d’ARCHITECTURE.md et d’AGENTS.md. Le choix de la stratégie reste ouvert.
 
+## 1er et 2 janvier 2027 — Règle de test adoptée et émulateur sur GitHub
+
+**Décisions de Charles.** Tests choisis selon l’évènement, comme décrit dans [TESTS.md](TESTS.md#règle-en-vigueur). GitHub deviendrait le choix par défaut s’il était plus rapide que le Mac ; sinon, il sert pour les releases et à la demande.
+
+**Essais, APK V1.5.1 (77), émulateur Android 17 AOSP x86_64, branche `essai/emulateur-github`.**
+
+| Exécution | Organisation | Résultat |
+| --- | --- | --- |
+| [53209824765](https://github.com/Selrak/LiturgicalWallpaper/actions/runs/53209824765) | 1 suite complète, 3 lots | Complète réussie en 12 min 51 ; un échec dans chacun des 3 lots |
+| [53211811607](https://github.com/Selrak/LiturgicalWallpaper/actions/runs/53211811607) | 2 suites complètes, 2 lots | 14 et 13 tests sur 15 ; les 2 lots réussis en 9 min 39 |
+| [53214202844](https://github.com/Selrak/LiturgicalWallpaper/actions/runs/53214202844) | 3 passages en 2 lots | 5 lots sur 6, 10 min 44 |
+| [53215804245](https://github.com/Selrak/LiturgicalWallpaper/actions/runs/53215804245) | 3 passages en 2 lots | 6 lots sur 6, 10 min 27 |
+| [53217138624](https://github.com/Selrak/LiturgicalWallpaper/actions/runs/53217138624) | Workflow commun, APK signé | 2 lots et mise à jour depuis la V1.4.0 réussis, 10 min 58, aucune release créée |
+
+**Causes établies, toutes dans les tests.** Application rouverte pendant qu’Android retirait son ancienne tâche ; demande de fermeture, appui long et choix d’un fichier envoyés une seule fois et ignorés ; test de sauvegarde dépendant d’un autre test. Corrigées et rejouées sur le Mac par zone.
+
+**Non établi.** Au premier essai, Android a fermé l’application, sans réponse depuis 5 secondes à l’ouverture des réglages d’accessibilité. Une fin d’essai a aussi dépassé son délai. Lenteur de la machine supposée. Les délais ont été allongés ensuite ; aucun des deux n’est réapparu.
+
+**Conclusion.** Environ 9 min sur le Mac : il reste le choix par défaut. Non fait : enchaînement jusqu’au brouillon.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

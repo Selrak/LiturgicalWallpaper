@@ -18,7 +18,7 @@ L'ancienne spécification et l'ancienne feuille de route sont conservées à l'i
 | Verrouillage | Vérifier l'intitulé incrusté et sa position/calibration sur différentes dispositions et d'autres téléphones ; ne pas promettre un widget LockStar généralisé. |
 | Fin de l’essai d’une minute | Sur S25, vérifier le retour quand Android a fermé l’application et que le téléphone reste inactif. Sur émulateur Android 17, la tâche échue peut attendre la prochaine activité du téléphone. Une alarme Android dédiée est une piste si la gêne est réelle. |
 | Tests sur émulateur | Vérifier l’enchaînement complet d’`install-local.sh` (compilation, émulateur, téléphone) à la prochaine livraison. |
-| Émulateur sur GitHub | Essayer, mesurer le temps total et la stabilité, puis appliquer le critère de [TESTS.md](TESTS.md#règle-en-vigueur) : par défaut s’il est plus rapide que le Mac, sinon à la demande et pour les releases. |
+| Émulateur sur GitHub | Vérifier l’enchaînement jusqu’au brouillon à la prochaine release. Surveiller l’arrêt de l’application vu une fois à l’ouverture des réglages d’accessibilité ([TESTS.md](TESTS.md#mesures-de-f-1er-janvier-2027)). |
 | Recette ADB | Maintenir et renforcer les scripts non destructifs (dépôt de tests), timeouts/reconnexion, reprise sûre sur débogage Wi-Fi, distinctions publication/rendu visuel. Le protocole et résultats antérieurs sont dans le journal ; questions d'usage réelles seulement après installation d'un APK signé. |
 | Audit liturgique | Obtenir propre diocésain et ordo, vérifier report de Geneviève, décret Louise, Newman à Paris, cas nouveaux et PR #1274. |
 

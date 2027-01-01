@@ -20,6 +20,7 @@ Chaque correction reçoit un test de non-régression proportionné. Compléter [
 - `bash test-emulator.sh --zone NOM [APK]` : socle et zone modifiée. Zones : `socle` (seul), `essai`, `rotation`, `sauvegarde`, `widgets`, `mesure`. L’option se répète. Mesuré pour `mesure` : 1 min 30.
 - `bash test-emulator.sh --upgrade ANCIEN.apk NOUVEAU.apk…` : mises à jour successives.
 - `bash install-local.sh [--zone NOM]…` : compile, signe, teste sur émulateur, puis installe sur le téléphone. Sans zone, toute la suite. `--zone sauvegarde` rejoue aussi la mise à jour depuis l’APK présent sur le téléphone.
+- Sur GitHub : workflow « Android prototype », case « Lancer toute la suite sur l’émulateur », ou `gh workflow run android.yml --ref BRANCHE -f emulator=true`. Le code doit être poussé. Trois machines en parallèle, dont une pour la mise à jour depuis la dernière version publique.
 - [emulator-zones.test.cjs](android/emulator-zones.test.cjs) refuse un test émulateur qui n’appartient à aucune zone.
 
 ## Émulateur : contenu et durée
@@ -57,9 +58,9 @@ Adoptée par Charles le 1er janvier 2027. Plus le public est large, plus la vér
 | --- | --- | --- | --- |
 | Commit de code | Personne | Tous les tests JavaScript, et les tests Java, Python ou Romcal de la zone modifiée. Pas d’émulateur | Quelques secondes |
 | Commit de documentation | Personne | Aucun | Aucune |
-| Push sur `main` | Personne : aucun APK n’est distribué | Rien de plus. Avec F, suite complète sur GitHub à la demande, par exemple après un gros changement | Aucune |
+| Push sur `main` | Personne : aucun APK n’est distribué | Rien de plus. Suite complète sur GitHub à la demande, par exemple après un gros changement | Aucune |
 | Installation sur le S25 de Charles | Charles et ses vrais albums | Compilation complète, socle, tests de la zone modifiée. Si le stockage, la sauvegarde ou le format des données change : toujours y ajouter sauvegarde et mise à jour depuis la version installée | 1 à 4 min après la compilation |
-| Release publique | Tous les utilisateurs | Toute la suite sur l’APK du brouillon lui-même, mise à jour depuis la dernière version publique, puis essai des nouveautés sur le S25 | 8 à 9 min, ou une quinzaine de minutes estimées sur GitHub avec F, Mac libre |
+| Release publique | Tous les utilisateurs | Toute la suite sur l’APK du brouillon lui-même, mise à jour depuis la dernière version publique, puis essai des nouveautés sur le S25 | Une dizaine de minutes sur GitHub, Mac libre |
 
 Dans tous les cas :
 
@@ -69,11 +70,11 @@ Dans tous les cas :
 
 C’est la stratégie D, rattachée aux évènements.
 
-**Mac ou GitHub.** Critère fixé par Charles : si l’émulateur sur GitHub donne son résultat plus vite que le Mac, compilation et démarrage compris, il devient le choix par défaut, ce qui permet aussi de fermer le Mac. Sinon il sert à la demande et pour les releases, dont la suite complète est longue de toute façon. Aucun lancement automatique à chaque push.
+**Mac ou GitHub.** Critère fixé par Charles : GitHub devient le choix par défaut s’il donne son résultat plus vite que le Mac, compilation et démarrage compris. Mesuré, il ne l’est pas. Le Mac reste donc le choix par défaut. GitHub sert pour les releases, où le brouillon n’est créé que si la suite réussit sur l’APK signé, et à la demande, par exemple pour fermer le Mac. Aucun lancement automatique à chaque push.
 
 ## Stratégies comparées
 
-D est retenue, avec F à l’essai.
+D est retenue, avec F pour les releases et à la demande.
 
 | Stratégie | Temps d’attente | Avantages | Inconvénients |
 | --- | --- | --- | --- |
@@ -82,14 +83,21 @@ D est retenue, avec F à l’essai.
 | **C. Socle, puis tout avant publication.** Le socle regroupe les huit tests courts : version, calendrier, partage, fonds, fond personnel, tâche du jour, notification, plantage | Environ 1 min, puis 8 min par publication | Simple et prévisible | Un défaut d’une fonction longue se découvre tard, juste avant de publier |
 | **D. Socle et zone modifiée, puis tout avant publication.** Combine B et C | 1 à 4 min, puis 8 min par publication | Rapide au quotidien, filet complet avant le public | Deux niveaux à connaître. Demande un petit ajout au script pour choisir les tests |
 | **E. Suite complète automatique**, chaque nuit ou après une série de changements | Aucun | Ne fait attendre personne | Le Mac doit rester ouvert et branché. Le défaut est connu le lendemain |
-| **F. Émulateur sur GitHub** | Aucun sur le Mac | Mac libre et même fermé, environnement neuf, tests répartis sur plusieurs machines en parallèle | Possible d’après les sources, pas encore essayé (voir ci-dessous). Workflow de plus à maintenir |
+| **F. Émulateur sur GitHub** | Aucun sur le Mac | Mac libre et même fermé, environnement neuf, tests répartis sur plusieurs machines en parallèle | Un peu plus lent que le Mac (voir ci-dessous). Workflow de plus à maintenir |
 
-### Faisabilité de F, vérifiée sur sources le 1er janvier 2027
+### Mesures de F, 1er janvier 2027
 
-- L’image Android 17 (API 37.0) AOSP utilisée sur le Mac existe aussi en x86_64 dans le [dépôt officiel de Google](https://dl.google.com/android/repository/sys-img/android/sys-img2-3.xml). L’APK n’a aucune bibliothèque native : il n’y a rien à adapter pour ce processeur.
-- Les machines Linux de GitHub acceptent [l’accélération matérielle de l’émulateur](https://github.blog/changelog/2024-04-02-github-actions-hardware-accelerated-android-virtualization-now-available/), après une étape de configuration.
-- Pour un dépôt public comme celui-ci, elles ont [4 processeurs et 16 Go de mémoire, gratuitement et sans quota de minutes](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). L’émulateur du Mac utilise 4 cœurs et 3 Go.
-- Reste à prouver par un essai : durée réelle, stabilité de la pose des widgets et lecture des couleurs avec un affichage calculé par logiciel. Adapter aussi `test-emulator.sh`, qui attend un émulateur déjà créé.
+Temps du lancement au résultat, compilation comprise, sur les machines gratuites de GitHub :
+
+| Organisation | Durée |
+| --- | --- |
+| Suite complète sur une machine | 12 min 51 à 15 min 13 |
+| Suite répartie sur deux machines | 9 min 30 à 10 min 45 |
+| Sur le Mac, pour comparer | environ 9 min |
+
+- Chaque machine passe environ 1 min à installer l’émulateur. Les tests y sont plus lents que sur le Mac, car l’affichage est calculé sans carte graphique. `LW_PATIENCE` allonge les délais d’attente sans changer ce qui est vérifié.
+- **Stabilité.** Les premiers passages ont échoué sur des gestes envoyés une seule fois, qu’Android ignorait : appui long, fermeture de l’application, choix d’un fichier. Les tests les répètent jusqu’à leur effet. Ensuite, trois passages répartis sur trois ont réussi.
+- **À surveiller.** Lors du tout premier essai, Android a fermé l’application, sans réponse depuis 5 secondes à l’ouverture des réglages d’accessibilité. Cause non établie, non revu depuis.
 - Les journaux d’un dépôt public sont publics. Les tests n’utilisent que des images fabriquées.
 
 **Accélérations possibles, non mesurées.** Fusionner les deux fins d’essai en gardant celle où Android a fermé l’application : environ 70 s de moins. Répartir la suite sur deux émulateurs : peut-être deux fois moins de temps, avec une charge plus forte pour le Mac.
@@ -116,7 +124,7 @@ Le découpage en petits modèles purs est volontaire : la logique fragile doit �
 | [upgrade.test.mjs](android/test-tools/upgrade.test.mjs) | Installations successives d’APK signés sur émulateur : albums, cadrages, repères, préférences, notification et octets des images inchangés, service d’accessibilité absent de la seule édition classique. |
 | [emulator.test.mjs](android/test-tools/emulator.test.mjs) | APK réel sur émulateur Android 17 AOSP : version affichée, calendrier dans la WebView, import partagé et album lié, pixels affichés à l’accueil et au verrouillage, retour aux fonds personnels, essai et arrêt, fin d’essai application à l’accueil, puis par JobScheduler processus fermé, tâche du jour, publication de la notification, rotation horaire à l’échéance sur les deux écrans, export puis restauration après effacement des données par le sélecteur d’Android, widgets disque et bandeau posés depuis le lanceur et mis à jour au changement de date, refus du service d’accessibilité après une installation marquée comme téléchargée, puis déblocage guidé jusqu’à l’activation, absence de plantage. L’horloge de l’émulateur est fixée à 10 h 20 et rétablie à la fin. Ne couvre ni One UI, ni les widgets de verrouillage Samsung, ni la mesure des repères, ni la veille prolongée, ni les gestes. |
 
-[test-emulator.sh](test-emulator.sh) lance ces deux suites (`--upgrade` pour la première), qui partagent [emulator-app.mjs](android/test-tools/emulator-app.mjs), hors de `build-android.sh` et de la CI ; [install-local.sh](install-local.sh) exige la seconde entre signature et installation. Elles pilotent l’interface par le protocole d’inspection de la WebView (APK débogable) et contrôlent les effets côté Android. Elles refusent tout appareil qui n’est pas un émulateur. Les références personnelles sont fournies avant l’accès aux fichiers, pour un point de départ indépendant du fond déjà présent. Une écriture de fond peut changer la palette système et recréer l’activité : le test se reconnecte à la nouvelle WebView.
+[test-emulator.sh](test-emulator.sh) lance ces deux suites (`--upgrade` pour la première), qui partagent [emulator-app.mjs](android/test-tools/emulator-app.mjs), hors de `build-android.sh` ; le workflow Android les lance avant une release et à la demande ; [install-local.sh](install-local.sh) exige la seconde entre signature et installation. Elles pilotent l’interface par le protocole d’inspection de la WebView (APK débogable) et contrôlent les effets côté Android. Elles refusent tout appareil qui n’est pas un émulateur. Les références personnelles sont fournies avant l’accès aux fichiers, pour un point de départ indépendant du fond déjà présent. Une écriture de fond peut changer la palette système et recréer l’activité : le test se reconnecte à la nouvelle WebView.
 
 `build-android.sh` rassemble contrôles de syntaxe, tests Node, Python 3 (bibliothèque standard) et JVM, build Romcal (transformateur + Jest), tests du bundle, compilation Android et lint. Le même pipeline est utilisé localement et à distance ; la signature stable est une étape contrôlée distincte. La branche `main` n'entraîne pas automatiquement une compilation Android ; `compil_auto` est la branche de déploiement de la compilation à la demande (voir README).
 
