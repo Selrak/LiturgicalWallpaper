@@ -7,6 +7,10 @@ on:
         description: Préparer le brouillon GitHub de la version sur main
         type: boolean
         default: false
+      emulator:
+        description: Lancer toute la suite sur l’émulateur
+        type: boolean
+        default: false
   push:
     branches: [compil_auto]
 permissions:
@@ -88,10 +92,70 @@ jobs:
         with:
           name: ${{ env.APK_NAME }}-stable
           path: signed/${{ env.APK_NAME }}.apk
+  emulator:
+    # Always before a release, otherwise on demand. See TESTS.md.
+    name: Émulateur (${{ matrix.lot }})
+    if: ${{ inputs.prepare_release || inputs.emulator }}
+    needs: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {id: essai-mesure, lot: essai et mesure, args: '--zone essai --zone mesure'}
+          - {id: rotation-sauvegarde-widgets, lot: 'rotation, sauvegarde et widgets', args: '--zone rotation --zone sauvegarde --zone widgets'}
+          - {id: mise-a-jour, lot: mise à jour depuis la version publique, args: '--upgrade previous/app.apk'}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: "platform-tools build-tools;36.0.0 emulator system-images;android-37.0;default;x86_64"
+      - name: Enable hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Create the same device as on the Mac
+        run: |
+          echo no | avdmanager create avd -n s25_android17 -k 'system-images;android-37.0;default;x86_64'
+          config=$(find ~ -path '*s25_android17.avd/config.ini' 2>/dev/null | head -1)
+          for line in hw.lcd.width=1080 hw.lcd.height=2340 hw.lcd.density=480 hw.cpu.ncore=4 hw.ramSize=3072 \
+            hw.keyboard=yes hw.mainKeys=no hw.battery=yes disk.dataPartition.size=6G; do
+            sed -i "/^${line%%=*} *=/d" "$config"; echo "$line" >> "$config"
+          done
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-stable'
+          merge-multiple: true
+          path: signed
+      - name: Fetch the latest public version
+        if: matrix.id == 'mise-a-jour'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p previous
+          gh release download --pattern '*.apk' --output previous/app.apk
+      - name: Run the suite on the signed APK
+        env:
+          LW_BOOT_SECONDS: 300
+          LW_PATIENCE: 3
+        run: bash test-emulator.sh ${{ matrix.args }} signed/*.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-${{ matrix.id }}
+          path: work/emulator
+          retention-days: 7
   drafts:
     name: Préparer la release GitHub
     if: github.event_name == 'workflow_dispatch' && inputs.prepare_release && github.ref == 'refs/heads/main'
-    needs: sign
+    needs: [sign, emulator]
     runs-on: ubuntu-latest
     permissions:
       contents: write
