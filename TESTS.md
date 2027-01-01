@@ -72,9 +72,9 @@ Plus le public est large, plus la vérification est complète.
 | --- | --- | --- | --- |
 | Commit de code | Personne | Tous les tests JavaScript, et les tests Java, Python ou Romcal de la zone modifiée. Pas d’émulateur | Quelques secondes |
 | Commit de documentation | Personne | Aucun | Aucune |
-| Push sur `main` | Personne : aucun APK n’est distribué | Rien de plus en local. Suite complète sur GitHub si F est retenue | Aucune |
+| Push sur `main` | Personne : aucun APK n’est distribué | Rien de plus. Avec F, suite complète sur GitHub à la demande, par exemple après un gros changement | Aucune |
 | Installation sur le S25 de Charles | Charles et ses vrais albums | Compilation complète, socle, tests de la zone modifiée. Si le stockage, la sauvegarde ou le format des données change : toujours y ajouter sauvegarde et mise à jour depuis la version installée | 1 à 4 min après la compilation |
-| Release publique | Tous les utilisateurs | Toute la suite sur l’APK du brouillon lui-même, mise à jour depuis la dernière version publique, puis essai des nouveautés sur le S25 | 8 à 9 min, ou aucune sur le Mac avec F |
+| Release publique | Tous les utilisateurs | Toute la suite sur l’APK du brouillon lui-même, mise à jour depuis la dernière version publique, puis essai des nouveautés sur le S25 | 8 à 9 min, ou une quinzaine de minutes estimées sur GitHub avec F, Mac libre |
 
 Dans tous les cas :
 
@@ -82,7 +82,7 @@ Dans tous les cas :
 - Après un échec, chercher la cause et rejouer ce test seul. Ne pas relancer toute la suite pour une correction qui ne touche que le test.
 - L’édition classique est compilée et vérifiée seulement. Suite complète si on décide de la publier.
 
-C’est la stratégie D, rattachée aux évènements. F peut s’y ajouter pour le push et la release.
+C’est la stratégie D, rattachée aux évènements. F peut s’y ajouter pour la release et à la demande, sans lancement automatique à chaque push.
 
 ### Faisabilité de F, vérifiée sur sources le 1er janvier 2027
 
