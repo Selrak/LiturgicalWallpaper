@@ -125,8 +125,9 @@ async function today(){
 }
 
 const GREEN=[30,140,60];
-// The shared album of the day, with a second image and an hourly rotation.
+// The shared album of the day, shown on both screens, with a second image and an hourly rotation.
 async function hourlyAlbum(){
+ for(const id of ['useHome','useLock'])if(!await evaluate(`$('${id}').checked`)){await click(id);await settle();}
  const count=()=>evaluate("M.album(state,'lock',slotKey()).photos.length");
  if(await count()<2)await importColour(GREEN);
  await evaluate("albumCommit(M.configure(state,'lock',slotKey(),{mode:'hours',hours:1,order:'sequential'}))");await settle();
@@ -134,7 +135,6 @@ async function hourlyAlbum(){
 test('un album tourne à l’heure prévue, application en arrière-plan',async()=>{
  const green=shows(GREEN,GREEN);
  await today();await hourlyAlbum();
- for(const id of ['useHome','useLock'])if(!await evaluate(`$('${id}').checked`)){await click(id);await settle();}
  await bothScreens('première image',chart);
  // The clock change recomputes the current hour, then schedules the next one.
  setClock('1059.35');await sleep(8000);
@@ -158,7 +158,10 @@ test('une sauvegarde restaure tout après effacement de l’application',async()
  const file=shell('ls /sdcard/Download/').split('\n').find(n=>n.startsWith('fond-liturgique-'));
  assert.ok(file);
  // Same as a new phone: nothing of the application remains.
- shell(`pm clear ${pkg}`);await prepare();
+ shell(`pm clear ${pkg}`);
+ // Android also removes the old task, and would kill an application reopened too early.
+ await until('ancienne tâche retirée',()=>!shell('dumpsys activity activities').includes(`A=${shell(`pm list packages -U ${pkg}`).split('uid:')[1]}:${pkg}`));await sleep(1500);
+ await prepare();
  assert.deepEqual(await evaluate('Object.keys(state.associations)'),[]);
  await click('preferences');await click('backupRestore');
  await until('confirmation',()=>evaluate("$('choice').open"));

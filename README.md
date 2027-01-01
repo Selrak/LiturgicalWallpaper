@@ -73,7 +73,7 @@ Pour vérifier que des mises à jour successives conservent les données, donner
 
     bash test-emulator.sh --upgrade ancien.apk nouveau.apk
 
-Sans argument, le script prend l’APK le plus récent de `out/`. Il réutilise l’émulateur s’il tourne, sinon il le démarre et l’arrête à la fin (`--window` pour afficher celui qu’il démarre). Compter environ deux minutes, dont une d’attente réelle pour la fin de l’essai. L’application est réinstallée sur l’émulateur, donc ses données y sont effacées ; le téléphone n’est jamais touché. Journal et capture finale vont dans `work/emulator/`. Le Mac doit rester ouvert : en veille, l’émulateur se fige.
+Sans argument, le script prend l’APK le plus récent de `out/`. Il réutilise l’émulateur s’il tourne, sinon il le démarre et l’arrête à la fin (`--window` pour afficher celui qu’il démarre). Durées et choix des tests par zone (`--zone`) : [TESTS.md](TESTS.md). L’application est réinstallée sur l’émulateur, donc ses données y sont effacées ; le téléphone n’est jamais touché. Journal et capture finale vont dans `work/emulator/`. Le Mac doit rester ouvert : en veille, l’émulateur se fige.
 
 Installation, une fois par ordinateur (environ 1,3 Go à télécharger), avec le SDK dans `~/Library/Android/sdk` :
 
