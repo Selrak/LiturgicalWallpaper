@@ -39,10 +39,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {lot: complet, zones: ''}
-          - {lot: socle et essai, zones: '--zone essai'}
-          - {lot: socle rotation sauvegarde, zones: '--zone rotation --zone sauvegarde'}
-          - {lot: socle widgets mesure, zones: '--zone widgets --zone mesure'}
+          - {lot: complet 1, zones: ''}
+          - {lot: complet 2, zones: ''}
+          - {lot: essai et mesure, zones: '--zone essai --zone mesure'}
+          - {lot: rotation sauvegarde widgets, zones: '--zone rotation --zone sauvegarde --zone widgets'}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
@@ -72,6 +72,7 @@ jobs:
       - name: Run the suite
         env:
           LW_BOOT_SECONDS: 300
+          LW_PATIENCE: 3
         run: bash test-emulator.sh ${{ matrix.zones }} input/internal-build.apk
       - uses: actions/upload-artifact@v4
         if: always()
