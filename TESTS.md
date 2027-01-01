@@ -16,9 +16,11 @@ Chaque correction reçoit un test de non-régression proportionné. Compléter [
 
 ## Commandes
 
-- `bash test-emulator.sh [APK]` : suite émulateur. Sans argument, l’APK le plus récent de `out/`.
+- `bash test-emulator.sh [APK]` : toute la suite émulateur. Sans argument, l’APK le plus récent de `out/`.
+- `bash test-emulator.sh --zone NOM [APK]` : socle et zone modifiée. Zones : `socle` (seul), `essai`, `rotation`, `sauvegarde`, `widgets`, `mesure`. L’option se répète. Mesuré pour `mesure` : 1 min 30.
 - `bash test-emulator.sh --upgrade ANCIEN.apk NOUVEAU.apk…` : mises à jour successives.
-- `bash install-local.sh` : compile, signe, lance la suite émulateur, puis installe sur le téléphone.
+- `bash install-local.sh [--zone NOM]…` : compile, signe, teste sur émulateur, puis installe sur le téléphone. Sans zone, toute la suite. `--zone sauvegarde` rejoue aussi la mise à jour depuis l’APK présent sur le téléphone.
+- [emulator-zones.test.cjs](android/emulator-zones.test.cjs) refuse un test émulateur qui n’appartient à aucune zone.
 
 ## Émulateur : contenu et durée
 
@@ -49,26 +51,9 @@ Ce que l’émulateur a déjà trouvé : la perte des albums à la restauration 
 
 ## Règle en vigueur
 
-- À chaque modification : tests rapides concernés. À chaque compilation : tous les tests rapides.
-- Avant toute installation sur le S25 : la suite émulateur complète, lancée par [install-local.sh](install-local.sh).
-- Aucune règle écrite ne distingue une petite modification d’une version à publier.
+Adoptée par Charles le 1er janvier 2027. Plus le public est large, plus la vérification est complète.
 
-## Stratégies proposées — décision de Charles attendue
-
-| Stratégie | Temps d’attente | Avantages | Inconvénients |
-| --- | --- | --- | --- |
-| **A. Tout, à chaque APK.** Règle actuelle | 7 min 30, et 15 min avec la classique | Aucun tri à faire, aucun oubli possible | Long pour un petit changement. Plus de tests fragiles rejoués pour rien |
-| **B. Ciblée.** Seulement les tests de la zone modifiée, d’après le tableau ci-dessus | 30 s à 3 min | Rapide et proportionnée | Un effet de bord dans une autre zone peut passer. Le tableau doit rester juste |
-| **C. Socle, puis tout avant publication.** Le socle regroupe les huit tests courts : version, calendrier, partage, fonds, fond personnel, tâche du jour, notification, plantage | Environ 1 min, puis 8 min par publication | Simple et prévisible | Un défaut d’une fonction longue se découvre tard, juste avant de publier |
-| **D. Socle et zone modifiée, puis tout avant publication.** Combine B et C | 1 à 4 min, puis 8 min par publication | Rapide au quotidien, filet complet avant le public | Deux niveaux à connaître. Demande un petit ajout au script pour choisir les tests |
-| **E. Suite complète automatique**, chaque nuit ou après une série de changements | Aucun | Ne fait attendre personne | Le Mac doit rester ouvert et branché. Le défaut est connu le lendemain |
-| **F. Émulateur sur GitHub** | Aucun sur le Mac | Mac libre et même fermé, environnement neuf, tests répartis sur plusieurs machines en parallèle | Possible d’après les sources, pas encore essayé (voir ci-dessous). Workflow de plus à maintenir |
-
-### Proposition par évènement
-
-Plus le public est large, plus la vérification est complète.
-
-| Évènement | Qui est exposé | Tests proposés | Attente |
+| Évènement | Qui est exposé | Tests | Attente |
 | --- | --- | --- | --- |
 | Commit de code | Personne | Tous les tests JavaScript, et les tests Java, Python ou Romcal de la zone modifiée. Pas d’émulateur | Quelques secondes |
 | Commit de documentation | Personne | Aucun | Aucune |
@@ -82,7 +67,22 @@ Dans tous les cas :
 - Après un échec, chercher la cause et rejouer ce test seul. Ne pas relancer toute la suite pour une correction qui ne touche que le test.
 - L’édition classique est compilée et vérifiée seulement. Suite complète si on décide de la publier.
 
-C’est la stratégie D, rattachée aux évènements. F peut s’y ajouter pour la release et à la demande, sans lancement automatique à chaque push.
+C’est la stratégie D, rattachée aux évènements.
+
+**Mac ou GitHub.** Critère fixé par Charles : si l’émulateur sur GitHub donne son résultat plus vite que le Mac, compilation et démarrage compris, il devient le choix par défaut, ce qui permet aussi de fermer le Mac. Sinon il sert à la demande et pour les releases, dont la suite complète est longue de toute façon. Aucun lancement automatique à chaque push.
+
+## Stratégies comparées
+
+D est retenue, avec F à l’essai.
+
+| Stratégie | Temps d’attente | Avantages | Inconvénients |
+| --- | --- | --- | --- |
+| **A. Tout, à chaque APK.** Règle précédente | 7 min 30, et 15 min avec la classique | Aucun tri à faire, aucun oubli possible | Long pour un petit changement. Plus de tests fragiles rejoués pour rien |
+| **B. Ciblée.** Seulement les tests de la zone modifiée, d’après le tableau ci-dessus | 30 s à 3 min | Rapide et proportionnée | Un effet de bord dans une autre zone peut passer. Le tableau doit rester juste |
+| **C. Socle, puis tout avant publication.** Le socle regroupe les huit tests courts : version, calendrier, partage, fonds, fond personnel, tâche du jour, notification, plantage | Environ 1 min, puis 8 min par publication | Simple et prévisible | Un défaut d’une fonction longue se découvre tard, juste avant de publier |
+| **D. Socle et zone modifiée, puis tout avant publication.** Combine B et C | 1 à 4 min, puis 8 min par publication | Rapide au quotidien, filet complet avant le public | Deux niveaux à connaître. Demande un petit ajout au script pour choisir les tests |
+| **E. Suite complète automatique**, chaque nuit ou après une série de changements | Aucun | Ne fait attendre personne | Le Mac doit rester ouvert et branché. Le défaut est connu le lendemain |
+| **F. Émulateur sur GitHub** | Aucun sur le Mac | Mac libre et même fermé, environnement neuf, tests répartis sur plusieurs machines en parallèle | Possible d’après les sources, pas encore essayé (voir ci-dessous). Workflow de plus à maintenir |
 
 ### Faisabilité de F, vérifiée sur sources le 1er janvier 2027
 
