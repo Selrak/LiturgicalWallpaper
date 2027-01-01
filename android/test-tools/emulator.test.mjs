@@ -167,6 +167,11 @@ test('une sauvegarde restaure tout après effacement de l’application',async()
  await until('confirmation',()=>evaluate("$('choice').open"));
  await evaluate("[...$('choice').querySelectorAll('button')].find(b=>b.textContent==='Choisir la sauvegarde').click()");
  await tap('fichier de sauvegarde',n=>n.text===file);
+ // The Android picker can lose a touch while its list settles: touch again as long as it stays open.
+ await until('sélecteur refermé',async()=>{
+  await sleep(1500);const n=nodes().find(n=>n.text===file);if(!n)return true;
+  shell(`input tap ${Math.round((n.x+n.right)/2)} ${Math.round((n.y+n.bottom)/2)}`);return false;
+ });
  await until('bibliothèque restaurée',()=>evaluate('ready&&Object.keys(state.associations).length>0'));
  await settle();
  assert.deepEqual(await all(),reference);
