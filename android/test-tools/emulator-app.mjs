@@ -17,8 +17,10 @@ const shell=command=>adb('shell',command).replaceAll('\r','').trim();
 const sleep=ms=>new Promise(done=>setTimeout(done,ms));
 // The emulator freezes while the Mac sleeps: waits use its own clock.
 const uptime=()=>Number(shell('cat /proc/uptime').split(' ')[0])*1000;
+// A hosted machine draws in software: LW_PATIENCE lengthens every limit without changing what is checked.
+const patience=Number(process.env.LW_PATIENCE)||1;
 async function until(what,probe,seconds=20){
- const end=uptime()+seconds*1000;let last;
+ const end=uptime()+seconds*1000*patience;let last;
  do{
   try{last=await probe();if(last)return last;}catch(e){last=e.message;}
   await sleep(200);
