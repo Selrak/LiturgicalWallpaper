@@ -39,10 +39,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {lot: complet 1, zones: ''}
-          - {lot: complet 2, zones: ''}
-          - {lot: essai et mesure, zones: '--zone essai --zone mesure'}
-          - {lot: rotation sauvegarde widgets, zones: '--zone rotation --zone sauvegarde --zone widgets'}
+          - {lot: essai et mesure passage 1, zones: '--zone essai --zone mesure'}
+          - {lot: rotation sauvegarde widgets passage 1, zones: '--zone rotation --zone sauvegarde --zone widgets'}
+          - {lot: essai et mesure passage 2, zones: '--zone essai --zone mesure'}
+          - {lot: rotation sauvegarde widgets passage 2, zones: '--zone rotation --zone sauvegarde --zone widgets'}
+          - {lot: essai et mesure passage 3, zones: '--zone essai --zone mesure'}
+          - {lot: rotation sauvegarde widgets passage 3, zones: '--zone rotation --zone sauvegarde --zone widgets'}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
