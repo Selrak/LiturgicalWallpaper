@@ -2,6 +2,7 @@
 // Run through test-emulator.sh. LW_APK and ANDROID_SERIAL are required.
 import {test,before,after} from 'node:test';
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import {shell,sleep,uptime,until,evaluate,click,open,idle,settle,wallpapers,automation,crashes,pixel,near,
  importChart,importColour,start,prepare,setClock,tap,nodes,userData,changeSettings,stop,evidence} from './emulator-app.mjs';
 
@@ -170,21 +171,31 @@ test('une sauvegarde restaure tout après effacement de l’application',async()
 });
 
 // Places a widget from the launcher's own catalogue (Launcher3, English emulator).
-async function placeWidget(name){
+async function placeWidget(name,expected){
+ const add=n=>n.text.startsWith('Add')&&n.text.includes(name),middle=n=>`${Math.round((n.x+n.right)/2)} ${Math.round((n.y+n.bottom)/2)}`;
  goHome();await sleep(1000);
  shell('input swipe 540 1100 540 1100 1200');
  await tap('menu de l’accueil',n=>n.text==='Widgets');
  await tap('catalogue',n=>n.text==='Browse'||n.text==='Browse widgets');
- // The application row opens below the fold.
- const row=await tap('application',n=>n.text==='Fond liturgique');await sleep(1000);
- shell(`input swipe 540 ${row.y} 540 700 600`);await sleep(1000);
- await tap(name,n=>n.text===name);
- await tap('ajout de '+name,n=>n.text.startsWith('Add')&&n.text.includes(name));
- await until(name+' posé',()=>nodes().some(n=>n.id===pkg+':id/widget_title'));
+ await tap('application',n=>n.text==='Fond liturgique');await sleep(1000);
+ // The catalogue's bottom bar covers the last entries: bring the widget clear of it first.
+ await until(name+' accessible',async()=>{
+  const n=nodes().find(n=>n.text===name);
+  if(n&&n.bottom<1800){shell('input tap '+middle(n));return true;}
+  shell('input swipe 540 1500 540 1000 600');await sleep(800);return false;
+ });
+ await until('ajout de '+name,()=>nodes().some(add));
+ // The button slides in: a touch during the animation is lost, so touch it until it is gone.
+ await until(name+' posé',async()=>{
+  const all=nodes(),button=all.find(add);
+  if(all.filter(n=>n.id===pkg+':id/widget_title').length===expected)return true;
+  if(button){shell('input tap '+middle(button));await sleep(1000);}
+  throw new Error(all.filter(n=>n.text).map(n=>n.text).join(' | ').slice(0,300));
+ });
 }
 test('les widgets de l’accueil suivent la célébration',async()=>{
  await today();
- await placeWidget('Liturgie · disque (accueil)');await placeWidget('Liturgie · bandeau (accueil)');
+ await placeWidget('Liturgie · disque (accueil)',1);await placeWidget('Liturgie · bandeau (accueil)',2);
  const colour=(n,x,y)=>pixel((n.x+(n.right-n.x)*x)/1080,(n.y+(n.bottom-n.y)*y)/2340);
  // The date change alone must update them, through the background job.
  for(const [day,title,matches] of [
@@ -201,6 +212,44 @@ test('les widgets de l’accueil suivent la célébration',async()=>{
    throw new Error(JSON.stringify([titles.map(n=>n.text),seen]));
   },30);
  }
+});
+
+// Real Android refusal for a downloaded APK, then the unlocking guided by the app.
+test('l’application guide le déblocage du service de mesure refusé par Android',async t=>{
+ const dialog=title=>until(title,()=>evaluate(`$('choice').open&&$('choiceTitle').textContent===${JSON.stringify(title)}`));
+ const answer=text=>evaluate(`[...$('choice').querySelectorAll('button')].find(b=>b.textContent===${JSON.stringify(text)}).click()`);
+ const service=n=>n.text==='Repères One UI',bound=()=>shell('settings get secure enabled_accessibility_services').includes(pkg);
+ // Settings open above the app: Back leads to the editor.
+ const comeBack=()=>until('retour dans l’application',async()=>{
+  if(shell('dumpsys activity activities | grep -m1 topResumedActivity').includes(pkg+'/'))return true;
+  shell('input keyevent KEYCODE_BACK');await sleep(700);return false;
+ });
+ if(!shell(`dumpsys package ${pkg}`).includes('GuideExperiment'))return t.skip('édition classique, sans service');
+ await resume();
+ if(!await evaluate("M.album(state,'home',slotKey())?.photos.length||0"))await importChart();
+ await evaluate("(()=>{const p=M.album(state,'home',slotKey()).photos[0];openEditor({screen:'home',slot:slotKey(),pid:p.pid},p);openGuides();})()");
+ await click('guideSuggest');await answer('Ouvrir les réglages');
+ await tap('service dans Accessibilité',service);
+ await until('refus d’Android',()=>nodes().some(n=>n.text==='App was denied access'));
+ await comeBack();await dialog('Android a refusé l’accès ?');
+ assert.equal(await evaluate("$('choiceFigure').hidden"),false);
+ evidence('deblocage.png',execFileSync('adb',['-s',process.env.ANDROID_SERIAL,'exec-out','screencap','-p'],{maxBuffer:64e6}));
+ await answer('Ouvrir la fiche de l’application');
+ await tap('menu ⋮',n=>n.text==='More options');
+ await tap('autorisation',n=>n.text==='Allow restricted settings');
+ await until('autorisation enregistrée',()=>shell(`appops get ${pkg} ACCESS_RESTRICTED_SETTINGS`).includes('allow'));
+ await comeBack();await dialog('Blocage levé ?');await answer('Ouvrir Accessibilité');
+ await tap('service débloqué',service);
+ await tap('interrupteur',n=>n.text.startsWith('Use ')||n.id.endsWith('/switchWidget'));
+ await tap('confirmation',n=>n.id==='android:id/accessibility_permission_enable_allow_button');
+ await until('service actif',bound);
+ await comeBack();await until('mesure proposée',()=>evaluate("OneUi.connected()&&$('guideSuggest').textContent==='Mesurer'"));
+ assert.equal(await evaluate("$('choice').open||OneUi.restricted()"),false);
+ shell('settings delete secure enabled_accessibility_services');
+ await until('service arrêté',()=>evaluate('!OneUi.connected()'));
+ // An accepted service that is merely off must not bring the help back.
+ assert.equal(await evaluate('OneUi.restricted()'),false);
+ await evaluate('closeGuides()');
 });
 
 test('aucun plantage de l’application',()=>assert.deepEqual(crashes(),[]));

@@ -11,8 +11,8 @@ version=$(sed -n "s/^ *versionName '\([^']*\)'.*/\1/p" "$root/android/app/build.
 code=$(sed -n 's/^ *versionCode \([0-9][0-9]*\).*/\1/p' "$root/android/app/build.gradle")
 [[ -n "$package" && -n "$version" && -n "$code" ]] || exit 1
 case "$edition" in
-  complete) version+=-complete ;;
-  standard) ;;
+  complete) ;;
+  standard) version+=-classique ;;
   *) exit 2 ;;
 esac
 badging=$("$aapt" dump badging "$apk")

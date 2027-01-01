@@ -20,6 +20,7 @@
 | --- | --- |
 | [SPEC.MD](SPEC.MD) | Fonctionnalités implémentées, règles, limites et état des validations. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture actuelle, choix et contrats techniques, carte des sources et couverture des tests. À maintenir avec le code et les tests. |
+| [TESTS.md](TESTS.md) | Couverture, coût et fréquence des tests, stratégies comparées. |
 | [ROADMAP.md](ROADMAP.md) | Travaux futurs, décisions non implémentées et recettes encore ouvertes. |
 | [CHANGELOG.md](CHANGELOG.md) | Historique des versions, changements essentiels. |
 | [JOURNAL.md](JOURNAL.md) | Décisions datées, tests, recherches et archives intégrales des documents historiques. |
@@ -28,13 +29,13 @@
 
 Version publique : [V1.4.0 (60)](https://github.com/Selrak/LiturgicalWallpaper/releases/tag/v1.4.0) · [Notes de version](RELEASE-NOTES-v1.4.0.md).
 
-## Éditions et mises à jour à partir de la V1.5.0
+## Édition publiée à partir de la V1.5.1
 
-Les deux APK publics d’une même livraison ont le même identifiant, le même code de version et la même clé de signature. Installer la variante choisie sur la version en place pour conserver les albums. L’édition **classique** est destinée aux installations sans service d’accessibilité. Elle contient les repères manuels et la détection sur capture. L’édition **complète** ajoute la mesure ponctuelle des repères. Si Android ou Play Protect en refuse l’installation ou l’activation, choisir l’édition classique. Une installation réussie par ADB ne prédit pas l’installation depuis un navigateur.
+Un seul APK est publié. Il contient le service d’accessibilité facultatif « Repères One UI », éteint par défaut. L’installer sur la version en place conserve les albums. Après un téléchargement, Android peut refuser l’activation du service jusqu’à l’autorisation des paramètres restreints : l’application guide ce déblocage. Une installation réussie par ADB ne prédit pas l’installation depuis un navigateur.
 
-Pour **Obtainium**, filtrer les noms des APK selon l’édition désirée afin de conserver le même choix lors des mises à jour. La complète se termine par `-complete.apk`. La classique se termine par le numéro de version suivi de `.apk`.
+L’édition **classique**, sans aucun service d’accessibilité, reste compilable avec `ORG_GRADLE_PROJECT_githubEdition=standard` et porte le suffixe `-classique`. Elle n’est pas publiée. Elle sert de secours si l’installation est bloquée sur un téléphone.
 
-Les compilations habituelles produisent l’édition complète. Jusqu’à la V1.4.15, les essais des repères utilisaient une application séparée, « Fond liturgique · Essai One UI », qui ne reçoit plus de mises à jour et peut être désinstallée.
+Jusqu’à la V1.4.15, les essais des repères utilisaient une application séparée, « Fond liturgique · Essai One UI », qui ne reçoit plus de mises à jour et peut être désinstallée.
 
 ## Développement
 
@@ -56,7 +57,7 @@ Depuis le Mac, avec le téléphone connecté via ADB (USB ou Wi-Fi) :
 
     bash install-local.sh
 
-Le script produit l’édition complète et met à jour l’application principale. Il lance les tests, compile, signe avec la clé stable et installe avec `adb install -r` sans désinstaller ni effacer les données. Les émulateurs connectés sont ignorés. Utiliser ANDROID_SERIAL si plusieurs téléphones sont visibles (`adb devices -l`). Après la signature, il teste l’APK sur l’émulateur ; un échec empêche l’installation sur le téléphone (`--no-emulator` pour s’en passer). Option `--no-install` pour produire l'APK signé sans l'installer. `--probe` vise la sonde de notification, si disponible dans le checkout correspondant.
+Le script produit l’édition publiée et met à jour l’application principale. Il lance les tests, compile, signe avec la clé stable et installe avec `adb install -r` sans désinstaller ni effacer les données. Les émulateurs connectés sont ignorés. Utiliser ANDROID_SERIAL si plusieurs téléphones sont visibles (`adb devices -l`). Après la signature, il teste l’APK sur l’émulateur ; un échec empêche l’installation sur le téléphone (`--no-emulator` pour s’en passer). Option `--no-install` pour produire l'APK signé sans l'installer. `--probe` vise la sonde de notification, si disponible dans le checkout correspondant.
 
 Pour une compilation/lint interne uniquement, sans livraison :
 
@@ -118,9 +119,9 @@ Pour mesurer une migration, exporter juste avant et après la mise à jour, sans
 
 ### Préparer une double release GitHub
 
-Après décision de livraison publique, ouvrir le workflow Android sur `main` et cocher `prepare_releases`. Le workflow commun prépare alors deux éditions sur le même commit. Le contrôle [verify-edition.sh](android/verify-edition.sh) vérifie le paquet et la présence ou l’absence du service dans le manifeste de l’APK avant la signature sur un runner isolé. Le job final crée les deux brouillons GitHub Releases sur `vX.Y.Z` pour la classique et `vX.Y.Z-complete` pour la complète. Les artefacts de CI ordinaires et ceux du Mac restent complets et isolés des installations publiques.
+Après décision de livraison publique, ouvrir le workflow Android sur `main` et cocher `prepare_release`. Le contrôle [verify-edition.sh](android/verify-edition.sh) vérifie l’APK et la présence du service avant la signature sur un runner isolé. Le job final crée le brouillon `vX.Y.Z` avec les notes de `RELEASE-NOTES-vX.Y.Z.md`, obligatoires.
 
-Comparer les deux signatures, contrôler une mise à jour croisée et compléter les notes. Vérifier la paire avant de publier manuellement, avec l’édition classique en dernière version pour le lien de téléchargement par défaut. Si un brouillon existe déjà, examiner les deux entrées avant de relancer.
+Télécharger l’APK du brouillon, vérifier sa signature et essayer une mise à jour avant de publier manuellement. Si un brouillon existe déjà pour cette version, l’examiner avant de relancer.
 
 ### Signature et livraison
 

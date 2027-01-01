@@ -18,6 +18,7 @@ L'ancienne spécification et l'ancienne feuille de route sont conservées à l'i
 | Verrouillage | Vérifier l'intitulé incrusté et sa position/calibration sur différentes dispositions et d'autres téléphones ; ne pas promettre un widget LockStar généralisé. |
 | Fin de l’essai d’une minute | Sur S25, vérifier le retour quand Android a fermé l’application et que le téléphone reste inactif. Sur émulateur Android 17, la tâche échue peut attendre la prochaine activité du téléphone. Une alarme Android dédiée est une piste si la gêne est réelle. |
 | Tests sur émulateur | Vérifier l’enchaînement complet d’`install-local.sh` (compilation, émulateur, téléphone) à la prochaine livraison. |
+| Stratégie de test | Choisir parmi les stratégies comparées dans [TESTS.md](TESTS.md#stratégies-proposées--décision-de-charles-attendue), puis adapter `install-local.sh` et `test-emulator.sh`. |
 | Recette ADB | Maintenir et renforcer les scripts non destructifs (dépôt de tests), timeouts/reconnexion, reprise sûre sur débogage Wi-Fi, distinctions publication/rendu visuel. Le protocole et résultats antérieurs sont dans le journal ; questions d'usage réelles seulement après installation d'un APK signé. |
 | Audit liturgique | Obtenir propre diocésain et ordo, vérifier report de Geneviève, décret Louise, Newman à Paris, cas nouveaux et PR #1274. |
 
@@ -72,7 +73,9 @@ Les points rognage non destructif, magnétisme géométrique et détection de fr
 
 **Guidage dans les réglages Samsung.** Vérifier si « Applications installées » est mise en évidence sur S25 et si le rappel du chemin est lisible. Chercher à guider également le choix de « Repères One UI » si Samsung propose cette possibilité. L’accès direct à la fiche est réservé sur le S25.
 
-**Accessibilité et diffusion.** Charles demande que l’utilisateur puisse garder son activation entre deux mesures. La lecture reste explicite. Une actualisation autonome aux affichages successifs est conditionnée à l’installabilité et reste différée. Les mises à jour de V1.4.0 vers les deux éditions V1.5.0, et de l’une à l’autre, conservent albums, repères et préférences sur émulateur. Avant publication, le vérifier aussi sur un téléphone. Relever séparément le résultat de l’installation hors ADB, l’accès au service et les avertissements de protection. Voir le [guide Play Protect](https://developers.google.com/android/play-protect/warning-dev-guidance). Garder une édition classique sans ce service.
+**Accessibilité et diffusion.** Charles demande que l’utilisateur puisse garder son activation entre deux mesures. La lecture reste explicite. Une actualisation autonome aux affichages successifs est conditionnée à l’installabilité et reste différée. Sur le S25, l’installation depuis le navigateur et le déblocage des paramètres restreints ont réussi. Garder l’édition classique compilable et la publier seulement si un blocage d’installation est signalé. Voir le [guide Play Protect](https://developers.google.com/android/play-protect/warning-dev-guidance).
+
+**Autres téléphones Android — à spécifier.** Charles demande des essais au-delà de Samsung et One UI. À définir : marques, versions d’Android, téléphones réels ou prêtés, services de test à distance. Points à couvrir : installation depuis le navigateur et avertissements Play Protect, chemin et libellé des paramètres restreints, mesure des repères sur d’autres lanceurs et écrans de verrouillage, application des fonds, notification, widgets, tâches en arrière-plan.
 
 **Portabilité à explorer.** Vérifier la résolution du lanceur par défaut et les rectangles sur un second lanceur. Évaluer séparément les variantes de l’interface de verrouillage. Si le système masque la zone de notifications, envisager de tracer sa hauteur une fois, puis d’en conserver les limites relatives aux repères voisins. Pour les écrans sans structure accessible, comparer deux captures de même disposition sur des fonds distincts afin d’isoler les éléments fixes. Conserver le tracé manuel.
 
@@ -223,7 +226,7 @@ Compléter la troisième contribution amont déjà prévue (« Impediments/trans
 
 - Widget LockStar sous l'horloge : A/B maintenus en test, pas de réintroduction généralisée sans décision ; l'intitulé incrusté est la solution actuelle.
 - Now Bar / notification promue : essai sans intérêt retenu, retiré ; aucun développement prévu.
-- [Repères de cadrage automatiques](#repères-de-cadrage-automatiques) : piste facultative détaillée dans la rubrique Cadrage. Le service optionnel est prévu dans l’édition complète. La classique conserve le tracé et les captures.
+- [Repères de cadrage automatiques](#repères-de-cadrage-automatiques) : piste facultative détaillée dans la rubrique Cadrage. Le service optionnel est intégré. L’édition classique de secours conserve le tracé et les captures.
 - Icône vraiment indépendante du lanceur et du thème global de One UI : objectif facultatif non atteint de façon universelle ; le compromis V0.12.8 est accepté, aucune nouvelle tentative automatique.
 - Fond post-Épiphanie : suggestion facultative non demandée. Antiennes Ô déjà traitées dans les intitulés, pas comme subdivision.
 - Diffusion et portabilité : vérifier les autres appareils et dimensions ; ne pas publier de release ni promettre une compatibilité non vérifiée.

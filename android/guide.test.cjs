@@ -172,6 +172,51 @@ test('return from accessibility settings keeps the action tappable until explici
  }
 });
 
+test('a refused service leads to the application page, then back to a new activation',async()=>{
+ const {ctx,window,$,tap,calls,listeners}=oneUiEditor('home');
+ const asked=[],answers=['page','settings'];
+ let active=false,restricted=true;
+ Object.assign(window.OneUi,{connected:()=>active,restricted:()=>restricted,openAppPage:()=>{calls.push(['page']);return true;}});
+ const timers=[];ctx.setTimeout=(fn,ms)=>{if(ms<5000)timers.push(fn);return 1;};
+ ctx.choose=async(title,text,options,cancel,figure)=>{asked.push([title,!!figure]);return answers.shift();};
+ const comeBack=async()=>{
+  ctx.document.hidden=true;listeners.visibilitychange();
+  ctx.document.hidden=false;listeners.visibilitychange();listeners.focus();
+  for(const fn of timers.splice(0))await fn();
+ };
+ await tap();
+ assert.deepEqual(calls.at(-1),['settings','home',1]);
+ // Nothing is asked before the user has left and come back without the service.
+ listeners.focus();assert.equal(timers.length,0);
+ await comeBack();
+ assert.deepEqual(asked,[['Android a refusé l’accès ?',true]]);
+ assert.deepEqual(calls.slice(-2),[['cancel',1],['page']]);
+ assert.equal(ctx.guideLoading,false);
+ await comeBack();
+ assert.equal(asked.at(-1)[0],'Blocage levé ?');
+ const id=calls.at(-1)[2];
+ assert.deepEqual(calls.at(-1),['settings','home',id]);
+ active=true;window.onOneUiReady(id);await comeBack();
+ assert.equal(asked.length,2);
+ assert.equal($('guideSuggest').textContent,'Mesurer');
+});
+
+test('no unlocking help without an Android restriction, nor for another editor',async()=>{
+ for(const other of [false,true]){
+  const {ctx,window,tap,listeners}=oneUiEditor('lock');
+  let asked=0;const timers=[];
+  ctx.setTimeout=(fn,ms)=>{if(ms<5000)timers.push(fn);return 1;};
+  window.OneUi.restricted=()=>other;
+  ctx.choose=async()=>{asked++;return null;};
+  await tap();
+  ctx.document.hidden=true;listeners.visibilitychange();
+  if(other)ctx.guideDraft={};
+  ctx.document.hidden=false;listeners.visibilitychange();
+  for(const fn of timers)await fn();
+  assert.equal(asked,0);
+ }
+});
+
 test('missing Android callback, cancel and late callbacks leave the editor usable',async()=>{
  const {ctx,window,$,tap,calls}=oneUiEditor('home');
  await tap();

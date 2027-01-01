@@ -243,6 +243,12 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #picker .dialog{max-height:90vh;overflow:auto}
 
 #choiceText{white-space:pre-line;line-height:1.45}
+#choiceFigure svg{display:block;width:100%;max-width:340px;margin:4px auto 14px;fill:currentColor;font-size:13.5px}
+#choiceFigure .frame,#choiceFigure .line{fill:none;stroke:currentColor;stroke-opacity:.55;stroke-width:1.5}
+#choiceFigure .menu{fill-opacity:.14}
+#choiceFigure .pulse{fill:none;stroke:currentColor;stroke-width:2;animation:choicePulse 1.2s ease-in-out infinite alternate}
+@keyframes choicePulse{to{stroke-opacity:.15}}
+@media(prefers-reduced-motion:reduce){#choiceFigure .pulse{animation:none}}
 #webDialog .note{white-space:pre-line}
 #webDialog #webProvenance{display:flex;align-items:center;margin-bottom:12px}
 #webDialog #webProvenance[hidden]{display:none}

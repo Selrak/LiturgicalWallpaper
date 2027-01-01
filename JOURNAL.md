@@ -407,6 +407,18 @@ Résultat sur les deux APK signés, Mac ouvert : 14 tests sur 14 pour la classiq
 
 À la demande de Charles, `main` est poussé au commit `c50239f`, puis le workflow prépare les deux brouillons ([exécution 53183579683](https://github.com/Selrak/LiturgicalWallpaper/actions/runs/53183579683), cinq tâches réussies). Les deux APK téléchargés depuis les brouillons ont l’édition, la version 1.5.0 (76) et le certificat attendus. Ils ne diffèrent des APK locaux testés sur émulateur que par les fichiers de signature et `classes2.dex`, dont le code désassemblé est identique. Les APK des brouillons n’ont pas eux-mêmes été lancés sur émulateur. SHA-256 : classique `75f5d82cb7894e76c46c04acbb71fe08327ddf7b1727957080b945a8f90c7f66`, complète `8f557069a3f183a027a7e6205017df2b50373e30b5fdc7cf1a8d8c1d59876c50`. Les notes complètes remplacent le texte court du workflow. Rien n’est publié. Restent l’installation sur le S25, Play Protect et la décision de publication.
 
+## 1er janvier 2027 — V1.5.1 : édition unique et déblocage guidé
+
+**Recette de la V1.5.0 complète sur S25 (Android 17, One UI 9).** Sauvegarde exportée par Charles et contrôlée : 52 albums et 165 photos. Mise à jour depuis la V1.4.8 par ADB avec l’APK du brouillon, puis nouvelle installation par Charles depuis Chrome. Albums et images conservés. Play Protect analyse l’APK et laisse l’installation se faire sans avertissement. Android refuse ensuite « Repères One UI » : « L’accès a été refusé à cette appli ». Après **Autoriser les paramètres restreints** dans la fiche de l’application, le service s’active. Charles confirme que Mesurer fonctionne à l’accueil et au verrouillage. L’application d’essai « Essai One UI » est désinstallée.
+
+**Décisions de Charles.** Une seule release publique, avec la mesure facultative. L’édition classique reste compilable et ne sera publiée que si un blocage est signalé. Déblocage guidé depuis l’application. Essais sur des téléphones autres que Samsung à spécifier (feuille de route). Les deux brouillons V1.5.0 sont à remplacer ; leur suppression attend son accord.
+
+**Limites constatées.** L’application ne peut ni lever la restriction ni lire son état sur Android 17. Elle s’appuie sur la source d’installation et se souvient d’une première connexion du service. L’émulateur reproduit le refus réel quand l’APK est installé avec la source « fichier téléchargé ».
+
+**Tests.** 217 tests JavaScript, 63 Romcal, 9 du transformateur, Python, JVM et lint réussis. Sur émulateur, APK signé V1.5.1 (77) : 14 tests sur 15 au passage complet. Le test des widgets a échoué à cause du test lui-même, puis a réussi trois fois sur trois après correction, sur le même APK. Le passage complet n’a pas été rejoué. Classique : 14 sur 14, le déblocage ne la concernant pas. Mises à jour depuis la V1.4.0 et entre éditions : 4 sur 4. Non fait : installation sur le S25, préparation du brouillon unique sur GitHub.
+
+**Stratégie de test.** Charles trouve longues les 20 minutes de tests, qui couvraient deux éditions dont une non publiée. Il demande un document dédié, tenu à jour, et plusieurs stratégies comparées : [TESTS.md](TESTS.md). Ce contenu est retiré d’ARCHITECTURE.md et d’AGENTS.md. Le choix de la stratégie reste ouvert.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

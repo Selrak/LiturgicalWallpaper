@@ -665,13 +665,14 @@ function refreshAlbumState(){
 const screenWord={home:'d’accueil',lock:'de verrouillage'},otherScreen=t=>t==='lock'?'home':'lock';
 let choiceEnd=null;
 // Android reads the immediate Boolean from onSystemBack. Only the decision is asynchronous.
-function choose(title,text,options,cancelLabel='Annuler'){
+function choose(title,text,options,cancelLabel='Annuler',figure=false){
  if(choiceEnd)return Promise.resolve(null);
  const dialog=$('choice');
  return new Promise(done=>{
   $('choiceTitle').textContent=title;
   $('choiceText').textContent=text;
   $('choiceText').hidden=!text;
+  $('choiceFigure').hidden=!figure;
   const end=value=>{
    if(choiceEnd!==end)return;
    choiceEnd=null;dialog.close();done(value);
@@ -1155,14 +1156,53 @@ function beginOneUiRead(id,lock){
  oneUiPhaseChange('reading',lock?'Affichez l’écran verrouillé pendant 3 secondes.':'Si besoin, faites le geste Accueil. Restez 3 secondes sur la page souhaitée.');
  try{window.OneUi.measure(id);}catch{stopOneUi('Mesure impossible. Relancez Mesurer.');}
 }
+// Android refuses accessibility to a downloaded APK until the user lifts the restriction by hand.
+// Steps: '' | 'settings' (accessibility opened) | 'page' (application page opened).
+let oneUiStep='',oneUiOwner=null,oneUiLeft=false,oneUiAsking=false;
+const oneUiActive=()=>{try{return !!window.OneUi.connected?.();}catch{return false;}};
+function startOneUi(screen,active){
+ guideLoading=true;oneUiRequest=++guideEpoch;
+ const id=oneUiRequest;
+ oneUiConfirmed=active?id:0;
+ oneUiStep=active?'':'settings';oneUiOwner=guideDraft;oneUiLeft=false;
+ oneUiPhaseChange('settings',active?'Préparation de la mesure…':'Applications installées → Repères One UI. Activez le service puis revenez ici. Touchez « Activation… » pour interrompre.');
+ oneUiTimer=setTimeout(()=>{if(id===oneUiRequest)stopOneUi('Délai écoulé. Relancez Mesurer.');},62000);
+ try{window.OneUi.begin(screen,id);}catch{stopOneUi('Service indisponible.');}
+}
+async function unlockOneUi(){
+ const owner=guideDraft;
+ const text='Android bloque ce service pour une application téléchargée. Vous pouvez lever ce blocage pour Fond liturgique seulement.\n\n1. Touchez ⋮ en haut à droite.\n2. Choisissez « Autoriser les paramètres restreints ».\n3. Confirmez, puis revenez ici.\n\nSi cette ligne manque, essayez d’abord d’activer « Repères One UI » dans Accessibilité.';
+ const answer=await choose('Android a refusé l’accès ?',text,[['page','Ouvrir la fiche de l’application'],['settings','Retourner dans Accessibilité']],'Plus tard',true);
+ if(guideDraft!==owner)return;
+ if(!answer){oneUiStep='';return;}
+ stopOneUi('');
+ if(oneUiActive()||answer==='settings'){startOneUi(draft.dest.screen,oneUiActive());return;}
+ oneUiStep='page';oneUiLeft=false;
+ if(!window.OneUi.openAppPage()){oneUiStep='';oneUiPhaseChange('','Ouvrez Paramètres → Applications → Fond liturgique.');}
+}
+async function resumeOneUi(){
+ if(oneUiAsking||!oneUiLeft||!oneUiStep||!guideDraft||guideDraft!==oneUiOwner||document.hidden||oneUiActive())return;
+ const owner=guideDraft,step=oneUiStep;
+ oneUiLeft=false;oneUiAsking=true;
+ try{
+  if(step==='page'){
+   const answer=await choose('Blocage levé ?','Activez maintenant « Repères One UI » : Applications installées → Repères One UI. Revenez ensuite ici et touchez « Mesurer ».',[['settings','Ouvrir Accessibilité'],['page','Revoir le chemin']],'Plus tard');
+   if(guideDraft!==owner)return;
+   oneUiStep='';
+   if(answer==='settings')startOneUi(draft.dest.screen,oneUiActive());
+   else if(answer==='page')await unlockOneUi();
+  }else if(window.OneUi.restricted?.())await unlockOneUi();
+ }finally{oneUiAsking=false;}
+}
 async function requestOneUi(){
  const owner=guideDraft,screen=draft.dest.screen;
  if(oneUiRequest){
   const id=oneUiRequest;
   if(oneUiPhase==='reading'){stopOneUi('Mesure annulée.');return;}
   if(oneUiPhase==='settings'){
-   const cancel=await askAction('Activation en attente','Si vous avez déjà activé le service, revenez ici quand le bouton indique « Mesurer ». Vous pouvez aussi interrompre la demande.','Arrêter la demande','Attendre');
-   if(cancel&&id===oneUiRequest)stopOneUi('Demande annulée.');
+   const answer=await choose('Activation en attente','Si vous avez déjà activé le service, revenez ici quand le bouton indique « Mesurer ». Vous pouvez aussi interrompre la demande.',[['refused','Android refuse l’accès'],['stop','Arrêter la demande']],'Attendre');
+   if(answer==='stop'&&id===oneUiRequest){oneUiStep='';stopOneUi('Demande annulée.');}
+   if(answer==='refused')await unlockOneUi();
    return;
   }
   const lock=screen==='lock';
@@ -1205,14 +1245,12 @@ async function requestOneUi(){
    ' Seuls les rectangles et la date du dernier relevé seront conservés sur ce téléphone.';
   if(!await askAction('Première mesure One UI',text,active?'Mesurer':'Ouvrir les réglages')||guideDraft!==owner)return;
  }
- guideLoading=true;oneUiRequest=++guideEpoch;
- const id=oneUiRequest;
- oneUiConfirmed=active?id:0;
- oneUiPhaseChange('settings',active?'Préparation de la mesure…':'Applications installées → Repères One UI. Activez le service puis revenez ici. Touchez « Activation… » pour interrompre.');
- oneUiTimer=setTimeout(()=>{if(id===oneUiRequest)stopOneUi('Délai écoulé. Relancez Mesurer.');},62000);
- try{window.OneUi.begin(screen,id);}catch{stopOneUi('Service indisponible.');}
+ startOneUi(screen,active);
 }
 function refreshOneUi(){
+ if(document.hidden)oneUiLeft=true;
+ // The service may connect just after the return.
+ else if(oneUiStep&&oneUiLeft)setTimeout(resumeOneUi,1200);
  if(!oneUiRequest||oneUiPhase!=='settings'||document.hidden)return;
  try{window.OneUi.refresh(oneUiRequest);}catch{stopOneUi('Service indisponible.');}
 }

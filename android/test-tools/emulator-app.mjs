@@ -93,7 +93,8 @@ async function personalReferences(){
   const id=crypto.randomUUID();
   shell(`cat /data/local/tmp/lw-blue.png | run-as ${pkg} sh -c 'cat > files/images/${id}'`);
   const record=JSON.stringify(JSON.stringify({id,x:0,y:0,z:1}));
-  assert.equal(await evaluate(`Native.setPersonal('${screen}',${record})`),true,'Fond personnel refusé : '+screen);
+  // Just after boot, Android may not have its wallpaper ready yet.
+  await until('fond personnel accepté : '+screen,()=>evaluate(`Native.setPersonal('${screen}',${record})`));
  }
 }
 
@@ -144,7 +145,9 @@ async function start(apk){
  shell('logcat -c; logcat -b crash -c; svc power stayon true; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard');
  // Same hour every time: no midnight or first Vespers in the middle of a test.
  setClock('1020');
- adb('install',apk);
+ // Same origin as a browser download: Android then restricts the accessibility service.
+ adb('push',apk,'/data/local/tmp/lw.apk');
+ shell('pm install --package-source 4 /data/local/tmp/lw.apk; rm /data/local/tmp/lw.apk');
  await prepare();
  return {pkg,version};
 }

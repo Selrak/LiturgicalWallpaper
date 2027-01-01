@@ -1,5 +1,6 @@
 plugins { id 'com.android.application' }
-// complete (default): on-demand guide measurement. standard: no accessibility service.
+// complete (default, the only published edition): on-demand guide measurement.
+// standard: fallback without any accessibility service, built only on request.
 def edition = providers.gradleProperty('githubEdition').orElse('complete').get()
 if (!(edition in ['complete', 'standard'])) throw new GradleException('Édition Android inconnue')
 def measured = edition != 'standard'
@@ -10,12 +11,12 @@ android {
         applicationId 'fr.selrak.liturgicalwallpaper'
         minSdk 28
         targetSdk 36
-        versionCode 76
-        versionName '1.5.0'
+        versionCode 77
+        versionName '1.5.1'
     }
     buildTypes {
         debug {
-            if (measured) versionNameSuffix '-complete'
+            if (!measured) versionNameSuffix '-classique'
         }
     }
     compileOptions {

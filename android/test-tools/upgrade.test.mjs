@@ -28,8 +28,8 @@ for(const [i,apk] of apks.entries()){
   await update(apk);
   assert.equal(await evaluate('Native.appVersion()'),version);
   assert.deepEqual(await userData(),reference);
-  // Only the complete edition declares the accessibility service.
-  assert.equal(shell(`dumpsys package ${pkg}`).includes('GuideExperiment'),version.endsWith('-complete'));
+  // From V1.5.1 on, every edition but the fallback declares the accessibility service.
+  assert.equal(shell(`dumpsys package ${pkg}`).includes('GuideExperiment'),!version.endsWith('-classique'));
  });
 }
 test('aucun plantage de l’application',()=>assert.deepEqual(crashes(),[]));

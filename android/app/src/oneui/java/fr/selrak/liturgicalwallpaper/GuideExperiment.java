@@ -100,6 +100,22 @@ public final class GuideExperiment extends AccessibilityService {
                 return service != null;
             }
 
+            // A downloaded APK cannot enable an accessibility service until the user lifts
+            // Android's restriction from the application page.
+            @JavascriptInterface public boolean restricted() {
+                return service == null && mayBeRestricted(activity);
+            }
+
+            @JavascriptInterface public boolean openAppPage() {
+                try {
+                    activity.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.fromParts("package", activity.getPackageName(), null)));
+                    return true;
+                } catch (RuntimeException e) {
+                    return false;
+                }
+            }
+
             @JavascriptInterface public void begin(String screen, int id) {
                 if (!"home".equals(screen) && !"lock".equals(screen)) return;
                 MAIN.post(() -> {
@@ -169,6 +185,20 @@ public final class GuideExperiment extends AccessibilityService {
         });
     }
 
+    private static boolean mayBeRestricted(AppActivity activity) {
+        if (android.os.Build.VERSION.SDK_INT < 33) return false;
+        // Android hides the restriction itself from apps. Once connected, the service is known to be allowed.
+        if (activity.getSharedPreferences("one_ui_last", MODE_PRIVATE).getBoolean("allowed", false)) return false;
+        try {
+            int source = activity.getPackageManager()
+                    .getInstallSourceInfo(activity.getPackageName()).getPackageSource();
+            return source == android.content.pm.PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE
+                    || source == android.content.pm.PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
     private static void openServiceSettings(AppActivity activity) {
         String component = new ComponentName(activity, GuideExperiment.class).flattenToString();
         // AOSP Settings supports this optional destination. Vendors may only offer the list.
@@ -217,6 +247,7 @@ public final class GuideExperiment extends AccessibilityService {
 
     @Override protected void onServiceConnected() {
         service = this;
+        getSharedPreferences("one_ui_last", MODE_PRIVATE).edit().putBoolean("allowed", true).apply();
         if (request != null) prepare(true);
         else pauseEvents();
     }
