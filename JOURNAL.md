@@ -403,6 +403,10 @@ La V1.5.0 (76) n’avait été ni installée sur le S25 ni publiée. Elle est re
 
 Résultat sur les deux APK signés, Mac ouvert : 14 tests sur 14 pour la classique, 14 sur 14 pour la complète, 4 sur 4 pour les mises à jour depuis la V1.4.0 et entre éditions. Un passage précédent, faussé par la mise en veille du Mac capot fermé, a été interrompu et n’est pas retenu. Non fait : installation sur le S25, essai de Play Protect, brouillons GitHub.
 
+## 1er janvier 2027 — Brouillons GitHub de la V1.5.0
+
+À la demande de Charles, `main` est poussé au commit `c50239f`, puis le workflow prépare les deux brouillons ([exécution 53183579683](https://github.com/Selrak/LiturgicalWallpaper/actions/runs/53183579683), cinq tâches réussies). Les deux APK téléchargés depuis les brouillons ont l’édition, la version 1.5.0 (76) et le certificat attendus. Ils ne diffèrent des APK locaux testés sur émulateur que par les fichiers de signature et `classes2.dex`, dont le code désassemblé est identique. Les APK des brouillons n’ont pas eux-mêmes été lancés sur émulateur. SHA-256 : classique `75f5d82cb7894e76c46c04acbb71fe08327ddf7b1727957080b945a8f90c7f66`, complète `8f557069a3f183a027a7e6205017df2b50373e30b5fdc7cf1a8d8c1d59876c50`. Les notes complètes remplacent le texte court du workflow. Rien n’est publié. Restent l’installation sur le S25, Play Protect et la décision de publication.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.
