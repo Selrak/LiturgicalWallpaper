@@ -2,7 +2,7 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
-## V1.5.2 — 2 janvier 2027
+## V1.5.2 — 2 janvier 2027 (publiée)
 
 - L’éditeur de repères affiche en permanence l’écran modifié, Accueil ou Verrouillage.
 - Un message confirme l’enregistrement de la capture d’écran choisie et nomme l’écran concerné. L’enregistrement était déjà immédiat, mais rien ne le montrait.

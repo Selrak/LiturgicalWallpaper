@@ -452,6 +452,8 @@ Résultat sur les deux APK signés, Mac ouvert : 14 tests sur 14 pour la classiq
 **V1.5.2 (78).** Charles retient : écran affiché en permanence, message d’enregistrement, capture précédente rétablie par Annuler. 219 tests JavaScript, 63 Romcal, 9 du transformateur et lint réussis. Émulateur, APK signé, socle et zone `mesure` : 10 sur 10. Un premier passage a échoué parce qu’une bulle d’aide d’Android couvrait le sélecteur ; elle est désactivée dans les tests. 
 **Brouillon et S25.** [Exécution 53293236204](https://github.com/Selrak/LiturgicalWallpaper/actions/runs/53293236204) au commit `58ba255`, 11 min 15 : 2 lots et mise à jour depuis la V1.4.0 réussis, brouillon créé. APK 1.5.2 (78), certificat attendu, SHA-256 `675af255c567fe10c715cdb4354ee5be14b5149b54785957b2bb0d57a629f539`. Installé par ADB sur le S25 par-dessus la V1.5.1 : 53 albums, 166 photos et réglages identiques, service toujours actif. Questionnaire de Charles : nom de l’écran et image propre à chacun, message d’enregistrement, Annuler et Rétablir, trois OK.
 
+**Publication.** Sur décision de Charles, [V1.5.2](https://github.com/Selrak/LiturgicalWallpaper/releases/tag/v1.5.2) publiée le 2 janvier 2027 à 13 h 27, heure de Paris, tag au commit `58ba255`. APK retéléchargé sans compte depuis l’adresse publique : même SHA-256. Elle remplace la V1.4.0 comme dernière version.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.
