@@ -116,6 +116,7 @@ test('la notification de la célébration du jour est publiée',async()=>{
  await evaluate("(()=>{const c=$('notificationEnabled');c.checked=true;c.dispatchEvent(new Event('change'))})()");
  await until('notification active',()=>shell('dumpsys notification --noredact').includes('pkg='+pkg));
  assert.equal(await evaluate('JSON.parse(Native.notificationStatus()).active'),true);
+ await evaluate('closeNotification()');
 });
 
 // A hidden test page must not keep the previous screen or mode.
