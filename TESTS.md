@@ -70,7 +70,7 @@ Dans tous les cas :
 
 C’est la stratégie D, rattachée aux évènements.
 
-**Mac ou GitHub.** Critère fixé par Charles : GitHub devient le choix par défaut s’il donne son résultat plus vite que le Mac, compilation et démarrage compris. Mesuré, il ne l’est pas. Le Mac reste donc le choix par défaut. GitHub sert pour les releases, où le brouillon n’est créé que si la suite réussit sur l’APK signé, et à la demande, par exemple pour fermer le Mac. Aucun lancement automatique à chaque push.
+**Mac ou GitHub.** Critère fixé par Charles : GitHub devient le choix par défaut s’il donne son résultat plus vite que le Mac, compilation et démarrage compris. Mesuré, il ne l’est pas. Le Mac reste donc le choix par défaut. GitHub sert pour les releases, où le brouillon n’est créé que si la suite réussit sur l’APK signé, et à la demande, par exemple pour fermer le Mac. Le soir après 22 h 30, proposer GitHub plutôt que le Mac, même pour une zone : Charles peut alors fermer le Mac. Aucun lancement automatique à chaque push.
 
 ## Stratégies comparées
 
