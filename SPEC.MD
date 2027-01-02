@@ -1,6 +1,6 @@
 # Fond liturgique — spécification fonctionnelle et technique
 
-État de référence : **V1.5.0** (versionCode 76), au 1er janvier 2027. La [V1.4.0](https://github.com/Selrak/LiturgicalWallpaper/releases/tag/v1.4.0) est la dernière version publique. Les résultats des essais sur S25 figurent dans le [journal](JOURNAL.md).
+État de référence : **V1.5.2** (versionCode 78), au 2 janvier 2027. C’est aussi la [dernière version publique](https://github.com/Selrak/LiturgicalWallpaper/releases/tag/v1.5.2). Les résultats des essais sur S25 figurent dans le [journal](JOURNAL.md).
 
 Ce document décrit le comportement implémenté et ses limites connues, par domaine et non par version. « Implémenté » ne signifie pas « testé sur tous les téléphones ». Les travaux à venir, même décidés, sont dans [ROADMAP.md](ROADMAP.md), les versions dans [CHANGELOG.md](CHANGELOG.md), les essais, sources historiques et décisions successives dans [JOURNAL.md](JOURNAL.md). L'architecture détaillée, les contrats techniques et la couverture des tests sont dans [ARCHITECTURE.md](ARCHITECTURE.md). Les règles de contribution sont dans [AGENTS.md](AGENTS.md).
 
