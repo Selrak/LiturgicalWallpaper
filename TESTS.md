@@ -6,7 +6,7 @@ Ce document dit ce que les tests couvrent, ce qu’ils coûtent et quand les lan
 
 | Étage | Ce qu’il vérifie | Coût mesuré le 1er janvier 2027 |
 | --- | --- | --- |
-| Tests rapides | Règles, calculs, calendrier, parcours d’interface simulés | Compris dans la compilation, environ 1 min par APK. Les 217 tests JavaScript seuls : moins d’une seconde |
+| Tests rapides | Règles, calculs, calendrier, parcours d’interface simulés | Compris dans la compilation, environ 1 min par APK. Les 219 tests JavaScript seuls : moins d’une seconde |
 | Émulateur | Effets réels d’Android avec l’APK signé | 7 min 30 pour l’APK publié, environ 40 s pour les mises à jour |
 | S25 | Ce que l’émulateur ne reproduit pas : One UI, veille prolongée, gestes, rendu physique, Play Protect | Quelques minutes de Charles, limitées aux nouveautés |
 
@@ -41,7 +41,7 @@ Chaque correction reçoit un test de non-régression proportionné. Compléter [
 | Sauvegarde, effacement, restauration | 38 s | sauvegarde, stockage, format des données |
 | Widgets de l’accueil | 60 à 110 s | widgets, calendrier, planification |
 | Déblocage guidé du service de mesure | 40 s | mesure, accessibilité, origine d’installation |
-| Capture de repères propre à chaque écran, gardée dès son choix | 33 s | repères, mesure |
+| Capture de repères propre à chaque écran, gardée dès son choix, rétablie par Annuler | 18 s | repères, mesure |
 | Aucun plantage | moins de 1 s | tout APK |
 | Mises à jour successives (suite séparée) | 38 s | format des données, éditions, signature |
 
@@ -123,7 +123,7 @@ Le découpage en petits modèles purs est volontaire : la logique fragile doit �
 | [WallpaperRulePolicyTest.java](android/WallpaperRulePolicyTest.java) | Validité structurelle et bornes du descripteur d'effet, PIP et suffixe d'intitulé autorisés sur le verrouillage ; ne teste pas le Canvas Android ni la validation de contenu dans WallpaperStore. |
 | [AutomationTimingTest.java](android/AutomationTimingTest.java), [NotificationPolicyTest.java](android/NotificationPolicyTest.java) | Calcul des marges et échéances, logique de republication/rappel et correspondances de palette/alias. |
 | [upgrade.test.mjs](android/test-tools/upgrade.test.mjs) | Installations successives d’APK signés sur émulateur : albums, cadrages, repères, préférences, notification et octets des images inchangés, service d’accessibilité absent de la seule édition classique. |
-| [emulator.test.mjs](android/test-tools/emulator.test.mjs) | APK réel sur émulateur Android 17 AOSP : version affichée, calendrier dans la WebView, import partagé et album lié, pixels affichés à l’accueil et au verrouillage, retour aux fonds personnels, essai et arrêt, fin d’essai application à l’accueil, puis par JobScheduler processus fermé, tâche du jour, publication de la notification, rotation horaire à l’échéance sur les deux écrans, export puis restauration après effacement des données par le sélecteur d’Android, widgets disque et bandeau posés depuis le lanceur et mis à jour au changement de date, refus du service d’accessibilité après une installation marquée comme téléchargée, puis déblocage guidé jusqu’à l’activation, captures de repères choisies par le sélecteur d’Android, distinctes par écran et conservées après abandon et redémarrage, absence de plantage. L’horloge de l’émulateur est fixée à 10 h 20 et rétablie à la fin. Ne couvre ni One UI, ni les widgets de verrouillage Samsung, ni la mesure des repères, ni la veille prolongée, ni les gestes. |
+| [emulator.test.mjs](android/test-tools/emulator.test.mjs) | APK réel sur émulateur Android 17 AOSP : version affichée, calendrier dans la WebView, import partagé et album lié, pixels affichés à l’accueil et au verrouillage, retour aux fonds personnels, essai et arrêt, fin d’essai application à l’accueil, puis par JobScheduler processus fermé, tâche du jour, publication de la notification, rotation horaire à l’échéance sur les deux écrans, export puis restauration après effacement des données par le sélecteur d’Android, widgets disque et bandeau posés depuis le lanceur et mis à jour au changement de date, refus du service d’accessibilité après une installation marquée comme téléchargée, puis déblocage guidé jusqu’à l’activation, captures de repères choisies par le sélecteur d’Android, distinctes par écran et conservées après abandon et redémarrage, rétablies par Annuler, absence de plantage. L’horloge de l’émulateur est fixée à 10 h 20 et rétablie à la fin. Ne couvre ni One UI, ni les widgets de verrouillage Samsung, ni la mesure des repères, ni la veille prolongée, ni les gestes. |
 
 [test-emulator.sh](test-emulator.sh) lance ces deux suites (`--upgrade` pour la première), qui partagent [emulator-app.mjs](android/test-tools/emulator-app.mjs), hors de `build-android.sh` ; le workflow Android les lance avant une release et à la demande ; [install-local.sh](install-local.sh) exige la seconde entre signature et installation. Elles pilotent l’interface par le protocole d’inspection de la WebView (APK débogable) et contrôlent les effets côté Android. Elles refusent tout appareil qui n’est pas un émulateur. Les références personnelles sont fournies avant l’accès aux fichiers, pour un point de départ indépendant du fond déjà présent. Une écriture de fond peut changer la palette système et recréer l’activité : le test se reconnecte à la nouvelle WebView.
 

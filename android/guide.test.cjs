@@ -495,3 +495,41 @@ test('manual readings explain which page to show from a cached and an empty edit
   }
  }
 });
+
+test('a capture is saved on choice for its own screen, named, and undo brings back the one it replaced',()=>{
+ const js=require('node:fs').readFileSync(__dirname+'/app/src/main/assets/app.js','utf8');
+ const part=(from,to)=>{const i=js.indexOf(from),j=js.indexOf(to,i+1);assert.ok(i>=0&&j>i,from);return js.slice(i,j);};
+ const files={home:'old-home',lock:'old-lock'},kept={},tokens={};let serial=0,picked=0;
+ const Native={
+  keepGuideReference:s=>{if(!files[s])return '';const id='v'+ ++serial;kept[id]=files[s];return id;},
+  restoreGuideReference:(s,id)=>{if(id==='')delete files[s];else if(kept[id])files[s]=kept[id];else return false;return true;},
+  saveGuideReference:(s,token)=>{files[s]=tokens[token];return true;},
+  hasSavedGuideReference:s=>!!files[s],clearGuideReference(){}
+ };
+ class Image{constructor(){this.naturalWidth=1080;this.naturalHeight=2340;}set src(v){this.url=v;this.onload();}}
+ const ctx={window:{},Native,Image,G,sw:1080,sh:2340,draft:{dest:{screen:'lock'}},guideDraft:{},guideFirstReference:'',
+  guideHistory:G.history([{x:.1,y:.1,w:.2,h:.2}]),guideSelected:-1,guideSelectionId:null,guideEpoch:0,guideRequest:0,guideSuggestRequest:0,
+  guideLoading:false,guideDrag:null,guideReference:null,drawGuideTrace(){},said:[],screenWord:{home:'d’accueil',lock:'de verrouillage'}};
+ ctx.guideControls=ctx.guideToast=m=>{if(m)ctx.said.push(m);};
+ const run=require('node:vm').createContext(ctx);
+ require('node:vm').runInContext(part('function guideTravel(','function openGuides(')+part('function loadSavedGuideReference(','// Detection only')+part('window.onGuideReference=','window.onGuideReferenceError='),run);
+ const pick=image=>{const token='t'+ ++picked;tokens[token]=image;ctx.guideLoading=true;ctx.guideRequest=++ctx.guideEpoch;ctx.window.onGuideReference(JSON.stringify({request:ctx.guideRequest,token}));};
+ pick('first');
+ assert.deepEqual(files,{home:'old-home',lock:'first'});
+ assert.equal(ctx.said.at(-1),'Capture enregistrée pour l’écran de verrouillage.');
+ pick('second');ctx.guideTravel('undo');assert.equal(files.lock,'first');
+ ctx.guideTravel('undo');assert.equal(files.lock,'old-lock');
+ assert.match(ctx.said.at(-1),/^Capture rétablie/);
+ ctx.guideTravel('redo');ctx.guideTravel('redo');assert.equal(files.lock,'second');
+ // Rectangles keep their own steps and never move the capture.
+ ctx.guideHistory=G.change(ctx.guideHistory,[]);ctx.guideTravel('undo');
+ assert.equal(files.lock,'second');assert.equal(ctx.guideHistory.current.length,1);
+ assert.equal(files.home,'old-home');
+ // First capture of a screen: undo removes it.
+ delete files.home;ctx.draft.dest.screen='home';ctx.guideFirstReference='';ctx.guideHistory=G.history();
+ pick('new');assert.equal(files.home,'new');ctx.guideTravel('undo');
+ assert.equal(files.home,undefined);assert.equal(ctx.guideReference,null);
+ // A version purged by Android leaves the current capture in place.
+ pick('kept');for(const id in kept)delete kept[id];ctx.guideFirstReference='gone';ctx.guideTravel('undo');
+ assert.equal(files.home,'kept');assert.equal(ctx.said.at(-1),'Capture précédente introuvable.');
+});

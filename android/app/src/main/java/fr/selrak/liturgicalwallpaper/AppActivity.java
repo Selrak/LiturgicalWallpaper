@@ -438,6 +438,29 @@ public class AppActivity extends Activity {
             try{out=file.startWrite();out.write(ref.bytes);file.finishWrite(out);return true;}
             catch(Exception e){if(out!=null)file.failWrite(out);return false;}
         }
+        private File guideVersion(String id){return new File(new File(getCacheDir(),"guide-history"),id+".jpg");}
+        private void copy(InputStream from,OutputStream to) throws IOException{byte[] block=new byte[65536];for(int n;(n=from.read(block))>0;)to.write(block,0,n);}
+        /** Copies the current capture for Undo. Returns its id, "" when there is none, null when the copy failed. */
+        @JavascriptInterface public String keepGuideReference(String screen){
+            try{
+                File current=guideReferenceFile(screen).getBaseFile();
+                if(!current.exists())return "";
+                String id=UUID.randomUUID().toString();File kept=guideVersion(id);kept.getParentFile().mkdirs();
+                try(InputStream in=guideReferenceFile(screen).openRead();OutputStream out=new FileOutputStream(kept)){copy(in,out);}
+                return id;
+            }catch(Exception e){return null;}
+        }
+        /** Puts back a kept capture; "" removes the capture of this screen. */
+        @JavascriptInterface public boolean restoreGuideReference(String screen,String id){
+            android.util.AtomicFile file;
+            try{file=guideReferenceFile(screen);}catch(Exception e){return false;}
+            if("".equals(id)){file.delete();return !file.getBaseFile().exists();}
+            if(id==null||!id.matches(BackupFormat.UUID))return false;
+            FileOutputStream out=null;
+            try(InputStream in=new FileInputStream(guideVersion(id))){out=file.startWrite();copy(in,out);file.finishWrite(out);return true;}
+            catch(Exception e){if(out!=null)file.failWrite(out);return false;}
+        }
+        @JavascriptInterface public void clearGuideHistory(){Backup.deleteTree(new File(getCacheDir(),"guide-history"));}
         @JavascriptInterface public void clearGuideReference(){activeGuideRequest=0;guideReference=null;}
         @JavascriptInterface public void pickGuideReference(int request){
             runOnUiThread(()->{

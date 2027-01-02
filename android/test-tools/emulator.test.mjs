@@ -236,22 +236,36 @@ test('chaque écran garde sa capture de repères dès son choix, sans valider',a
  };
  await resume();
  if(!await evaluate("M.linked(state,slotKey())"))await importChart();
- for(const screen of ['home','lock']){
-  const other=screen==='home'?'lock':'home',before=saved(other),name=`lw-repere-${screen}.png`;
-  pushColour(colours[screen],'/sdcard/Pictures/'+name);
+ const names={home:'Accueil',lock:'Verrouillage'};
+ const choose=async(screen,colour)=>{
+  const name=`lw-repere-${colour.join('-')}.png`;
+  pushColour(colour,'/sdcard/Pictures/'+name);
   shell(`content call --uri content://media --method scan_file --arg /sdcard/Pictures/${name}`);
-  assert.equal(await edit(screen),screen);
   await click('guideImport');
   await tap('capture dans le sélecteur',n=>/^(Photo|Image) /.test(n.text)&&n.bottom-n.y>100);
-  await until('capture choisie : '+screen,async()=>near(await shown(),colours[screen]));
+  await until('capture choisie : '+screen,async()=>near(await shown(),colour));
+  assert.match(await evaluate("$('guideStatus').textContent"),screen==='home'?/^Capture enregistrée.*accueil/:/^Capture enregistrée.*verrouillage/);
+ };
+ for(const screen of ['home','lock']){
+  const other=screen==='home'?'lock':'home',before=saved(other);
+  assert.equal(await edit(screen),screen);
+  assert.equal(await evaluate("$('guideScreen').textContent"),names[screen]);
+  await choose(screen,colours[screen]);
   // Kept at once, for this screen only, even when the guides are then abandoned.
   assert.ok(saved(screen));assert.equal(saved(other),before);
   await leave();
  }
+ // A capture chosen by mistake: Undo brings the previous one back.
+ const right=saved('home');
+ await edit('home');await choose('home',[120,60,160]);assert.notEqual(saved('home'),right);
+ evidence('reperes.png',execFileSync('adb',['-s',process.env.ANDROID_SERIAL,'exec-out','screencap','-p'],{maxBuffer:64e6}));
+ await click('guideUndo');await until('capture précédente',async()=>near(await shown(),colours.home));
+ assert.equal(saved('home'),right);await leave();
  assert.notEqual(saved('home'),saved('lock'));
  await check('home');await check('lock');
  shell(`am force-stop ${pkg}`);await resume();
  await check('home');await check('lock');
+ shell('rm -f /sdcard/Pictures/lw-repere-*.png');
 });
 
 test('l’application guide le déblocage du service de mesure refusé par Android',async t=>{

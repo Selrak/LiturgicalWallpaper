@@ -115,16 +115,18 @@
  // Geometry history excludes visibility; one entry per completed edit.
  const copy=rs=>rs.map(r=>({...r}));
  function history(regions=[]){return {past:[],current:copy(regions),ids:regions.map((_,i)=>i+1),serial:regions.length,future:[]};}
- const snapshot=h=>({regions:copy(h.current),ids:[...h.ids]});
+ const snapshot=h=>({regions:copy(h.current),ids:[...h.ids],ref:h.ref});
  function change(h,regions,ids){
   const next=profile({regions}).regions;
   if(next.length===h.current.length&&next.every((r,i)=>['x','y','w','h'].every(k=>Math.abs(r[k]-h.current[i][k])<1e-9))&&(!ids||ids.every((id,i)=>id===h.ids[i])))return h;
   let serial=h.serial;
   const nextIds=next.map((_,i)=>(ids?ids[i]:h.ids[i])??++serial);
-  return {past:[...h.past.slice(-49),snapshot(h)],current:copy(next),ids:nextIds,serial,future:[]};
+  return {past:[...h.past.slice(-49),snapshot(h)],current:copy(next),ids:nextIds,serial,ref:h.ref,future:[]};
  }
- function undo(h){if(!h.past.length)return h;const s=h.past.at(-1);return {...h,past:h.past.slice(0,-1),current:copy(s.regions),ids:[...s.ids],future:[snapshot(h),...h.future]};}
- function redo(h){if(!h.future.length)return h;const s=h.future[0];return {...h,past:[...h.past,snapshot(h)],current:copy(s.regions),ids:[...s.ids],future:h.future.slice(1)};}
+ // Version of the background capture: a step of its own, without touching the rectangles.
+ function changeReference(h,ref){return {...h,past:[...h.past.slice(-49),snapshot(h)],ref,future:[]};}
+ function undo(h){if(!h.past.length)return h;const s=h.past.at(-1);return {...h,past:h.past.slice(0,-1),current:copy(s.regions),ids:[...s.ids],ref:s.ref,future:[snapshot(h),...h.future]};}
+ function redo(h){if(!h.future.length)return h;const s=h.future[0];return {...h,past:[...h.past,snapshot(h)],current:copy(s.regions),ids:[...s.ids],ref:s.ref,future:h.future.slice(1)};}
  // Translation in CSS pixels, zoom relative to the fitted portrait.
  function viewport(box,w,h,v){
   const z=Math.max(1,Math.min(8,v.z)),fit=Math.min(box.width/w,box.height/h);
@@ -187,5 +189,5 @@
  const RETURN_MS=100;
  function returnProgress(elapsed){const t=Math.max(0,Math.min(1,elapsed/RETURN_MS));return 1-(1-t)**3;}
  function interpolate(from,to,t,keys=['x','y','z']){const out={...to};for(const k of keys)out[k]=from[k]+(to[k]-from[k])*t;return out;}
- return {MAX,rect,oneUiRegions,iconGrid,insetIcons,profile,normalize,point,inside,compatible,draw,history,change,undo,redo,move,resize,corners,hit,preview,viewport,zoomView,tools,toolLayout,grid,snapTool,nearestSlot,RETURN_MS,returnProgress,interpolate};
+ return {MAX,rect,oneUiRegions,iconGrid,insetIcons,profile,normalize,point,inside,compatible,draw,history,change,changeReference,undo,redo,move,resize,corners,hit,preview,viewport,zoomView,tools,toolLayout,grid,snapTool,nearestSlot,RETURN_MS,returnProgress,interpolate};
 });

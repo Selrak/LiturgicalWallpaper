@@ -3,6 +3,7 @@
 Les repères de cadrage montrent où se trouvent l’horloge, les icônes et les notifications, pour bien placer vos images. Touchez **Mesurer** dans **Modifier les repères** : l’application les place d’après la disposition réelle de votre écran d’accueil ou de verrouillage.
 
 - La dernière mesure de chaque écran est conservée avec sa date. Vous pouvez la reprendre, l’actualiser ou l’oublier.
+- L’éditeur indique l’écran concerné et confirme l’enregistrement de sa capture d’écran. Annuler rétablit la capture précédente.
 - **Marges des icônes** resserre les repères autour des icônes, avec un aperçu immédiat.
 - Vous activez vous-même le service « Repères One UI » dans les réglages d’accessibilité d’Android. Il lit l’écran uniquement à votre demande.
 

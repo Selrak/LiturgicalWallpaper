@@ -29,7 +29,7 @@
 
 Version publique : [V1.4.0 (60)](https://github.com/Selrak/LiturgicalWallpaper/releases/tag/v1.4.0) · [Notes de version](RELEASE-NOTES-v1.4.0.md).
 
-## Édition publiée à partir de la V1.5.1
+## Édition publiée à partir de la V1.5.2
 
 Un seul APK est publié. Il contient le service d’accessibilité facultatif « Repères One UI », éteint par défaut. L’installer sur la version en place conserve les albums. Après un téléchargement, Android peut refuser l’activation du service jusqu’à l’autorisation des paramètres restreints : l’application guide ce déblocage. Une installation réussie par ADB ne prédit pas l’installation depuis un navigateur.
 

@@ -449,6 +449,8 @@ Résultat sur les deux APK signés, Mac ouvert : 14 tests sur 14 pour la classiq
 
 **Captures de repères.** Charles pense qu’elles ne sont enregistrées qu’à « Valider » et qu’une seule sert aux deux écrans. Sa sauvegarde du 1er janvier contient deux captures différentes. Le 2 janvier à 12 h 06, celle de l’accueil a été remplacée par l’image du verrouillage. Sur émulateur, avec l’APK V1.5.1 inchangé, chaque capture est écrite dès son choix, pour son seul écran, et reste après « Abandonner » et un redémarrage. Nouveau test ajouté. Constats dans le code : l’éditeur n’indique pas l’écran concerné et son message d’enregistrement est masqué. Cause la plus probable du remplacement : capture choisie dans l’éditeur de l’autre écran ; non prouvé.
 
+**V1.5.2 (78).** Charles retient : écran affiché en permanence, message d’enregistrement, capture précédente rétablie par Annuler. 219 tests JavaScript, 63 Romcal, 9 du transformateur et lint réussis. Émulateur, APK signé, socle et zone `mesure` : 10 sur 10. Un premier passage a échoué parce qu’une bulle d’aide d’Android couvrait le sélecteur ; elle est désactivée dans les tests. Non fait à ce stade : suite complète, S25, brouillon.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

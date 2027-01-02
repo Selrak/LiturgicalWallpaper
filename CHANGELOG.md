@@ -2,11 +2,17 @@
 
 Historique synthétique des versions de développement et de la première release publique. Ce document ne constitue pas un relevé de recettes exhaustif : voir [JOURNAL.md](JOURNAL.md) et ses archives pour les builds, tests, dates, réserves et retours. La spécification actuelle est dans [SPEC.MD](SPEC.MD), les travaux ouverts dans [ROADMAP.md](ROADMAP.md).
 
-## V1.5.1 — 1er janvier 2027
+## V1.5.2 — 2 janvier 2027
+
+- L’éditeur de repères affiche en permanence l’écran modifié, Accueil ou Verrouillage.
+- Un message confirme l’enregistrement de la capture d’écran choisie et nomme l’écran concerné. L’enregistrement était déjà immédiat, mais rien ne le montrait.
+- Annuler et Rétablir s’appliquent aussi au remplacement de cette capture.
+- [Notes de mise à jour depuis la V1.4.0](RELEASE-NOTES-v1.5.2.md).
+
+## V1.5.1 — 1er janvier 2027 (non publiée)
 
 - Quand Android refuse « Repères One UI » après un téléchargement, l’application montre comment lever le blocage et ouvre la fiche à modifier, puis ramène à l’activation.
 - Une seule édition publiée, avec la mesure facultative. Le nom de version n’a plus de suffixe.
-- [Notes de mise à jour depuis la V1.4.0](RELEASE-NOTES-v1.5.1.md).
 
 ## V1.5.0 — 1er janvier 2027 (non publiée)
 

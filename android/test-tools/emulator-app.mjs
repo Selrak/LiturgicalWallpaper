@@ -155,6 +155,8 @@ async function start(apk){
 }
 // First opening: permissions and known personal wallpapers.
 async function prepare(){
+ // A new emulator shows this one-time Android tip above the first full screen.
+ shell('settings put secure immersive_mode_confirmations confirmed');
  shell(`appops set --uid ${pkg} MANAGE_EXTERNAL_STORAGE default`);
  shell(`pm grant ${pkg} android.permission.POST_NOTIFICATIONS`);
  open();

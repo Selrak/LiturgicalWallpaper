@@ -844,7 +844,7 @@ function animateRollback(render,finish){
 }
 $('editor').addEventListener('pointerdown',finishRollback,true);
 $('editor').addEventListener('click',finishRollback,true);
-let guideHistory=null,guideSelected=-1,guideSelectionId=null,guideView={z:1,x:0,y:0},guidePinch=null,guideSkip=false,guideBeforeGesture=null;
+let guideFirstReference='',guideHistory=null,guideSelected=-1,guideSelectionId=null,guideView={z:1,x:0,y:0},guidePinch=null,guideSkip=false,guideBeforeGesture=null;
 const guidePointers=new Map();
 const guideStage=guideTrace.parentElement;
 let guideToolLayout=G.toolLayout({}),guideToolDrag=null,guideToastTimer=null,editorEdge=24;
@@ -852,6 +852,8 @@ window.onEditorEdge=dp=>{if(!Number.isFinite(dp)||dp<0)return;editorEdge=dp;docu
 try{guideToolLayout=G.toolLayout(JSON.parse(Native.loadGuideTools()));}catch{}
 function placeGuideTools(){
  const g=G.grid(stageBox(),editorEdge);$('guideTools').style.setProperty('--guide-button-width',g.width+'px');
+ // Second row, between the two columns of tools: always visible, never under a button.
+ $('guideScreen').style.top=g.points.find(x=>x.i===3).y+'px';
  for(const id of G.tools){const p=g.points.find(x=>x.i===guideToolLayout[id]);$(id).style.left=p.x+'px';$(id).style.top=p.y+'px';}
 }
 function guideToast(message){
@@ -938,7 +940,7 @@ function guideControls(message){
  $('guideUndo').setAttribute('aria-disabled',String(blocked||!guideHistory.past.length));
  $('guideRedo').setAttribute('aria-disabled',String(blocked||!guideHistory.future.length));
  $('guideClear').setAttribute('aria-disabled',String(blocked||!guideHistory.current.length));
- if(message&&!/^(Chargement|Choix de la capture|Capture enregistrée pour cet écran|Import annulé)/.test(message))guideToast(message);
+ if(message&&!/^(Chargement|Choix de la capture|Import annulé)/.test(message))guideToast(message);
 }
 function drawGuideTrace(){
  const c=guideTrace,g=c.getContext('2d');
@@ -963,7 +965,15 @@ function guideEdit(regions,selection=-1,ids){
 }
 function guideTravel(direction){
  if(!guideDraft||guideLoading||guideDrag)return;
+ const before=guideHistory.ref;
  guideHistory=G[direction](guideHistory);guideSelected=guideHistory.ids.indexOf(guideSelectionId);drawGuideTrace();guideControls();
+ if(guideHistory.ref===before)return;
+ // An undefined version is the capture found when the editor opened.
+ const screen=draft.dest.screen,version=guideHistory.ref??guideFirstReference;let done=false;
+ try{done=Native.restoreGuideReference(screen,version);}catch{}
+ if(!done){guideControls('Capture précédente introuvable.');return;}
+ loadSavedGuideReference();
+ guideToast(version?'Capture rétablie pour l’écran '+screenWord[screen]+'.':'Capture retirée de l’écran '+screenWord[screen]+'.');
 }
 function openGuides(){
  if(!draft||busy||guideDraft)return;finishRollback();
@@ -973,6 +983,9 @@ function openGuides(){
   $('guideSuggest').title='Afficher ou mesurer les repères One UI';
   $('guideSuggest').textContent='Mesurer';
  }
+ guideFirstReference='';try{Native.clearGuideHistory();}catch{}
+ $('guideScreen').textContent=screenNames[draft.dest.screen];
+ $('guidePanel').setAttribute('aria-label','Éditeur de repères de l’écran '+screenWord[draft.dest.screen]);
  $('guidePanel').hidden=false;
  for(const el of document.querySelectorAll('#editor > .editorTop,#editor > .editorBottom'))el.inert=true;
  canvas.inert=true;resetGuideView();placeGuideTools();guideToast('');guideControls();loadSavedGuideReference();
@@ -985,7 +998,7 @@ function closeGuides(){
  guideToolDrag=null;for(const id of G.tools)$(id).classList.remove('dragging');guideToast('');guideTrace.getContext('2d').clearRect(0,0,guideTrace.width,guideTrace.height);
  $('guidePanel').hidden=true;
  for(const el of document.querySelectorAll('#editor > .editorTop,#editor > .editorBottom'))el.inert=false;
- canvas.inert=false;try{Native.clearGuideReference();}catch{}showGuideOverlay();
+ canvas.inert=false;try{Native.clearGuideReference();Native.clearGuideHistory();}catch{}showGuideOverlay();
 }
 $('guideOpen').addEventListener('click',openGuides);
 $('guideCancel').addEventListener('click',closeGuides);
@@ -1013,7 +1026,7 @@ $('guideSave').addEventListener('click',()=>{
 });
 function loadSavedGuideReference(){
  const screen=draft.dest.screen;
- try{if(!Native.hasSavedGuideReference(screen))return;}catch{return;}
+ try{if(!Native.hasSavedGuideReference(screen)){guideReference=null;drawGuideTrace();return;}}catch{return;}
  const epoch=++guideEpoch,i=new Image();guideLoading=true;guideControls('Chargement de la capture enregistrée…');
  i.onload=()=>{if(!guideDraft||epoch!==guideEpoch)return;guideLoading=false;if(G.compatible(i.naturalWidth,i.naturalHeight,sw,sh)){guideReference=i;drawGuideTrace();guideControls();}else guideControls('Capture enregistrée incompatible avec la résolution actuelle.');};
  i.onerror=()=>{if(guideDraft&&epoch===guideEpoch){guideLoading=false;guideControls('Capture enregistrée illisible.');}};
@@ -1302,8 +1315,12 @@ window.onGuideReference=payload=>{
   guideLoading=false;
   try{
    if(!G.compatible(i.naturalWidth,i.naturalHeight,sw,sh))throw Error('Capture incompatible : choisir une capture complète, non recadrée, en portrait.');
-   if(!Native.saveGuideReference(draft.dest.screen,data.token))throw Error('Échec de sauvegarde de la capture');
-   guideReference=i;drawGuideTrace();guideControls('Capture enregistrée pour cet écran.');
+   const screen=draft.dest.screen,first=guideHistory.ref===undefined,old=first?Native.keepGuideReference(screen):guideHistory.ref;
+   if(!Native.saveGuideReference(screen,data.token))throw Error('Échec de sauvegarde de la capture');
+   // The capture is saved at once. Undo brings back the one it replaced.
+   const kept=old===null?null:Native.keepGuideReference(screen);
+   if(kept){if(first)guideFirstReference=old;guideHistory=G.changeReference(guideHistory,kept);}
+   guideReference=i;drawGuideTrace();guideControls('Capture enregistrée pour l’écran '+screenWord[screen]+'.');
    if(guideSuggestRequest===guideRequest)suggestGuides();
   }catch(e){guideControls(e.message);}finally{try{Native.clearGuideReference();}catch{}}
  };

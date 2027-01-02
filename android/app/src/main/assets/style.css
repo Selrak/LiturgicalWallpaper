@@ -128,6 +128,7 @@ input[type=range],.useToggle input[type=checkbox],.prefToggle input{accent-color
 #guideInset div{display:flex;gap:8px}
 #guideInset button{min-width:0;flex:1;padding:8px 3px;font-size:13px;margin:0;color:#fff}
 #editor #guideInsetApply{color:var(--ink);background:var(--accent)!important}
+#guideScreen{position:absolute;z-index:2;left:50%;transform:translate(-50%,-50%);pointer-events:none;background:#000c;color:#fff;padding:4px 8px;border-radius:12px;font-size:13px;font-weight:700;white-space:nowrap}
 #guideTools[hidden],#guideInset[hidden]{display:none!important}
 #guidePanel.adjustInset .guideStage{bottom:calc(150px + var(--editor-edge,24px))}
 #guideTools{position:absolute;inset:0;z-index:2;pointer-events:none}
