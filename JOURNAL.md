@@ -439,6 +439,14 @@ Résultat sur les deux APK signés, Mac ouvert : 14 tests sur 14 pour la classiq
 
 **Conclusion.** Environ 9 min sur le Mac : il reste le choix par défaut. Non fait : enchaînement jusqu’au brouillon.
 
+## 2 janvier 2027 — Brouillon V1.5.1 et recette du déblocage guidé sur S25
+
+**Brouillon.** [Exécution 53286824159](https://github.com/Selrak/LiturgicalWallpaper/actions/runs/53286824159) au commit `84f9aa7`, 10 min 41 : compilation, signature, 2 lots sur émulateur, mise à jour depuis la V1.4.0, puis création du brouillon. Premier enchaînement complet réussi. APK 1.5.1 (77), certificat attendu, SHA-256 `750ca894c4ee9658288432064ee8c63aeb5730d0a22fe6c72fc974255d9d8ec0`.
+
+**S25, Android 17.** Charles désactive « Repères One UI », puis installe l’APK du brouillon depuis Chrome par-dessus la V1.5.0. ADB confirme le même APK et des données identiques : 53 albums, 166 photos, repères, rotations, notification. Android conserve l’autorisation « paramètres restreints » lors de cette mise à jour. Elle est retirée par ADB (`appops set … ACCESS_RESTRICTED_SETTINGS deny`) pour reproduire une première installation.
+
+**Résultat.** Charles confirme que le guide le mène jusqu’à la mesure. ADB relève ensuite un refus d’Android, puis l’autorisation accordée, le service actif et un nouveau relevé. Limite : le blocage a été remis par commande ; une première installation sur un téléphone vierge n’a pas été essayée.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.

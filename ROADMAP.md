@@ -18,7 +18,7 @@ L'ancienne spécification et l'ancienne feuille de route sont conservées à l'i
 | Verrouillage | Vérifier l'intitulé incrusté et sa position/calibration sur différentes dispositions et d'autres téléphones ; ne pas promettre un widget LockStar généralisé. |
 | Fin de l’essai d’une minute | Sur S25, vérifier le retour quand Android a fermé l’application et que le téléphone reste inactif. Sur émulateur Android 17, la tâche échue peut attendre la prochaine activité du téléphone. Une alarme Android dédiée est une piste si la gêne est réelle. |
 | Tests sur émulateur | Vérifier l’enchaînement complet d’`install-local.sh` (compilation, émulateur, téléphone) à la prochaine livraison. |
-| Émulateur sur GitHub | Vérifier l’enchaînement jusqu’au brouillon à la prochaine release. Surveiller l’arrêt de l’application vu une fois à l’ouverture des réglages d’accessibilité ([TESTS.md](TESTS.md#mesures-de-f-1er-janvier-2027)). |
+| Émulateur sur GitHub | Surveiller l’arrêt de l’application vu une fois à l’ouverture des réglages d’accessibilité ([TESTS.md](TESTS.md#mesures-de-f-1er-janvier-2027)). |
 | Recette ADB | Maintenir et renforcer les scripts non destructifs (dépôt de tests), timeouts/reconnexion, reprise sûre sur débogage Wi-Fi, distinctions publication/rendu visuel. Le protocole et résultats antérieurs sont dans le journal ; questions d'usage réelles seulement après installation d'un APK signé. |
 | Audit liturgique | Obtenir propre diocésain et ordo, vérifier report de Geneviève, décret Louise, Newman à Paris, cas nouveaux et PR #1274. |
 
@@ -73,7 +73,7 @@ Les points rognage non destructif, magnétisme géométrique et détection de fr
 
 **Guidage dans les réglages Samsung.** Vérifier si « Applications installées » est mise en évidence sur S25 et si le rappel du chemin est lisible. Chercher à guider également le choix de « Repères One UI » si Samsung propose cette possibilité. L’accès direct à la fiche est réservé sur le S25.
 
-**Accessibilité et diffusion.** Charles demande que l’utilisateur puisse garder son activation entre deux mesures. La lecture reste explicite. Une actualisation autonome aux affichages successifs est conditionnée à l’installabilité et reste différée. Sur le S25, l’installation depuis le navigateur et le déblocage des paramètres restreints ont réussi. Garder l’édition classique compilable et la publier seulement si un blocage d’installation est signalé. Voir le [guide Play Protect](https://developers.google.com/android/play-protect/warning-dev-guidance).
+**Accessibilité et diffusion.** Charles demande que l’utilisateur puisse garder son activation entre deux mesures. La lecture reste explicite. Une actualisation autonome aux affichages successifs est conditionnée à l’installabilité et reste différée. Sur le S25, l’installation depuis le navigateur et le déblocage guidé depuis l’application ont réussi. Garder l’édition classique compilable et la publier seulement si un blocage d’installation est signalé. Voir le [guide Play Protect](https://developers.google.com/android/play-protect/warning-dev-guidance).
 
 **Autres téléphones Android — à spécifier.** Charles demande des essais au-delà de Samsung et One UI. À définir : marques, versions d’Android, téléphones réels ou prêtés, services de test à distance. Points à couvrir : installation depuis le navigateur et avertissements Play Protect, chemin et libellé des paramètres restreints, mesure des repères sur d’autres lanceurs et écrans de verrouillage, application des fonds, notification, widgets, tâches en arrière-plan.
 
