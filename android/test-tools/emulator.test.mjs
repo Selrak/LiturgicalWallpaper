@@ -3,7 +3,7 @@
 import {test,before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {shell,sleep,uptime,until,evaluate,click,open,idle,settle,wallpapers,automation,crashes,pixel,near,
+import {pushColour,shell,sleep,uptime,until,evaluate,click,open,idle,settle,wallpapers,automation,crashes,pixel,near,
  importChart,importColour,start,prepare,setClock,tap,nodes,userData,changeSettings,stop,evidence} from './emulator-app.mjs';
 
 let pkg,version;
@@ -223,6 +223,37 @@ test('les widgets de l’accueil suivent la célébration',async()=>{
 });
 
 // Real Android refusal for a downloaded APK, then the unlocking guided by the app.
+test('chaque écran garde sa capture de repères dès son choix, sans valider',async()=>{
+ const colours={home:[200,90,20],lock:[20,140,150]};
+ const shown=()=>evaluate("guideReference?[...(()=>{const c=document.createElement('canvas');c.width=c.height=1;const g=c.getContext('2d');g.drawImage(guideReference,0,0,1,1);return g.getImageData(0,0,1,1).data})()].slice(0,3):null");
+ const saved=screen=>shell(`run-as ${pkg} sha256sum files/guide-reference-${screen}.jpg 2>/dev/null || true`).slice(0,64);
+ const edit=screen=>evaluate(`(()=>{const p=M.album(state,'home',slotKey()).photos[0];openEditor({screen:'home',slot:slotKey(),pid:p.pid},p);switchEditorScreen('${screen}');openGuides();return draft.dest.screen})()`);
+ const leave=async()=>{await click('guideCancel');await evaluate('closeEditor()');};
+ const check=async screen=>{
+  assert.equal(await edit(screen),screen);
+  await until('capture relue : '+screen,async()=>near(await shown(),colours[screen]));
+  await leave();
+ };
+ await resume();
+ if(!await evaluate("M.linked(state,slotKey())"))await importChart();
+ for(const screen of ['home','lock']){
+  const other=screen==='home'?'lock':'home',before=saved(other),name=`lw-repere-${screen}.png`;
+  pushColour(colours[screen],'/sdcard/Pictures/'+name);
+  shell(`content call --uri content://media --method scan_file --arg /sdcard/Pictures/${name}`);
+  assert.equal(await edit(screen),screen);
+  await click('guideImport');
+  await tap('capture dans le sélecteur',n=>/^(Photo|Image) /.test(n.text)&&n.bottom-n.y>100);
+  await until('capture choisie : '+screen,async()=>near(await shown(),colours[screen]));
+  // Kept at once, for this screen only, even when the guides are then abandoned.
+  assert.ok(saved(screen));assert.equal(saved(other),before);
+  await leave();
+ }
+ assert.notEqual(saved('home'),saved('lock'));
+ await check('home');await check('lock');
+ shell(`am force-stop ${pkg}`);await resume();
+ await check('home');await check('lock');
+});
+
 test('l’application guide le déblocage du service de mesure refusé par Android',async t=>{
  const dialog=title=>until(title,()=>evaluate(`$('choice').open&&$('choiceTitle').textContent===${JSON.stringify(title)}`));
  const answer=text=>evaluate(`[...$('choice').querySelectorAll('button')].find(b=>b.textContent===${JSON.stringify(text)}).click()`);

@@ -222,5 +222,5 @@ async function update(apk){
  open();await settle();
 }
 
-export {BASE,adb,shell,sleep,uptime,until,evaluate,click,open,idle,settle,wallpapers,automation,crashes,pixel,near,
+export {BASE,adb,pushColour,shell,sleep,uptime,until,evaluate,click,open,idle,settle,wallpapers,automation,crashes,pixel,near,
  importChart,importColour,identity,start,prepare,setClock,tap,nodes,userData,changeSettings,stop,update,evidence};

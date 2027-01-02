@@ -24,7 +24,7 @@ while [[ "${1:-}" == --* ]]; do
         rotation) zone='album tourne';;
         sauvegarde) zone='sauvegarde restaure';;
         widgets) zone='les widgets';;
-        mesure) zone='guide le déblocage';;
+        mesure) zone='guide le déblocage|capture de repères';;
         *) echo "Zone inconnue : ${1:-aucune}. Voir TESTS.md." >&2; exit 2;;
       esac
       ONLY="${ONLY:-$SOCLE}${zone:+|$zone}";;

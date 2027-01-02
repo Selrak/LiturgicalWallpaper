@@ -447,6 +447,8 @@ Résultat sur les deux APK signés, Mac ouvert : 14 tests sur 14 pour la classiq
 
 **Résultat.** Charles confirme que le guide le mène jusqu’à la mesure. ADB relève ensuite un refus d’Android, puis l’autorisation accordée, le service actif et un nouveau relevé. Limite : le blocage a été remis par commande ; une première installation sur un téléphone vierge n’a pas été essayée.
 
+**Captures de repères.** Charles pense qu’elles ne sont enregistrées qu’à « Valider » et qu’une seule sert aux deux écrans. Sa sauvegarde du 1er janvier contient deux captures différentes. Le 2 janvier à 12 h 06, celle de l’accueil a été remplacée par l’image du verrouillage. Sur émulateur, avec l’APK V1.5.1 inchangé, chaque capture est écrite dès son choix, pour son seul écran, et reste après « Abandonner » et un redémarrage. Nouveau test ajouté. Constats dans le code : l’éditeur n’indique pas l’écran concerné et son message d’enregistrement est masqué. Cause la plus probable du remplacement : capture choisie dans l’éditeur de l’autre écran ; non prouvé.
+
 ## Convention d'ajout au journal
 
 Ajouter les résultats avec date, version/commit, appareil/OS, méthode (code, test pur, CI, ADB, observation physique), résultat et limites. Inclure les liens/source et distinguer observations de suppositions. Un choix remplacé reste dans le journal, mais la spec active est corrigée ; un choix non réalisé reste dans la roadmap.
